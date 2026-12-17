@@ -4,8 +4,8 @@ const { en, home = '' } = Astro.props;
 ---
 <nav aria-label={en ? 'Company information' : 'প্রতিষ্ঠানের তথ্য'}>
 <a class="registration-strip" href={home + '#authorization'}>
-  <Icon name="info"/>
-  <span>{en ? 'Registration in Bangladesh · Documents not yet verified' : 'বাংলাদেশে নিবন্ধনের তথ্য · সনদ এখনো যাচাই করা হয়নি'}</span>
+  <span aria-hidden="true" class="registration-flag">🇧🇩</span>
+  <span>{en ? 'Bangladesh · Company information' : 'বাংলাদেশ · প্রতিষ্ঠানের তথ্য'}</span>
   <Icon name="arrow"/>
 </a>
 </nav>
