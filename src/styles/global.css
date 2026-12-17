@@ -70,7 +70,7 @@ html[lang^="bn"] :is(h1,h2,h3){letter-spacing:normal;line-height:1.32}
   .registration-strip{font-size:14px}
   .payment-grid article{padding:12px 6px}
 }
-html[lang^="bn"] body,html[lang^="bn"] button,html[lang^="bn"] input,html[lang^="bn"] textarea,html[lang^="bn"] select{font-family:"SolaimanLipi","Baloo Da 2",sans-serif}html[lang^="bn"] h1,html[lang^="bn"] h2,html[lang^="bn"] h3{font-family:"SolaimanLipi","Anek Bangla",sans-serif;font-weight:700}html[lang^="bn"] .brand{font-family:"Righteous",sans-serif}@media(max-width:480px){.registration-strip{padding:8px 12px;gap:7px}}
+html[lang^="bn"] .brand{font-family:"Righteous",sans-serif}@media(max-width:480px){.registration-strip{padding:8px 12px;gap:7px}}
 
 #main,main :is(a,button,summary):focus-visible{scroll-margin-top:100px}
 .language{min-width:44px;min-height:44px;justify-content:center}
@@ -103,3 +103,17 @@ html[lang^="bn"] .quick-item{font-family:"Baloo Da 2",sans-serif}
 @media(max-width:850px){.quick-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.quick-actions{padding-top:24px}.quick-icon{width:60px;height:60px}}
 @media(max-width:540px){.quick-actions{padding-top:18px}.quick-head{margin-bottom:8px}.quick-head h2{font-size:19px}.quick-item{font-size:12px;gap:6px;padding:6px 2px 10px}.quick-icon{width:56px;height:56px}.quick-icon svg{width:26px;height:26px}.hero-slide{min-height:0;padding-top:20px;padding-bottom:12px;gap:10px}.hero-copy h1{font-size:clamp(26px,7vw,35px)}.hero-copy>p{font-size:15px;margin:10px 0 14px}.hero-art{min-height:210px}.phone{transform:scale(.75) rotate(-3deg);transform-origin:center}.mock-panel{transform:scale(.82) rotate(-3deg)}.slider-controls{padding-block:4px 12px}.section-heading h2{font-size:clamp(22px,6vw,30px)}}
 @media(prefers-reduced-motion:reduce){.quick-icon{transition:none}}
+
+/* Swipeable original Global Pay promotional cards; artwork can be added when supplied. */
+.promo-section{padding-top:22px;padding-bottom:18px}
+.promo-rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,33%);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:4px 2px 12px;scrollbar-width:thin}
+.promo-tile{scroll-snap-align:start;min-height:164px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:20px;border-radius:18px;border:1px solid #f2d8e5;background:linear-gradient(135deg,#fff1f8,#f9e7f2);color:#302033;text-decoration:none}
+.promo-tile-1{background:linear-gradient(135deg,#f2f9ff,#e9f1fc);border-color:#dceaf8}
+.promo-tile-2{background:linear-gradient(135deg,#f6fff8,#e6f8ee);border-color:#d9f0e2}
+.promo-kicker{font-size:12px;font-family:"Righteous",sans-serif;color:#bd1660}
+.promo-tile strong{font-size:clamp(16px,2vw,22px);line-height:1.5;max-width:24ch}
+.promo-cta{font-size:13px;font-weight:700;display:inline-flex;gap:8px;align-items:center;color:#bd1660}
+.promo-cta svg{width:16px;height:16px}
+.promo-tile:focus-visible{outline:3px solid #a70055;outline-offset:2px}
+@media(max-width:780px){.promo-rail{grid-auto-columns:minmax(240px,72%)}}
+@media(max-width:540px){.promo-section{padding-top:12px;padding-bottom:12px}.promo-rail{grid-auto-columns:82%;gap:10px}.promo-tile{min-height:136px;padding:15px;border-radius:14px}.promo-tile strong{font-size:16px}.promo-kicker{font-size:11px}}
