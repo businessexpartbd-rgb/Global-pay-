@@ -20,7 +20,7 @@ export async function customerLedger(c) {
  const user=await sql('SELECT uid FROM gp_wallet_sessions WHERE hash=? AND expires>?',token,now).first();
  const setCookie=(value)=>cookies.set(sessionCookie,value,{secure:true,httpOnly:true,sameSite:'strict',path:'/',maxAge:value?lifetime:0});
  if(a==='wallet-register')return reply(410,{code:'phone_required'});
- if(a!=='wallet-login' && (a.startsWith('wallet-otp-') || a.startsWith('wallet-passkey-') || ['wallet-signup','wallet-phone-login','wallet-profile'].includes(a)))return walletAuth({...c,user,token});
+ if(a!=='wallet-login' && (a.startsWith('wallet-otp-') || a.startsWith('wallet-passkey-') || ['wallet-signup','wallet-phone-login','wallet-profile','wallet-easy-signup','wallet-recover-start','wallet-recover-reset','wallet-recovery-email'].includes(a)))return walletAuth({...c,user,token});
  if(a==='wallet-login'){
    if(await limited('wallet-auth:'+ip,5,900000)||await limited('wallet-auth-all',100,900000))return reply(429);
    if(!uuid(b.id)||!passwordOK(b.password))return reply(400);

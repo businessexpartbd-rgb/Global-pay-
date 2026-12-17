@@ -1,3 +1,4 @@
+import { emailConfigured, normalizeEmail, sendEmail, otpEmail, OTP_TTL_MS } from './wallet-email.js';
 import { generateRegistrationOptions,verifyRegistrationResponse,generateAuthenticationOptions,verifyAuthenticationResponse } from '@simplewebauthn/server';
 const TERMS='wallet-onboarding-2026-12-17';
 const SESSION='__Host-gp-wallet', ENROLL='__Host-gp-enroll', PASSKEY='__Host-gp-passkey';
@@ -12,6 +13,8 @@ const normalize=v=>{
 };
 const validPassword=p=>typeof p==='string'&&p.length>=12&&p.length<=128;
 const validName=n=>typeof n==='string'&&n.trim().length>=2&&n.trim().length<=100&&!/[\x00-\x1f\x7f]/.test(n);
+const digits=v=>typeof v==='string'?v.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))):'';
+const sixDigit=()=>{const buf=new Uint32Array(1),limit=Math.floor(0x100000000/1000000)*1000000;let n;do{crypto.getRandomValues(buf);n=buf[0]}while(n>=limit);return String(n%1000000).padStart(6,'0')};
 const verifyConfigured=e=>/^AC[a-f0-9]{32}$/i.test(e.GP_VERIFY_ACCOUNT_SID||'')&&/^VA[a-f0-9]{32}$/i.test(e.GP_VERIFY_SERVICE_SID||'')&&typeof e.GP_VERIFY_AUTH_TOKEN==='string'&&e.GP_VERIFY_AUTH_TOKEN.length>=20;
 function set(cookies,name,value,maxAge){cookies.set(name,value,{secure:true,httpOnly:true,sameSite:'strict',path:'/',maxAge:value?maxAge:0})}
 async function twilio(env,path,fields){
@@ -87,6 +90,82 @@ export async function walletAuth(c){
    try{await createSession(c,uid,stmts)}catch(e){if(/UNIQUE|verification_required|NOT NULL/.test(String(e)))return reply(409);throw e}
    set(cookies,ENROLL,'',0);return reply(200,{id:uid});
  }
+ if(a==='wallet-easy-signup'){
+   // One-step registration: no SMS OTP. The phone is stored unverified; recovery uses the email.
+   const phone=normalize(b.phone),name=validName(b.name)?b.name.trim():null,email=normalizeEmail(b.email);
+   if(!phone||!name||!email||!validPassword(b.password)||b.password!==b.confirm||b.accepted!==true)return reply(400,{code:'invalid_details'});
+   if(user)return reply(409,{code:'already_signed_in'});
+   if(await limited('easy-signup-ip:'+ip,8,900000)||await limited('easy-signup-all',300,900000))return reply(429);
+   if(await sql('SELECT uid FROM gp_wallet_profiles WHERE phone=?',phone).first())return reply(409,{code:'account_exists'});
+   if(await sql('SELECT uid FROM gp_wallet_recovery_emails WHERE email=?',email).first())return reply(409,{code:'email_exists'});
+   const uid=crypto.randomUUID(),salt=random(),stored=await c.verifier(b.password,'wallet-v1',salt),enroll=await digest(random());
+   const stmts=[
+     sql('INSERT INTO gp_wallet_users VALUES(?,?,?,?)',uid,salt,stored,now),
+     // The profile guard trigger requires a live verified enrollment row for this phone and name.
+     sql("INSERT INTO gp_wallet_enrollment(hash,phone,name,uid,session_hash,expires,verified) VALUES(?,?,?,NULL,'',?,1) ON CONFLICT(phone) DO UPDATE SET hash=excluded.hash,name=excluded.name,uid=NULL,session_hash='',sid='',expires=excluded.expires,verified=1,attempts=0",enroll,phone,name,now+600000),
+     sql('INSERT INTO gp_wallet_profiles(uid,phone,name,phone_verified,terms_version,accepted) VALUES(?,?,?,0,?,?)',uid,phone,name,TERMS,now),
+     sql('INSERT INTO gp_wallet_recovery_emails(uid,email,updated) VALUES(?,?,?)',uid,email,now)
+   ];
+   try{await createSession(c,uid,stmts)}catch(e){if(/UNIQUE|verification_required|NOT NULL/.test(String(e)))return reply(409,{code:'account_exists'});throw e}
+   return reply(200,{id:uid});
+ }
+ if(a==='wallet-recovery-email'){
+   if(!user)return reply(401);
+   const email=normalizeEmail(b.email);
+   if(!email)return reply(400,{code:'invalid_email'});
+   if(await limited('recovery-email:'+user.uid,5,900000)||!await checkPassword(c,user.uid,b.password))return reply(401);
+   const taken=await sql('SELECT uid FROM gp_wallet_recovery_emails WHERE email=? AND uid<>?',email,user.uid).first();
+   if(taken)return reply(409,{code:'email_exists'});
+   try{
+     const saved=await sql("INSERT INTO gp_wallet_recovery_emails(uid,email,updated) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?) ON CONFLICT(uid) DO UPDATE SET email=excluded.email,updated=excluded.updated RETURNING email",user.uid,email,now,token,user.uid,now).first();
+     if(!saved)return reply(401);
+     await sql('UPDATE gp_wallet_email_otp SET consumed=1 WHERE uid=? AND consumed=0',user.uid).run();
+     return reply(200,{recoveryEmail:saved.email});
+   }catch(e){if(/UNIQUE/.test(String(e)))return reply(409,{code:'email_exists'});throw e}
+ }
+ if(a==='wallet-recover-start'){
+   const email=normalizeEmail(b.email),phone=b.phone?normalize(b.phone):null;
+   if(!email||(b.phone&&!phone))return reply(400,{code:'invalid_email'});
+   if(!emailConfigured(env))return reply(503,{code:'email_unavailable'});
+   if(await limited('recover-ip:'+ip,6,900000)||await limited('recover-email:'+email,4,900000)||await limited('recover-all',200,900000))return reply(429);
+   const generic={sent:true,expiresIn:OTP_TTL_MS/1000};
+   const owner=await sql('SELECT r.uid,p.name,p.phone FROM gp_wallet_recovery_emails r LEFT JOIN gp_wallet_profiles p ON p.uid=r.uid WHERE r.email=?',email).first();
+   // Same response whether or not the email is registered, so accounts cannot be enumerated.
+   if(!owner||(phone&&owner.phone!==phone))return reply(200,generic);
+   const latest=await sql('SELECT created FROM gp_wallet_email_otp WHERE uid=? ORDER BY created DESC LIMIT 1',owner.uid).first();
+   // 60s resend cooldown: silently skip re-sending but answer exactly like a normal request.
+   if(latest&&latest.created>now-60000)return reply(200,generic);
+   const id=crypto.randomUUID(),salt=random(),code=sixDigit(),codeHash=await digest(salt+':'+code);
+   await db.batch([
+     sql('DELETE FROM gp_wallet_email_otp WHERE expires<=? OR (consumed=1 AND created<?)',now-86400000,now-86400000),
+     sql('UPDATE gp_wallet_email_otp SET consumed=1 WHERE uid=? AND consumed=0',owner.uid),
+     sql('INSERT INTO gp_wallet_email_otp(id,uid,email,salt,code_hash,created,expires) VALUES(?,?,?,?,?,?,?)',id,owner.uid,email,salt,codeHash,now,now+OTP_TTL_MS)
+   ]);
+   if(!await sendEmail(env,email,otpEmail(code,owner.name))){
+     await sql('DELETE FROM gp_wallet_email_otp WHERE id=?',id).run();return reply(503,{code:'email_unavailable'});
+   }
+   return reply(200,generic);
+ }
+ if(a==='wallet-recover-reset'){
+   const email=normalizeEmail(b.email),code=digits(b.code);
+   if(!email||!/^\d{6}$/.test(code))return reply(400,{code:'otp_invalid'});
+   if(!validPassword(b.password)||b.password!==b.confirm)return reply(400,{code:'invalid_password'});
+   if(await limited('recover-reset-ip:'+ip,12,900000))return reply(429);
+   const row=await sql('UPDATE gp_wallet_email_otp SET attempts=attempts+1 WHERE id=(SELECT id FROM gp_wallet_email_otp WHERE email=? AND consumed=0 AND expires>? AND attempts<5 ORDER BY created DESC LIMIT 1) RETURNING *',email,now).first();
+   if(!row)return reply(401,{code:'otp_expired'});
+   if(!c.equal(await digest(row.salt+':'+code),row.code_hash))return reply(401,{code:'otp_invalid'});
+   const current=await sql('SELECT email FROM gp_wallet_recovery_emails WHERE uid=?',row.uid).first();
+   if(!current||current.email!==row.email)return reply(401,{code:'otp_expired'});
+   const salt=random(),stored=await c.verifier(b.password,'wallet-v1',salt);
+   const consumed=await sql('UPDATE gp_wallet_email_otp SET consumed=1 WHERE id=? AND consumed=0 AND expires>? RETURNING uid',row.id,Date.now()).first();
+   if(!consumed)return reply(401,{code:'otp_expired'});
+   await db.batch([
+     sql('UPDATE gp_wallet_users SET salt=?,verifier=? WHERE id=?',salt,stored,row.uid),
+     sql('DELETE FROM gp_wallet_sessions WHERE uid=?',row.uid),
+     sql('UPDATE gp_wallet_email_otp SET consumed=1 WHERE uid=?',row.uid)
+   ]);
+   await createSession(c,row.uid);return reply(200,{id:row.uid});
+ }
  if(a==='wallet-passkey-revoke'){
    if(!user||await limited('passkey-revoke:'+ip,5,900000)||!await checkPassword(c,user.uid,b.password))return reply(401);
    await sql('DELETE FROM gp_wallet_passkeys WHERE uid=? AND EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)',user.uid,token,user.uid,now).run();
@@ -95,7 +174,8 @@ export async function walletAuth(c){
  if(a==='wallet-profile'){
    if(!user)return reply(401);
    const row=await sql('SELECT name,phone,phone_verified FROM gp_wallet_profiles WHERE uid=?',user.uid).first();
-   return reply(200,{profile:row||null});
+   const rec=await sql('SELECT email FROM gp_wallet_recovery_emails WHERE uid=?',user.uid).first();
+   return reply(200,{profile:row||null,recoveryEmail:rec?.email||null});
  }
  if(a==='wallet-phone-login'){
    if(await limited('wallet-auth:'+ip,5,900000)||await limited('wallet-auth-all',100,900000))return reply(429);

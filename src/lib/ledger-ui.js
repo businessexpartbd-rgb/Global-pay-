@@ -42,13 +42,21 @@ let linking=false;
 const supportsPasskey=browserSupportsWebAuthn();
 $('passkey-login').hidden=!supportsPasskey;
 function resetEnrollment(){
- for(const id of ['enrollment','otp-form','finish-form'])$(id).reset();
- $('enrollment').hidden=false;$('otp-form').hidden=true;$('finish-form').hidden=true;
+ for(const id of ['enrollment','link-form','otp-form','finish-form'])$(id).reset();
+ $('enrollment').hidden=linking;$('link-form').hidden=!linking;$('otp-form').hidden=true;$('finish-form').hidden=true;
 }
 function authTab(signup){
  $('sign-up-tab').setAttribute('aria-pressed',String(signup));$('sign-in-tab').setAttribute('aria-pressed',String(!signup));
- $('signup').hidden=!signup;$('login').hidden=signup;$('passkey-login').hidden=signup||!supportsPasskey;$('legacy-login').hidden=signup;resetEnrollment();
+ $('recover').hidden=true;$('signup').hidden=!signup;$('login').hidden=signup;$('passkey-login').hidden=signup||!supportsPasskey;$('legacy-login').hidden=signup;$('forgot-password').hidden=signup;resetEnrollment();
 }
+let recoverEmail='';
+function showRecover(){
+ linking=false;authTab(false);
+ $('login').hidden=true;$('passkey-login').hidden=true;$('legacy-login').hidden=true;$('forgot-password').hidden=true;$('signup').hidden=true;
+ $('recover').hidden=false;$('recover-start').hidden=false;$('recover-finish').hidden=true;$('recover-start').reset();$('recover-finish').reset();msg('');
+}
+$('forgot-password').onclick=showRecover;
+$('recover-back').onclick=()=>{linking=false;authTab(false);msg('')};
 $('sign-in-tab').onclick=()=>{linking=false;authTab(false);if(state){$('auth').hidden=true;$('wallet-panel').hidden=false}};
 $('sign-up-tab').onclick=()=>{linking=false;authTab(true)};
 async function submitForm(e,handler){
@@ -57,18 +65,44 @@ async function submitForm(e,handler){
  try{await handler(Object.fromEntries(new FormData(form)),form)}catch(e){
   if(e.code==='sms_unavailable')msg(t('SMS যাচাই এখনো কনফিগার করা হয়নি বা SMS পাঠানো যায়নি।','SMS verification is unavailable or not configured.'));
   else if(e.code==='otp_invalid'||e.code==='otp_expired')msg(t('OTP ভুল বা মেয়াদ শেষ। আবার চেষ্টা করুন।','Incorrect or expired OTP. Try again.'));
+  else if(e.code==='email_unavailable')msg(t('ইমেইল OTP এখন পাঠানো যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।','Email OTP cannot be sent right now. Please try again later.'));
+  else if(e.code==='email_exists')msg(t('এই ইমেইলটি অন্য অ্যাকাউন্টে ব্যবহৃত হয়েছে। অন্য ইমেইল দিন।','This email is already used by another account. Use a different email.'));
+  else if(e.code==='invalid_email')msg(t('সঠিক ইমেইল ঠিকানা দিন।','Enter a valid email address.'));
+  else if(e.code==='invalid_details')msg(t('তথ্যগুলো সঠিকভাবে পূরণ করুন। পাসওয়ার্ড কমপক্ষে ১২ অক্ষরের হতে হবে।','Check your details. The password must be at least 12 characters.'));
   else if(e.code==='account_exists')msg(t('নম্বরটি ইতোমধ্যে নিবন্ধিত। সাইন ইন করুন।','Number already registered. Sign in.'));
   else fail(e);
  }finally{busy=false;for(const b of form.querySelectorAll('button'))b.disabled=false}
 }
 $('login').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-phone-login',body);form.reset();msg('');await refresh()});
 $('legacy-form').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-login',body);form.reset();msg('');await refresh()});
-$('enrollment').onsubmit=e=>submitForm(e,async(body)=>{
+$('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
+ if(body.password!==body.confirm){msg(t('দুটি পাসওয়ার্ড মিলছে না।','Passwords do not match.'));return}
+ await api('wallet-easy-signup',{name:body.name,phone:body.phone,email:body.email,password:body.password,confirm:body.confirm,accepted:body.accepted==='on'});
+ form.reset();authTab(false);msg(t('অ্যাকাউন্ট তৈরি হয়েছে। আপনার রিকভারি ইমেইল সংরক্ষিত আছে।','Account created. Your recovery email is saved.'));await refresh();
+});
+$('link-form').onsubmit=e=>submitForm(e,async(body)=>{
  await api('wallet-otp-start',{name:body.name,phone:body.phone,accepted:body.accepted==='on',link:linking});
  $('enrollment').hidden=true;$('otp-form').hidden=false;msg(t('OTP অনুরোধ সফল। মোবাইলে আসা কোডটি লিখুন।','OTP requested. Enter the code delivered to your phone.'));
  $('otp-form').elements.code.focus();
 });
 $('otp-back').onclick=()=>{resetEnrollment();msg('')};
+async function requestRecovery(body){
+ const payload={email:body.email};if(body.phone&&body.phone.trim())payload.phone=body.phone;
+ await api('wallet-recover-start',payload);recoverEmail=body.email;
+ $('recover-start').hidden=true;$('recover-finish').hidden=false;
+ msg(t('এই ইমেইলে অ্যাকাউন্ট থাকলে ৬ সংখ্যার OTP পাঠানো হয়েছে। কোডটির মেয়াদ সর্বোচ্চ ৫ মিনিট। ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।','If an account uses this email, a 6-digit OTP has been sent. The code expires in 5 minutes. Check your inbox and spam folder.'));
+ $('recover-finish').elements.code.focus();
+}
+$('recover-start').onsubmit=e=>submitForm(e,async(body)=>requestRecovery(body));
+$('recover-resend').onclick=async()=>{if(busy||!recoverEmail)return;busy=true;$('recover-resend').disabled=true;try{await requestRecovery({email:recoverEmail});msg(t('নতুন OTP চাওয়া হয়েছে। আবার পাঠাতে কমপক্ষে ৬০ সেকেন্ড অপেক্ষা করুন।','A new OTP was requested. Wait at least 60 seconds before resending.'))}catch(e){if(e.code==='email_unavailable')msg(t('ইমেইল OTP এখন পাঠানো যাচ্ছে না।','Email OTP cannot be sent right now.'));else fail(e)}finally{busy=false;$('recover-resend').disabled=false}};
+$('recover-finish').onsubmit=e=>submitForm(e,async(body,form)=>{
+ if(body.password!==body.confirm){msg(t('দুটি পাসওয়ার্ড মিলছে না।','Passwords do not match.'));return}
+ await api('wallet-recover-reset',{email:recoverEmail,code:body.code,password:body.password,confirm:body.confirm});
+ form.reset();recoverEmail='';authTab(false);msg(t('পাসওয়ার্ড পরিবর্তন হয়েছে। আপনি লগইন আছেন।','Password changed. You are signed in.'));await refresh();
+});
+$('recovery-email-form').onsubmit=e=>submitForm(e,async(body,form)=>{
+ await api('wallet-recovery-email',{email:body.email,password:body.password});form.reset();msg(t('রিকভারি ইমেইল সংরক্ষিত হয়েছে।','Recovery email saved.'));await loadProfile();
+});
 $('otp-form').onsubmit=e=>submitForm(e,async(body)=>{
  await api('wallet-otp-check',body);$('otp-form').reset();$('otp-form').hidden=true;$('finish-form').hidden=false;
  $('finish-form').elements.password.autocomplete=linking?'current-password':'new-password';
@@ -88,8 +122,10 @@ $('passkey-form').onsubmit=e=>submitForm(e,async(body,form)=>{
  const response=await startRegistration({optionsJSON:options});await api('wallet-passkey-register',{response});msg(t('Passkey যুক্ত হয়েছে।','Passkey added.'));
 });
 async function loadProfile(){
- try{const {profile}=await api('wallet-profile');if(!state)return;
- $('profile-state').textContent=profile?t('মোবাইল যাচাইকৃত: ','Mobile verified: ')+profile.phone:t('এখনো মোবাইল নম্বর যাচাই হয়নি।','Mobile number not yet verified.');
+ try{const data=await api('wallet-profile'),profile=data.profile;if(!state)return;
+ $('recovery-state').textContent=data.recoveryEmail?t('রিকভারি ইমেইল: ','Recovery email: ')+data.recoveryEmail:t('রিকভারি ইমেইল যুক্ত করা নেই। পাসওয়ার্ড রিকভারির জন্য একটি ইমেইল যুক্ত করুন।','No recovery email yet. Add one so you can recover your password.');
+ $('recovery-email-save').textContent=data.recoveryEmail?t('রিকভারি ইমেইল পরিবর্তন করুন','Change recovery email'):t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email');
+ $('profile-state').textContent=profile?(profile.phone_verified?t('মোবাইল যাচাইকৃত: ','Mobile verified: '):t('মোবাইল নম্বর: ','Mobile number: '))+profile.phone:t('এখনো মোবাইল নম্বর যাচাই হয়নি।','Mobile number not yet verified.');
  $('link-phone').hidden=!!profile;$('passkey-form').hidden=!profile||!supportsPasskey;
  }catch{$('profile-state').textContent=t('অ্যাকাউন্ট যাচাই এখনো প্রস্তুত নয়।','Account verification is not available yet.');$('passkey-form').hidden=true}
 }
