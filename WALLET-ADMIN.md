@@ -102,3 +102,15 @@ The local Worker suite checks OTP rejection, confirmed signup, duplicate phone
 and replay rejection, password login, cryptographic WebAuthn with a synthetic key,
 and the previous monetary invariants. Live SMS, physical device authentication,
 and remote migrations require separate deployment verification.
+
+### Wallet human verification (Cloudflare Turnstile)
+Create a **Managed** Turnstile widget in the Cloudflare dashboard for
+`wallet.globalpay.agency` (and `globalpay.agency` / `www.globalpay.agency` if serving the wallet there).
+On the **globalpay-agency** Worker (the Astro origin), set the public text variable
+`GP_TURNSTILE_SITE_KEY` and the encrypted secret `GP_TURNSTILE_SECRET_KEY`.
+Do not put the secret in GitHub source or frontend JavaScript. Preserve these bindings on redeploy.
+The wallet proxy must forward the Origin header and allow the wallet page's CSP for
+`challenges.cloudflare.com`. No additional database migration is needed.
+Password signup, password login (including legacy ID), and password reset
+fail closed until verified through Siteverify. Passkey login is unchanged.
+Passwords accept 8–128 characters without composition requirements.

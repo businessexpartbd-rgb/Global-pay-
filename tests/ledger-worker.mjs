@@ -8,9 +8,15 @@ const token='local-test-only-'+crypto.randomUUID();
 const paths=(await readdir('dist/server',{recursive:true})).filter(p=>p.endsWith('.mjs'));
 const modules=await Promise.all(paths.map(async p=>({type:'ESModule',path:'dist/server/'+p,contents:await readFile('dist/server/'+p,'utf8')})));
 modules.sort((a,b)=>Number(b.path.endsWith('/entry.mjs'))-Number(a.path.endsWith('/entry.mjs')));
-const phones=new Map();
+const phones=new Map(),captchaTokens=new Set();
 const mockVerify=async req=>{
  const url=new URL(req.url);
+ if(url.hostname==='challenges.cloudflare.com'){
+   const f=new URLSearchParams(await req.text()),token=f.get('response')||'',parts=token.split('|');
+   const success=f.get('secret')==='local-test-secret'&&parts.length===3&&!captchaTokens.has(token)&&parts[0]==='local-test';
+   if(success)captchaTokens.add(token);
+   return Response.json({success,hostname:parts[2]==='wrong-host'?'example.org':'localhost',action:parts[1]});
+ }
  if(url.hostname!=='verify.twilio.com')return new Response('Forbidden',{status:403});
  const form=new URLSearchParams(await req.text());
  if(url.pathname.endsWith('/Verifications')){
@@ -27,7 +33,7 @@ const mf=new Miniflare(convertV4MiniflareOptions({
  cf:false,d1Databases:{DB:'local-test-ledger'},kvNamespaces:{SESSION:'local-test-session'},
  serviceBindings:{ASSETS:()=>new Response('Not found',{status:404})},
  outboundService:mockVerify,
- bindings:{GP_SETUP_TOKEN:token,GP_WALLET_MODE:'manual',GP_VERIFY_ACCOUNT_SID:'AC'+'a'.repeat(32),GP_VERIFY_SERVICE_SID:'VA'+'b'.repeat(32),GP_VERIFY_AUTH_TOKEN:'local-test-only-not-a-real-secret'}
+ bindings:{GP_SETUP_TOKEN:token,GP_WALLET_MODE:'manual',GP_TURNSTILE_SITE_KEY:'local-test-key',GP_TURNSTILE_SECRET_KEY:'local-test-secret',GP_VERIFY_ACCOUNT_SID:'AC'+'a'.repeat(32),GP_VERIFY_SERVICE_SID:'VA'+'b'.repeat(32),GP_VERIFY_AUTH_TOKEN:'local-test-only-not-a-real-secret'}
 }));
 try {
  const db=await mf.getD1Database('DB');
@@ -47,6 +53,10 @@ try {
    const html=await r.text();
    assert.match(html,/id="wallet-panel"/);
    assert.match(html,/id="order"/);
+   assert.match(html,/minlength="8"/);
+   assert.match(html,/data-password-toggle/);
+   assert.match(html,/data-captcha-action="wallet-easy-signup"/);
+   assert(!html.includes('local-test-secret'));
  }
  console.log('Bilingual wallet route and no-store/CSP headers passed');
 }finally{await mf.dispose()}

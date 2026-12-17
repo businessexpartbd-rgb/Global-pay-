@@ -6,6 +6,7 @@ const base='http://localhost:8796';
 const secret=process.env.LOCAL_TEST_TOKEN;
 assert(secret && secret.length>=32);
 async function call(action,data={},cookie='',status=200,origin=base){
+ if(['wallet-login','wallet-phone-login','wallet-easy-signup','wallet-signup','wallet-recover-reset'].includes(action)&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|'+action+'|'+randomUUID()};
  const r=await (globalThis.__ledgerTestFetch||fetch)(base+'/app/control',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({action,...data})});
  const body=await r.json();
  if(status!==null)assert.equal(r.status,status,action+': '+JSON.stringify(body));
@@ -13,9 +14,19 @@ async function call(action,data={},cookie='',status=200,origin=base){
  if(raw)for(const flag of [/HttpOnly/i,/Secure/i,/SameSite=Strict/i,/Path=\//])assert.match(raw,flag);
  return {...body,codeStatus:r.status,cookie:raw?.split(';')[0]};
 }
-const password=randomUUID();
-const owner=(await call('setup',{email:'owner@example.test',pattern:'123456',password,confirm:password,token:secret})).cookie;
+const password="12345678";
+const owner=(await call('setup',{email:'owner@example.test',pattern:'12369',password:secret,confirm:secret,token:secret})).cookie;
 await call('wallet-register',{password},'',410);
+const details={phone:'01700000019',name:'Easy Account',password,confirm:password,accepted:true};
+await call('wallet-easy-signup',{...details,turnstileToken:''},'',400);
+await call('wallet-easy-signup',{...details,turnstileToken:'invalid'},'',400);
+await call('wallet-easy-signup',{...details,turnstileToken:'local-test|wallet-easy-signup|wrong-host'},'',400);
+await call('wallet-easy-signup',{...details,turnstileToken:'local-test|wallet-phone-login|'+randomUUID()},'',400);
+await call('wallet-easy-signup',{...details,password:'1234567',confirm:'1234567'},'',400);
+const challenge='local-test|wallet-easy-signup|'+randomUUID();
+const easy=await call('wallet-easy-signup',{...details,turnstileToken:challenge});
+await call('wallet-easy-signup',{...details,phone:'01700000018',turnstileToken:challenge},'',400);
+await call('wallet-phone-login',{phone:details.phone,password},'');
 await call('wallet-signup',{password,confirm:password,accepted:true},'',401);
 async function signup(phone,name){
  const start=await call('wallet-otp-start',{phone,name,accepted:true},'');

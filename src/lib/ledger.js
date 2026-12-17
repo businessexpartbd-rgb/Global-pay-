@@ -1,3 +1,4 @@
+import { validateTurnstile, protectedAction } from "./wallet-turnstile.js";
 import { walletAuth } from "./wallet-auth.js";
 // All monetary state transitions occur in SQLite triggers in the same statement.
 // No mutable client-side balances and no external transfer API.
@@ -7,7 +8,7 @@ const uuid = v => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3
 const phone = (v, provider) => typeof v === 'string' && (provider==='rocket' ? /^01[3-9][0-9]{8,9}$/ : /^01[3-9][0-9]{8}$/).test(v);
 const ref = v => typeof v === 'string' && /^[A-Za-z0-9 .:_/-]{4,100}$/.test(v);
 const amountOK = n => Number.isSafeInteger(n) && n>=100 && n<=10000000;
-const passwordOK = p => typeof p==='string' && p.length>=12 && p.length<=128;
+const passwordOK = p => typeof p==='string' && p.length>=8 && p.length<=128;
 const sessionCookie = '__Host-gp-wallet';
 const lifetime = 30 * 86400;
 const mode = env => env.GP_WALLET_MODE === 'manual';
@@ -16,6 +17,10 @@ export async function customerLedger(c) {
  const a=b.action;
  if (await limited('wallet:'+ip, 90,60000)) return reply(429);
  if (!mode(env)) return reply(503,{code:'not_enabled'});
+ if(protectedAction(a)){
+   const check=await validateTurnstile(env,c.request,a,b.turnstileToken);
+   if(check)return reply(check.status,{code:check.code});
+ }
  const token=await digest(cookies.get(sessionCookie)?.value||'');
  const user=await sql('SELECT uid FROM gp_wallet_sessions WHERE hash=? AND expires>?',token,now).first();
  const setCookie=(value)=>cookies.set(sessionCookie,value,{secure:true,httpOnly:true,sameSite:'strict',path:'/',maxAge:value?lifetime:0});

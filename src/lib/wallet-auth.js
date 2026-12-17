@@ -11,7 +11,7 @@ const normalize=v=>{
  const s=v.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
  return /^01[3-9][0-9]{8}$/.test(s)?'+88'+s:/^\+8801[3-9][0-9]{8}$/.test(s)?s:null;
 };
-const validPassword=p=>typeof p==='string'&&p.length>=12&&p.length<=128;
+const validPassword=p=>typeof p==='string'&&p.length>=8&&p.length<=128;
 const validName=n=>typeof n==='string'&&n.trim().length>=2&&n.trim().length<=100&&!/[\x00-\x1f\x7f]/.test(n);
 const digits=v=>typeof v==='string'?v.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))):'';
 const sixDigit=()=>{const buf=new Uint32Array(1),limit=Math.floor(0x100000000/1000000)*1000000;let n;do{crypto.getRandomValues(buf);n=buf[0]}while(n>=limit);return String(n%1000000).padStart(6,'0')};

@@ -4,6 +4,64 @@ const en=document.documentElement.lang==='en';
 const t=(bn,eng)=>en?eng:bn;
 const $=id=>document.getElementById(id);
 const msg=s=>$('wallet-message').textContent=s;
+// Password visibility is independent for each field; copying requires an explicit tap.
+for(const field of document.querySelectorAll('[data-password-field]')){
+ const input=field.querySelector('input'),toggle=field.querySelector('[data-password-toggle]'),copyButton=field.querySelector('[data-password-copy]');
+ const reveal=show=>{
+   input.type=show?'text':'password';toggle.setAttribute('aria-pressed',String(show));
+   const label=show?t('পাসওয়ার্ড লুকান','Hide password'):t('পাসওয়ার্ড দেখুন','Show password');
+   toggle.setAttribute('aria-label',label);toggle.title=label;
+   field.querySelector('[data-eye-slash]').toggleAttribute('hidden',!show);
+   copyButton.hidden=!show;
+ };
+ toggle.addEventListener('click',()=>reveal(input.type==='password'));
+ copyButton.addEventListener('click',async()=>{
+   if(input.type!=='text'||!input.value)return;
+   try{await navigator.clipboard.writeText(input.value);msg(t('পাসওয়ার্ড কপি হয়েছে।','Password copied.'))}
+   catch{input.focus();input.select();msg(t('নির্বাচিত পাসওয়ার্ডটি কপি করুন।','Copy the selected password.'))}
+ });
+ input.form.addEventListener('reset',()=>reveal(false));
+}
+const captchaStates=new Map();
+const sitekey=document.body.dataset.turnstileSitekey;
+let captchaScript;
+function loadCaptcha(){
+ if(!captchaScript)captchaScript=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.defer=true;
+   const timeout=setTimeout(()=>reject(new Error('Turnstile loading timeout')),15000);
+   script.onload=()=>{clearTimeout(timeout);window.turnstile?resolve(window.turnstile):reject(new Error('Turnstile unavailable'))};
+   script.onerror=()=>{clearTimeout(timeout);reject(new Error('Turnstile unavailable'))};document.head.append(script);
+ });
+ return captchaScript;
+}
+function captchaStatus(state,token,message){
+ state.token=token;state.status.textContent=message;state.submit.disabled=busy||!token;
+}
+function resetCaptcha(state){
+ captchaStatus(state,'',t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.'));
+ if(state.api&&state.widget!==undefined)state.api.reset(state.widget);
+}
+const captchaObserver=new IntersectionObserver(entries=>{
+ for(const entry of entries){
+   if(!entry.isIntersecting)continue;
+   const state=captchaStates.get(entry.target.closest('form'));captchaObserver.unobserve(entry.target);
+   if(!sitekey){captchaStatus(state,'',t('মানব যাচাই এখনও চালু হয়নি।','Human verification is not configured.'));continue}
+   loadCaptcha().then(api=>{
+     state.api=api;
+     state.widget=api.render(state.box.querySelector('.captcha-widget'),{
+       sitekey,action:state.box.dataset.captchaAction,size:state.box.clientWidth<300?'compact':'flexible',theme:'light',language:en?'en':'auto','response-field':false,
+       callback:token=>captchaStatus(state,token,t('মানব যাচাই সম্পন্ন।','Human verification complete.')),
+       'expired-callback':()=>resetCaptcha(state),
+       'error-callback':()=>captchaStatus(state,'',t('যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।','Verification failed. Try again.')),
+       'timeout-callback':()=>resetCaptcha(state)
+     });
+   }).catch(()=>captchaStatus(state,'',t('যাচাই লোড হয়নি। পেজটি আবার খুলুন।','Verification could not load. Reload the page.')));
+ }
+});
+for(const box of document.querySelectorAll('[data-captcha-action]')){
+ const form=box.closest('form'),state={box,status:box.querySelector('.captcha-status'),submit:form.querySelector('.auth-primary'),token:''};
+ captchaStates.set(form,state);captchaObserver.observe(box);
+}
 const money=n=>'৳ '+(n/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 let state,kind,nonce,signature,busy=false,revision=0;
 let initialMode=new URLSearchParams(location.search).get("mode");
@@ -60,24 +118,28 @@ $('recover-back').onclick=()=>{linking=false;authTab(false);msg('')};
 $('sign-in-tab').onclick=()=>{linking=false;authTab(false);if(state){$('auth').hidden=true;$('wallet-panel').hidden=false}};
 $('sign-up-tab').onclick=()=>{linking=false;authTab(true)};
 async function submitForm(e,handler){
- e.preventDefault();if(busy)return;busy=true;const form=e.currentTarget;
+ e.preventDefault();if(busy)return;const form=e.currentTarget,captcha=captchaStates.get(form);
+ if(captcha&&!captcha.token){msg(t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.'));return}
+ busy=true;
  for(const b of form.querySelectorAll('button'))b.disabled=true;
- try{await handler(Object.fromEntries(new FormData(form)),form)}catch(e){
-  if(e.code==='sms_unavailable')msg(t('SMS যাচাই এখনো কনফিগার করা হয়নি বা SMS পাঠানো যায়নি।','SMS verification is unavailable or not configured.'));
+ try{const body=Object.fromEntries(new FormData(form));if(captcha)body.turnstileToken=captcha.token;await handler(body,form)}catch(e){
+  if(e.code==='captcha_required'||e.code==='captcha_invalid')msg(t('মানব যাচাই আবার সম্পন্ন করুন।','Complete human verification again.'));
+  else if(e.code==='captcha_unavailable')msg(t('মানব যাচাই এখন চালু নেই। পরে চেষ্টা করুন।','Human verification is unavailable. Try again later.'));
+  else if(e.code==='sms_unavailable')msg(t('SMS যাচাই এখনো কনফিগার করা হয়নি বা SMS পাঠানো যায়নি।','SMS verification is unavailable or not configured.'));
   else if(e.code==='otp_invalid'||e.code==='otp_expired')msg(t('OTP ভুল বা মেয়াদ শেষ। আবার চেষ্টা করুন।','Incorrect or expired OTP. Try again.'));
   else if(e.code==='email_unavailable')msg(t('ইমেইল OTP এখন পাঠানো যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।','Email OTP cannot be sent right now. Please try again later.'));
   else if(e.code==='email_exists')msg(t('এই ইমেইলটি অন্য অ্যাকাউন্টে ব্যবহৃত হয়েছে। অন্য ইমেইল দিন।','This email is already used by another account. Use a different email.'));
   else if(e.code==='invalid_email')msg(t('সঠিক ইমেইল ঠিকানা দিন।','Enter a valid email address.'));
-  else if(e.code==='invalid_details')msg(t('তথ্যগুলো সঠিকভাবে পূরণ করুন। পাসওয়ার্ড কমপক্ষে ১২ অক্ষরের হতে হবে।','Check your details. The password must be at least 12 characters.'));
+  else if(e.code==='invalid_details')msg(t('তথ্যগুলো সঠিকভাবে পূরণ করুন। পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।','Check your details. The password must be at least 8 characters.'));
   else if(e.code==='account_exists')msg(t('নম্বরটি ইতোমধ্যে নিবন্ধিত। সাইন ইন করুন।','Number already registered. Sign in.'));
   else fail(e);
- }finally{busy=false;for(const b of form.querySelectorAll('button'))b.disabled=false}
+ }finally{busy=false;for(const b of form.querySelectorAll('button'))b.disabled=false;if(captcha)resetCaptcha(captcha)}
 }
 $('login').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-phone-login',body);form.reset();msg('');await refresh()});
 $('legacy-form').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-login',body);form.reset();msg('');await refresh()});
 $('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
  if(body.password!==body.confirm){msg(t('দুটি পাসওয়ার্ড মিলছে না।','Passwords do not match.'));return}
- await api('wallet-easy-signup',{name:body.name,phone:body.phone,email:body.email,password:body.password,confirm:body.confirm,accepted:body.accepted==='on'});
+ await api('wallet-easy-signup',{name:body.name,phone:body.phone,email:body.email,password:body.password,confirm:body.confirm,accepted:body.accepted==='on',turnstileToken:body.turnstileToken});
  form.reset();authTab(false);msg(String(body.email||'').trim()?t('অ্যাকাউন্ট তৈরি হয়েছে। আপনার রিকভারি ইমেইল সংরক্ষিত আছে।','Account created. Your recovery email is saved.'):t('অ্যাকাউন্ট তৈরি হয়েছে। পরে চাইলে প্রোফাইল থেকে রিকভারি ইমেইল যুক্ত করতে পারবেন।','Account created. You can add a recovery email later from your profile.'));await refresh();
 });
 $('link-form').onsubmit=e=>submitForm(e,async(body)=>{
@@ -97,7 +159,7 @@ $('recover-start').onsubmit=e=>submitForm(e,async(body)=>requestRecovery(body));
 $('recover-resend').onclick=async()=>{if(busy||!recoverEmail)return;busy=true;$('recover-resend').disabled=true;try{await requestRecovery({email:recoverEmail});msg(t('নতুন OTP চাওয়া হয়েছে। আবার পাঠাতে কমপক্ষে ৬০ সেকেন্ড অপেক্ষা করুন।','A new OTP was requested. Wait at least 60 seconds before resending.'))}catch(e){if(e.code==='email_unavailable')msg(t('ইমেইল OTP এখন পাঠানো যাচ্ছে না।','Email OTP cannot be sent right now.'));else fail(e)}finally{busy=false;$('recover-resend').disabled=false}};
 $('recover-finish').onsubmit=e=>submitForm(e,async(body,form)=>{
  if(body.password!==body.confirm){msg(t('দুটি পাসওয়ার্ড মিলছে না।','Passwords do not match.'));return}
- await api('wallet-recover-reset',{email:recoverEmail,code:body.code,password:body.password,confirm:body.confirm});
+ await api('wallet-recover-reset',{email:recoverEmail,code:body.code,password:body.password,confirm:body.confirm,turnstileToken:body.turnstileToken});
  form.reset();recoverEmail='';authTab(false);msg(t('পাসওয়ার্ড পরিবর্তন হয়েছে। আপনি লগইন আছেন।','Password changed. You are signed in.'));await refresh();
 });
 $('recovery-email-form').onsubmit=e=>submitForm(e,async(body,form)=>{

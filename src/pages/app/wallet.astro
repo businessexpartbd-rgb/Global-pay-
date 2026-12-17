@@ -1,14 +1,16 @@
 ---
+import { env } from "cloudflare:workers";
+import PasswordField from "../../components/WalletPasswordField.astro";
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string,english:string)=>en?english:bn
 Astro.response.headers.set('Cache-Control','private, no-store')
 Astro.response.headers.set('X-Frame-Options','DENY')
 Astro.response.headers.set('Referrer-Policy','no-referrer')
-Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://play-lh.googleusercontent.com; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' https://play-lh.googleusercontent.com; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 ---
 <!doctype html>
 <html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#e2136e"/><title>Global Pay · Wallet</title><link rel="icon" href="/global-pay-favicon.png"/></head>
-<body>
+<body data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 <header><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="48" height="48" alt="Global Pay"/> Global Pay</a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a></header>
 <main>
 <h1>{t('আমার ওয়ালেট','My wallet')}</h1>
@@ -17,21 +19,21 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div class="auth-heading"><img src="/images/global-pay-nav.svg" width="62" height="62" alt="Global Pay"/><h2>{t('স্বাগতম','Welcome to Global Pay')}</h2></div>
 <div class="auth-tabs" role="group" aria-label={t('অ্যাকাউন্ট','Account')}><button id="sign-in-tab" type="button" aria-pressed="true">{t('সাইন ইন','Sign in')}</button><button id="sign-up-tab" type="button" aria-pressed="false">{t('সাইন আপ','Sign up')}</button></div>
 <form id="login"><label>{t('মোবাইল নম্বর','Mobile number')}<input name="phone" type="tel" autocomplete="username" inputmode="tel" maxlength="14" placeholder="01XXXXXXXXX" required/></label>
-<label>{t('পাসওয়ার্ড','Password')}<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required/></label>
-<button class="auth-primary" type="submit">{t('সাইন ইন','Sign in')}</button></form>
+<PasswordField id="wallet-password-1" label={t('পাসওয়ার্ড','Password')} name="password" autocomplete="current-password" en={en}/>
+<div class="wallet-captcha" data-captcha-action="wallet-phone-login"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled type="submit">{t('সাইন ইন','Sign in')}</button></form>
 <button id="passkey-login" type="button" class="auth-secondary">{t('ফিঙ্গারপ্রিন্ট / ফেস আনলক (Passkey)','Fingerprint / face unlock (Passkey)')}</button>
 <button id="forgot-password" type="button" class="auth-link">{t('পাসওয়ার্ড ভুলে গেছেন? ইমেইল OTP দিয়ে রিকভার করুন','Forgot password? Recover with email OTP')}</button>
-<details id="legacy-login"><summary>{t('পুরোনো ওয়ালেট আইডি দিয়ে লগইন','Sign in with existing wallet ID')}</summary><form id="legacy-form"><label>{t('ওয়ালেট আইডি','Wallet ID')}<input name="id" autocomplete="username" maxlength="36" required/></label><label>{t('পাসওয়ার্ড','Password')}<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"/></label><button class="auth-primary">{t('লগইন','Sign in')}</button></form></details>
+<details id="legacy-login"><summary>{t('পুরোনো ওয়ালেট আইডি দিয়ে লগইন','Sign in with existing wallet ID')}</summary><form id="legacy-form"><label>{t('ওয়ালেট আইডি','Wallet ID')}<input name="id" autocomplete="username" maxlength="36" required/></label><PasswordField id="wallet-password-2" label={t('পাসওয়ার্ড','Password')} name="password" autocomplete="current-password" en={en}/><div class="wallet-captcha" data-captcha-action="wallet-login"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled>{t('লগইন','Sign in')}</button></form></details>
 <div id="signup" hidden>
 <form id="enrollment">
 <label>{t('পূর্ণ নাম','Full name')}<input name="name" autocomplete="name" minlength="2" maxlength="100" required/></label>
 <label>{t('মোবাইল নম্বর','Mobile number')}<input name="phone" type="tel" autocomplete="tel" maxlength="14" inputmode="tel" placeholder="01XXXXXXXXX" required/></label>
-<label>{t('পাসওয়ার্ড (কমপক্ষে ১২ অক্ষর)','Password (at least 12 characters)')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required/></label>
-<label>{t('পাসওয়ার্ড আবার লিখুন','Confirm password')}<input type="password" name="confirm" minlength="12" maxlength="128" autocomplete="new-password" required/></label>
+<PasswordField id="wallet-password-3" label={t('পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)','Password (at least 8 characters)')} name="password" autocomplete="new-password" en={en}/>
+<PasswordField id="wallet-password-4" label={t('পাসওয়ার্ড আবার লিখুন','Confirm password')} name="confirm" autocomplete="new-password" en={en}/>
 <label>{t('রিকভারি ইমেইল (ঐচ্ছিক)','Recovery email (optional)')}<input type="email" name="email" autocomplete="email" maxlength="254" inputmode="email" placeholder="you@example.com"/></label>
 <details class="email-notice"><summary>{t('ইমেইল ঐচ্ছিক — বিস্তারিত জানুন','Email is optional — learn more')}</summary><p>{t('ইমেইল ছাড়াও অ্যাকাউন্ট তৈরি ও লগইন করা যাবে। তবে ইমেইল না দিলে পাসওয়ার্ড ভুলে গেলে OTP দিয়ে পাসওয়ার্ড রিকভারি করতে পারবেন না—তাই রিকভারি ইমেইল যুক্ত করা গুরুত্বপূর্ণ।','You can sign up and log in without an email, but if you forget your password you will not be able to recover it via OTP. Adding a recovery email is strongly recommended.')}</p></details>
 <label class="consent"><input name="accepted" type="checkbox" required/> <span>{t('আমি শর্তাবলি ও গোপনীয়তা নীতি পড়েছি এবং সম্মত।','I agree to the terms and privacy policy.')}</span></label>
-<button class="auth-primary" id="signup-submit">{t('অ্যাকাউন্ট তৈরি করুন','Create account')}</button>
+<div class="wallet-captcha" data-captcha-action="wallet-easy-signup"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled id="signup-submit">{t('অ্যাকাউন্ট তৈরি করুন','Create account')}</button>
 </form>
 <form id="link-form" hidden>
 <label>{t('পূর্ণ নাম','Full name')}<input name="name" autocomplete="name" minlength="2" maxlength="100" required/></label>
@@ -40,7 +42,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button class="auth-primary">{t('OTP পাঠান','Send OTP')}</button>
 </form>
 <form id="otp-form" hidden><label>{t('মোবাইলে পাঠানো OTP','Code sent to your mobile')}<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{4,10}" maxlength="10" required/></label><button class="auth-primary">{t('OTP যাচাই করুন','Verify OTP')}</button><button type="button" id="otp-back" class="auth-secondary">{t('নম্বর পরিবর্তন / আবার পাঠান','Change number / resend')}</button></form>
-<form id="finish-form" hidden><label>{t('পাসওয়ার্ড (কমপক্ষে ১২ অক্ষর)','Password (at least 12 characters)')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="current-password" required/></label><label>{t('পাসওয়ার্ড আবার লিখুন','Confirm password')}<input type="password" name="confirm" minlength="12" maxlength="128" autocomplete="current-password" required/></label><button class="auth-primary">{t('অ্যাকাউন্ট নিশ্চিত করুন','Complete account')}</button><p class="small">{t('আপনার মোবাইল নম্বর যাচাই করা হবে; এটি পূর্ণ পরিচয় যাচাই নয়।','This verifies mobile ownership, not full identity.')}</p></form>
+<form id="finish-form" hidden><PasswordField id="wallet-password-5" label={t('পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)','Password (at least 8 characters)')} name="password" autocomplete="current-password" en={en}/><PasswordField id="wallet-password-6" label={t('পাসওয়ার্ড আবার লিখুন','Confirm password')} name="confirm" autocomplete="current-password" en={en}/><div class="wallet-captcha" data-captcha-action="wallet-signup"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled>{t('অ্যাকাউন্ট নিশ্চিত করুন','Complete account')}</button><p class="small">{t('আপনার মোবাইল নম্বর যাচাই করা হবে; এটি পূর্ণ পরিচয় যাচাই নয়।','This verifies mobile ownership, not full identity.')}</p></form>
 </div>
 <div id="recover" hidden>
 <button type="button" id="recover-back" class="auth-link">{t('← সাইন ইন এ ফিরুন','← Back to sign in')}</button>
@@ -53,9 +55,9 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <form id="recover-finish" hidden>
 <p class="small">{t('ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন। কোডটির মেয়াদ সর্বোচ্চ ৫ মিনিট।','Enter the 6-digit code sent to your email. The code expires in 5 minutes.')}</p>
 <label>{t('ইমেইলে পাঠানো OTP','OTP sent to your email')}<input name="code" class="otp-input" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9০-৯]{6}" maxlength="6" required/></label>
-<label>{t('নতুন পাসওয়ার্ড (কমপক্ষে ১২ অক্ষর)','New password (at least 12 characters)')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required/></label>
-<label>{t('নতুন পাসওয়ার্ড আবার লিখুন','Confirm new password')}<input type="password" name="confirm" minlength="12" maxlength="128" autocomplete="new-password" required/></label>
-<button class="auth-primary">{t('পাসওয়ার্ড পরিবর্তন করুন','Reset password')}</button>
+<PasswordField id="wallet-password-7" label={t('নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)','New password (at least 8 characters)')} name="password" autocomplete="new-password" en={en}/>
+<PasswordField id="wallet-password-8" label={t('নতুন পাসওয়ার্ড আবার লিখুন','Confirm new password')} name="confirm" autocomplete="new-password" en={en}/>
+<div class="wallet-captcha" data-captcha-action="wallet-recover-reset"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled>{t('পাসওয়ার্ড পরিবর্তন করুন','Reset password')}</button>
 <button type="button" id="recover-resend" class="auth-secondary">{t('আবার OTP পাঠান','Resend OTP')}</button>
 </form>
 </div>
@@ -82,9 +84,9 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <section id="account-security">
 <h2>{t('অ্যাকাউন্ট নিরাপত্তা','Account security')}</h2><p id="profile-state"></p>
 <p id="recovery-state" class="small"></p>
-<form id="recovery-email-form"><label>{t('রিকভারি ইমেইল','Recovery email')}<input type="email" name="email" autocomplete="email" maxlength="254" inputmode="email" placeholder="you@example.com" required/></label><label>{t('বর্তমান পাসওয়ার্ড','Current password')}<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required/></label><button class="auth-secondary" id="recovery-email-save">{t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email')}</button></form>
+<form id="recovery-email-form"><label>{t('রিকভারি ইমেইল','Recovery email')}<input type="email" name="email" autocomplete="email" maxlength="254" inputmode="email" placeholder="you@example.com" required/></label><PasswordField id="wallet-password-9" label={t('বর্তমান পাসওয়ার্ড','Current password')} name="password" autocomplete="current-password" en={en}/><button class="auth-secondary" id="recovery-email-save">{t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email')}</button></form>
 <button type="button" id="link-phone">{t('মোবাইল নম্বর যাচাই করুন','Verify mobile number')}</button>
-<form id="passkey-form" hidden><label>{t('পাসওয়ার্ড নিশ্চিত করুন','Confirm password')}<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required/></label><button class="auth-primary" name="intent" value="add">{t('Passkey যুক্ত করুন','Add passkey')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব Passkey বাতিল করুন','Remove all passkeys')}</button><p class="small">{t('সমর্থিত ডিভাইসে ফিঙ্গারপ্রিন্ট, ফেস বা ডিভাইস PIN ব্যবহার করুন।','Use fingerprint, face or device PIN on supported devices.')}</p></form>
+<form id="passkey-form" hidden><PasswordField id="wallet-password-10" label={t('পাসওয়ার্ড নিশ্চিত করুন','Confirm password')} name="password" autocomplete="current-password" en={en}/><button class="auth-primary" name="intent" value="add">{t('Passkey যুক্ত করুন','Add passkey')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব Passkey বাতিল করুন','Remove all passkeys')}</button><p class="small">{t('সমর্থিত ডিভাইসে ফিঙ্গারপ্রিন্ট, ফেস বা ডিভাইস PIN ব্যবহার করুন।','Use fingerprint, face or device PIN on supported devices.')}</p></form>
 </section>
 <section><button id="wallet-logout">{t('লগআউট','Sign out')}</button><button id="wallet-revoke">{t('সব ডিভাইস থেকে লগআউট','Sign out all devices')}</button></section>
 </div></main>
@@ -99,4 +101,6 @@ button,input,select{font:inherit;min-height:44px;border-radius:10px}button{borde
 .auth-link{display:block;width:100%;background:transparent;color:#9c1445;text-decoration:underline;margin:2px 0 8px;font-size:14px}.recover-title{font-size:18px;margin:4px 0 14px;text-align:center}.otp-input{font-family:'Courier New',Courier,monospace;font-size:28px;font-weight:bold;letter-spacing:10px;text-align:center;color:#a3094b}#recovery-email-form{border-top:1px solid #f3dbe7;padding-top:10px;margin:8px 0 12px}
 @media(max-width:360px){header,main{padding:10px}section{padding:12px}.choices{grid-template-columns:1fr}}
 .email-notice{margin:-4px 0 12px;border:1px solid #f3d3e2;border-radius:12px;background:#fff6fa;font-size:12.5px;line-height:1.55;color:#7a4a60}.email-notice summary{cursor:pointer;list-style:none;padding:8px 12px;color:#a3094b;font-weight:500;display:flex;align-items:center;gap:6px;min-height:36px}.email-notice summary::-webkit-details-marker{display:none}.email-notice summary::before{content:'D8';font-size:13px}.email-notice summary::after{content:'BE';margin-left:auto;transition:transform .2s}.email-notice[open] summary::after{transform:rotate(180deg)}.email-notice p{margin:0;padding:0 12px 10px}
+ .password-wrap{display:flex;align-items:center;gap:4px;border:1px solid #d7cbd3;border-radius:10px;margin:5px 0 13px;padding-right:4px;background:white}
+.password-wrap:focus-within{outline:2px solid #5633af;outline-offset:2px}.password-wrap input{min-width:0;flex:1;margin:0;border:0;outline:none;box-shadow:none}.password-wrap input:focus-visible{outline:none}.password-wrap button{display:grid;place-items:center;min-width:44px;min-height:44px;margin:0;padding:6px;background:transparent;color:#9c1445}.password-wrap button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.wallet-captcha{min-width:0;margin:10px 0}.captcha-status{margin:4px 0;overflow-wrap:anywhere}.captcha-widget{max-width:100%}
 </style>
