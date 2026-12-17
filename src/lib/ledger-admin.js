@@ -1,3 +1,4 @@
+import { walletImage } from "./wallet-image.js";
 export function createLedgerAdmin({api,t,isActive}){
  const $=id=>document.getElementById(id);
  const note=s=>$('ledger-status').textContent=s;
@@ -6,7 +7,7 @@ export function createLedgerAdmin({api,t,isActive}){
  const names={deposit:t('জমা','Deposit'),internal:t('ওয়ালেট ট্রান্সফার','Wallet transfer'),external:t('বাহ্যিক পেমেন্ট','External payment'),recharge:t('রিচার্জ','Recharge')};
  const labels={pending:t('অপেক্ষমাণ','Pending'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('সম্পন্ন','Completed'),rejected:t('বাতিল','Rejected'),refunded:t('ফেরত','Refunded')};
  const actions={approve:t('প্রকৃত জমা যাচাই ও অনুমোদন','Verify actual deposit & approve'),reject:t('জমা বাতিল','Reject deposit'),claim:t('সেটেলমেন্ট শুরু (একবার)','Claim settlement (once)'),settle:t('প্রকৃত সেটেলমেন্ট নিশ্চিত','Confirm actual settlement'),refund:t('টাকা যায়নি যাচাই করে ফেরত','Verify no payout & refund')};
- function lock(){rev++;configured=false;$('ledger-channel-form').reset();$('ledger-channel-form').hidden=true;for(const k of ['ledger-channels','ledger-orders','ledger-audit'])$(k).replaceChildren();note('')}
+ function lock(){rev++;bannerRev++;$('banner-admin-list').replaceChildren();$('banner-admin-form').reset();$('banner-admin-status').textContent='';configured=false;$('ledger-channel-form').reset();$('ledger-channel-form').hidden=true;for(const k of ['ledger-channels','ledger-orders','ledger-audit'])$(k).replaceChildren();note('')}
  async function load(before,quiet=false){
   if(working||!isActive())return;
   const n=++rev;
@@ -43,6 +44,26 @@ export function createLedgerAdmin({api,t,isActive}){
    $('ledger-audit').replaceChildren(...data.audit.map(r=>el('p',r.seq+' · '+r.action+' · '+r.target+' · '+new Date(r.created).toLocaleString())));
   }catch(e){if(n!==rev||!isActive())return;lock();note(e===503?t('ওয়ালেট লেজার চালু নেই বা মাইগ্রেশন বাকি।','Ledger disabled or migration pending.'):t('ওয়ালেট তালিকা পাওয়া যায়নি।','Could not load wallet queue.'))}
  }
+ let bannerRev=0,bannerWorking=false;
+ async function loadBanners(){
+  const n=++bannerRev;
+  try{const data=await api('ledger-banners');if(!isActive()||n!==bannerRev)return;
+   const container=$('banner-admin-list');container.replaceChildren();
+   for(const banner of data.banners){
+    const card=el('article',''),image=document.createElement('img');image.src=banner.image;image.alt=banner.title;image.loading='lazy';
+    const remove=el('button',t('সরান','Remove'));remove.type='button';remove.onclick=async()=>{if(bannerWorking||!isActive()||!confirm(t('ব্যানার সরাবেন?','Remove banner?')))return;bannerWorking=true;try{await api('ledger-banner-delete',{slot:banner.slot});await loadBanners()}catch{$('banner-admin-status').textContent=t('পরিবর্তন হয়নি।','Change failed.')}finally{bannerWorking=false}};
+    card.append(el('strong',banner.slot+' · '+banner.title),image,remove);container.append(card)
+   }
+  }catch{$('banner-admin-status').textContent=t('ব্যানার পাওয়া যায়নি। মাইগ্রেশন যাচাই করুন।','Banners unavailable. Check migrations.')}
+ }
+ $('banner-admin').addEventListener('toggle',()=>{if($('banner-admin').open&&isActive())void loadBanners()});
+ $('banner-admin-form').onsubmit=async e=>{
+  e.preventDefault();if(bannerWorking||!isActive())return;bannerWorking=true;const form=e.currentTarget,submit=form.querySelector('button');submit.disabled=true;
+  try{const f=form.elements,image=await walletImage(f.image.files[0],960,480,180000);if(!isActive())return;
+   await api('ledger-banner-save',{slot:Number(f.slot.value),title:f.title.value,image});form.reset();$('banner-admin-status').textContent=t('ব্যানার সংরক্ষিত।','Banner saved.');await loadBanners()
+  }catch{$('banner-admin-status').textContent=t('ছবি সংরক্ষণ হয়নি। ফরম্যাট ও সংযোগ যাচাই করুন।','Image not saved. Check format and connection.')}
+  finally{bannerWorking=false;submit.disabled=false}
+ };
  $('ledger-channel-form').hidden=true;
  $('ledger-channel-form').onsubmit=async e=>{
   e.preventDefault();if(!configured||working||!isActive())return;

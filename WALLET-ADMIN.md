@@ -114,3 +114,18 @@ The wallet proxy must forward the Origin header and allow the wallet page's CSP 
 Password signup, password login (including legacy ID), and password reset
 fail closed until verified through Siteverify. Passkey login is unchanged.
 Passwords accept 8–128 characters without composition requirements.
+
+### Signed-in dashboard and announcement images
+
+Apply migration `0006_wallet_dashboard.sql` to the existing D1 database before
+deploying the dashboard change. For the existing Worker configuration:
+`npx wrangler d1 migrations apply globalpay_db --remote`.
+No additional binding is required. The authenticated customer's editable display
+name is separate from the verified profile name. Static compressed WebP avatars
+are private to the authenticated wallet; banner images are visible to signed-in
+wallets. The owner console's **Wallet banner slider** supports five numbered
+slots, replacement and removal. Source JPG/PNG/WebP images are converted in
+browser, stripped of metadata and size-limited; only the resulting bounded WebP
+is stored in D1. History uses the actual ledger and a sequence cursor.
+Unsupported payment services remain explicitly unavailable. The balance display
+conceals after five seconds or when leaving the tab; no balance cache is stored.

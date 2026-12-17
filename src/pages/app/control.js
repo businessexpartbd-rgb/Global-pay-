@@ -61,9 +61,13 @@ export async function POST({ request, cookies, locals }) {
       request.headers.get("x-gp") !== "1"
     )
       return reply(403);
-    if (Number(request.headers.get("content-length")) > 32768) return reply(413);
-    const raw = await request.text();
-    if (raw.length > 32768) return reply(413);
+    const maxBody=196608;
+    if (Number(request.headers.get("content-length")) > maxBody) return reply(413);
+    const reader=request.body?.getReader();
+    if(!reader)return reply(400);
+    const decoder=new TextDecoder();let raw="",received=0;
+    for(;;){const {done,value}=await reader.read();if(done)break;received+=value.byteLength;if(received>maxBody){await reader.cancel();return reply(413)}raw+=decoder.decode(value,{stream:true})}
+    raw+=decoder.decode();
     const b = JSON.parse(raw),
       now = Date.now(),
       db = env.DB;
@@ -111,7 +115,8 @@ export async function POST({ request, cookies, locals }) {
       else await job;
     };
     const a = b.action;
-    if(raw.length>4096 && !["wallet-passkey-register","wallet-passkey-login"].includes(a))return reply(413);
+    if(received>32768&&!["wallet-display-save","ledger-banner-save"].includes(a))return reply(413);
+    if(raw.length>4096 && !["wallet-passkey-register","wallet-passkey-login","wallet-display-save","ledger-banner-save"].includes(a))return reply(413);
     if (typeof a === "string" && a.startsWith("wallet-"))
       return await customerLedger({b,env,sql,db,cookies,now,reply,digest,random,verifier,equal,limited,ip,push,request});
 

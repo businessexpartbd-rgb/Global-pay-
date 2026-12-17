@@ -53,6 +53,9 @@ try {
    const html=await r.text();
    assert.match(html,/id="wallet-panel"/);
    assert.match(html,/id="order"/);
+   assert.match(html,/id="balance-toggle"/);
+   assert.match(html,/id="profile-edit-form"/);
+   assert.match(html,/id="banner-section"/);
    assert.match(html,/minlength="8"/);
    assert.match(html,/data-password-toggle/);
    assert.match(html,/data-captcha-action="wallet-easy-signup"/);

@@ -48,6 +48,24 @@ if(globalThis.__ledgerTestFetch){const {passkeyTest}=await import('./passkey-cry
 await call('wallet-passkey-login-options',{},'',403); // HTTP origin cannot create a passkey
 
 const aa=a.cookie,bb=b.cookie;
+const raster='data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoEAAQAAUAmJaQAA3AA/vz0AAA=';
+await call('wallet-display-save',{name:'Display One',avatar:raster},'',401);
+await call('wallet-display-save',{name:'Display One',avatar:'data:image/svg+xml;base64,AAAA'},aa,400);
+await call('wallet-display-save',{name:'Display One',avatar:raster,uid:b.id},aa);
+assert.deepEqual((await call('wallet-customization',{},aa)).display,{display_name:'Display One',avatar:raster});
+assert.equal((await call('wallet-customization',{},bb)).display,null);
+assert.equal((await call('wallet-profile',{},aa)).profile.name,'Test One');
+await call('wallet-display-save',{name:'New Display'},aa);
+assert.equal((await call('wallet-customization',{},aa)).display.avatar,raster);
+await call('wallet-display-save',{name:'New Display',avatar:null},aa);
+assert.equal((await call('wallet-customization',{},aa)).display.avatar,null);
+await call('ledger-banner-save',{slot:1,title:'Offer',image:raster},aa,401);
+await call('ledger-banner-save',{slot:6,title:'Offer',image:raster},owner,400);
+await call('ledger-banner-save',{slot:1,title:'Offer',image:raster},owner);
+assert.equal((await call('wallet-banners',{},bb)).banners[0].image,raster);
+await call('ledger-banner-delete',{slot:1},owner);
+assert.equal((await call('wallet-banners',{},aa)).banners.length,0);
+
 await call('ledger-list',{},aa,401);await call('wallet-state',{},owner,401);
 await call('wallet-state',{},aa,403,'https://example.org');
 await call('ledger-channel',{provider:'bkash',destination:'01700000001',enabled:true},owner);
@@ -66,6 +84,11 @@ const transfers=await Promise.all(Array.from({length:8},()=>call('wallet-order',
 assert.equal(transfers.filter(x=>x.codeStatus===200).length,3);
 assert.equal((await call('wallet-state',{},aa)).balance,1000);
 assert.equal((await call('wallet-state',{},bb)).balance,9000);
+const history=await call('wallet-history',{},bb);
+assert.equal(history.total,3);assert.equal(history.completed,3);assert(history.rows.every(row=>row.kind==='incoming'));
+assert.equal((await call('wallet-history',{before:history.rows[0].seq},bb)).rows.length,2);
+assert(!(await call('wallet-history',{},aa)).rows.some(row=>row.kind==='incoming'));
+
 const payout=await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID()},bb);
 assert.equal((await call('wallet-state',{},bb)).reserved,5000);
 const decision=(decision,reference)=>call('ledger-action',{id:payout.id,decision,reference,amount:5000,confirmed:true},owner);

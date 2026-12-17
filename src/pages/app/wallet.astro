@@ -1,19 +1,21 @@
 ---
 import { env } from "cloudflare:workers";
+import "../../styles/wallet-dashboard.css";
+import Icon from "../../components/Icon.astro";
 import PasswordField from "../../components/WalletPasswordField.astro";
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string,english:string)=>en?english:bn
 Astro.response.headers.set('Cache-Control','private, no-store')
 Astro.response.headers.set('X-Frame-Options','DENY')
 Astro.response.headers.set('Referrer-Policy','no-referrer')
-Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' https://play-lh.googleusercontent.com; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://play-lh.googleusercontent.com; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 ---
 <!doctype html>
 <html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#e2136e"/><title>Global Pay · Wallet</title><link rel="icon" href="/global-pay-favicon.png"/></head>
 <body data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
-<header><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="48" height="48" alt="Global Pay"/> Global Pay</a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a></header>
+<header id="wallet-public-header"><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="48" height="48" alt="Global Pay"/> Global Pay</a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a></header>
 <main>
-<h1>{t('আমার ওয়ালেট','My wallet')}</h1>
+<h1 id="wallet-public-title">{t('আমার ওয়ালেট','My wallet')}</h1>
 <p id="wallet-message" role="status" aria-live="polite"></p>
 <section id="auth" class="auth-card" hidden>
 <div class="auth-heading"><img src="/images/global-pay-nav.svg" width="62" height="62" alt="Global Pay"/><h2>{t('স্বাগতম','Welcome to Global Pay')}</h2></div>
@@ -64,12 +66,21 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <footer class="auth-footer"><a href={en?"https://globalpay.agency/legal/terms/?lang=en":"https://globalpay.agency/legal/terms/"} target="_blank" rel="noopener noreferrer">{t('টার্মস অ্যান্ড কন্ডিশন','Terms & conditions')}</a><span>·</span><a href={en?"https://globalpay.agency/legal/privacy/?lang=en":"https://globalpay.agency/legal/privacy/"} target="_blank" rel="noopener noreferrer">{t('গোপনীয়তা নীতি','Privacy policy')}</a></footer>
 </section>
 <div id="wallet-panel" hidden>
-<section class="balance"><p>{t('ব্যবহারযোগ্য ব্যালেন্স','Available balance')}</p><strong id="available">৳ —</strong><p>{t('সংরক্ষিত','Reserved')}: <span id="reserved"></span></p></section>
-<section><label>{t('আপনার ওয়ালেট আইডি','Your wallet ID')}<input id="wallet-id" readonly/></label><button id="copy-id">{t('কপি','Copy')}</button><button id="refresh-wallet">{t('হালনাগাদ','Refresh')}</button></section>
-<section>
-<div class="choices">
-<button data-mode="deposit">{t('অ্যাড মানি','Add money')}</button><button data-mode="internal">{t('ওয়ালেট ট্রান্সফার','Wallet transfer')}</button><button data-mode="external">{t('পেমেন্ট / সেন্ড মানি','Payment / Send money')}</button><button data-mode="recharge">{t('মোবাইল রিচার্জ','Mobile recharge')}</button>
+<div class="dash-hero">
+ <div class="dash-identity"><button class="dash-profile" id="open-profile" type="button" aria-label={t('আমার প্রোফাইল','My profile')}><img id="header-avatar" src="/images/global-pay-nav.svg" alt="" width="56" height="56"/></button>
+ <div><small>GLOBAL PAY · {t('ওয়ালেট','WALLET')}</small><h2 id="header-name">{t('আমার ওয়ালেট','My wallet')}</h2></div>
+ <button class="dash-refresh" id="refresh-wallet" type="button" aria-label={t('হালনাগাদ','Refresh')}><Icon name="history"/></button></div>
+ <div class="dash-balance"><span>{t('ব্যবহারযোগ্য ব্যালেন্স','Available balance')}</span><button id="balance-toggle" aria-pressed="false" type="button"><strong id="available">{t('ব্যালেন্স দেখুন','Show balance')}</strong><span class="balance-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></span></button><small id="reserved-wrap" hidden>{t('সংরক্ষিত','Reserved')}: <span id="reserved"></span></small></div>
 </div>
+<div id="dashboard-home">
+<section class="dash-actions">
+<h2>{t('লেনদেন করুন','Make a transaction')}</h2>
+<div class="choices">
+{[['internal','send',t('সেন্ড মানি','Send money')],['recharge','mobile',t('রিচার্জ','Recharge')],['external','wallet',t('বাহ্যিক পেমেন্ট','External payment')],['deposit','deposit',t('অ্যাড মানি','Add money')]].map(([mode,icon,label])=><button data-mode={mode} type="button"><span class="service-symbol"><Icon name={icon}/></span><span>{label}</span></button>)}
+</div>
+<details class="dash-more"><summary>{t('আরও সেবা','More services')}</summary><div class="choices disabled-services">
+{[['withdraw',t('ক্যাশ আউট','Cash out')],['bill',t('বিল পে','Bill pay')],['savings',t('সঞ্চয়','Savings')],['bank',t('পে লেটার','Pay later')]].map(([icon,label])=><div><span class="service-symbol"><Icon name={icon}/></span><span>{label}</span><small>{t('এখনো চালু হয়নি','Not available')}</small></div>)}
+</div></details>
 <form id="order" hidden>
 <h2 id="order-title"></h2>
 <div id="provider-box"><label>{t('মাধ্যম','Provider')}<select id="provider" name="provider"></select></label><div id="provider-logo"></div></div>
@@ -80,7 +91,15 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <p id="order-hint"></p><button type="submit">{t('অনুরোধ নিশ্চিত করুন','Confirm request')}</button>
 </form>
 </section>
-<section><h2>{t('লেনদেনের হিসাব','Transaction history')}</h2><div id="wallet-history" aria-live="polite"></div></section>
+<section class="dash-banner" id="banner-section" aria-label={t('অফার ও ঘোষণা','Offers and updates')} hidden><div id="banner-slide"></div><div class="banner-controls"><button id="banner-prev" type="button" aria-label={t('আগের ছবি','Previous slide')}><Icon name="left"/></button><div id="banner-dots"></div><button id="banner-next" type="button" aria-label={t('পরের ছবি','Next slide')}><Icon name="right"/></button><button id="banner-pause" type="button" aria-label={t('স্লাইড বন্ধ করুন','Pause slides')}><Icon name="pause"/></button></div></section>
+<section class="dash-summary"><div><small>{t('সম্পন্ন লেনদেন','Completed transactions')}</small><strong id="completed-count">—</strong></div><button id="history-shortcut" type="button">{t('হিসাব দেখুন','View history')} <Icon name="right"/></button></section>
+</div>
+<section id="history-view" hidden><h2>{t('লেনদেনের হিসাব','Transaction history')}</h2><p id="history-count" class="small"></p><div id="wallet-history" aria-live="polite"></div><button id="history-more" type="button" hidden>{t('আরও দেখুন','Load more')}</button></section>
+<div id="profile-view" hidden>
+<section class="profile-card"><div class="profile-top"><img id="profile-avatar" src="/images/global-pay-nav.svg" width="68" height="68" alt=""/><div><h2 id="profile-name">{t('আমার প্রোফাইল','My profile')}</h2><p id="profile-phone"></p></div><button id="edit-profile" type="button">{t('এডিট','Edit')}</button></div>
+<form id="profile-edit-form" hidden><label>{t('প্রদর্শিত নাম','Display name')}<input name="name" minlength="2" maxlength="100" required/></label><label>{t('প্রোফাইল ছবি','Profile photo')}<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp"/></label><label class="consent"><input type="checkbox" name="remove"/> {t('ছবি সরান','Remove photo')}</label><button type="submit">{t('সংরক্ষণ','Save')}</button><button type="button" id="cancel-edit">{t('বাতিল','Cancel')}</button></form></section>
+<section class="profile-settings"><h2>{t('পছন্দ ও সেটিংস','Preferences')}</h2><label class="settings-row"><Icon name="grid"/><span>{t('থিম','Theme')}</span><select id="wallet-theme"><option value="light">{t('লাইট','Light')}</option><option value="dark">{t('ডার্ক','Dark')}</option><option value="system">{t('ডিভাইস অনুযায়ী','System')}</option></select></label><a href={en?'?lang=bn':'?lang=en'} class="settings-row"><Icon name="globe"/>{t('English','বাংলা')}<Icon name="right"/></a><details><summary>{t('অন্যান্য লেনদেন সুবিধা','Other transaction features')}</summary><p class="small">{t('NFC, সেভ করা কার্ড, লিংকড অ্যাপ, এক ট্যাপ লেনদেন এবং বাহ্যিক নোটিফিকেশন এখনো চালু হয়নি।','NFC, saved cards, linked apps, one-tap transactions and external notifications are not enabled.')}</p></details></section>
+<section><label>{t('আপনার ওয়ালেট আইডি','Your wallet ID')}<input id="wallet-id" readonly/></label><button id="copy-id">{t('কপি','Copy')}</button></section>
 <section id="account-security">
 <h2>{t('অ্যাকাউন্ট নিরাপত্তা','Account security')}</h2><p id="profile-state"></p>
 <p id="recovery-state" class="small"></p>
@@ -89,6 +108,12 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <form id="passkey-form" hidden><PasswordField id="wallet-password-10" label={t('পাসওয়ার্ড নিশ্চিত করুন','Confirm password')} name="password" autocomplete="current-password" en={en}/><button class="auth-primary" name="intent" value="add">{t('Passkey যুক্ত করুন','Add passkey')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব Passkey বাতিল করুন','Remove all passkeys')}</button><p class="small">{t('সমর্থিত ডিভাইসে ফিঙ্গারপ্রিন্ট, ফেস বা ডিভাইস PIN ব্যবহার করুন।','Use fingerprint, face or device PIN on supported devices.')}</p></form>
 </section>
 <section><button id="wallet-logout">{t('লগআউট','Sign out')}</button><button id="wallet-revoke">{t('সব ডিভাইস থেকে লগআউট','Sign out all devices')}</button></section>
+</div>
+<nav class="dash-nav" aria-label={t('ওয়ালেট নেভিগেশন','Wallet navigation')}>
+<button data-view="home" type="button" aria-current="page"><Icon name="home"/>{t('হোম','Home')}</button>
+<button data-view="history" type="button"><Icon name="history"/>{t('হিসাব','History')}</button>
+<button data-view="profile" type="button"><Icon name="users"/>{t('প্রোফাইল','Profile')}</button>
+</nav>
 </div></main>
 <script src="../../lib/ledger-ui.js"></script>
 </body></html>

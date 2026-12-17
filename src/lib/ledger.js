@@ -1,3 +1,4 @@
+import {customerDashboard,ownerBanners} from "./wallet-dashboard.js";
 import { validateTurnstile, protectedAction } from "./wallet-turnstile.js";
 import { walletAuth } from "./wallet-auth.js";
 // All monetary state transitions occur in SQLite triggers in the same statement.
@@ -38,6 +39,10 @@ export async function customerLedger(c) {
  }
  if(!user)return reply(401);
  const uid=user.uid;
+ if(['wallet-customization','wallet-display-save','wallet-banners','wallet-history'].includes(a)){
+   if(a==='wallet-display-save'&&await limited('wallet-display:'+uid,10,600000))return reply(429);
+   return customerDashboard({...c,uid,token});
+ }
  if(a==='wallet-logout'||a==='wallet-revoke'){
    await (a==='wallet-revoke'?sql('DELETE FROM gp_wallet_sessions WHERE uid=?',uid):sql('DELETE FROM gp_wallet_sessions WHERE hash=?',token)).run();
    setCookie('');return reply(200);
@@ -87,6 +92,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  if(await limited('wallet-owner:'+hash,120,60000))return reply(429);
  const a=b.action;
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
+ if(['ledger-banners','ledger-banner-save','ledger-banner-delete'].includes(a))return ownerBanners({b,sql,hash,now,reply});
  if(a==='ledger-list'){
    const before=Number.isSafeInteger(b.before)?b.before:Number.MAX_SAFE_INTEGER;
    const [orders,providers,audit]=await db.batch([

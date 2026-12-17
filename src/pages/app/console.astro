@@ -4,7 +4,7 @@ const t=(bn:string,english:string)=>en?english:bn
 Astro.response.headers.set('Cache-Control','no-store')
 Astro.response.headers.set('X-Frame-Options','DENY')
 Astro.response.headers.set('Referrer-Policy','no-referrer')
-Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 ---
 <!doctype html>
 <html lang={en?'en':'bn'}>
@@ -49,6 +49,11 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button>{t('নম্বর সংরক্ষণ','Save number')}</button>
 </form>
 <div id="ledger-channels"></div>
+<details id="banner-admin"><summary>{t('ওয়ালেট ব্যানার স্লাইডার','Wallet banner slider')}</summary>
+<p>{t('সর্বোচ্চ ৫টি ছবি। JPG, PNG বা WebP, ৮ MB পর্যন্ত। স্বয়ংক্রিয়ভাবে ছোট করা হবে।','Up to 5 images, JPG, PNG or WebP, up to 8 MB. Automatically compressed.')}</p>
+<form id="banner-admin-form" method="post"><label>{t('স্লট','Slot')}<select name="slot">{[1,2,3,4,5].map(v=><option value={v}>{v}</option>)}</select></label><label>{t('ব্যানার নাম / বিকল্প টেক্সট','Banner title / alt text')}<input name="title" maxlength="100" required/></label><label>{t('ছবি','Image')}<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label><button>{t('ব্যানার সংরক্ষণ','Save banner')}</button></form>
+<p id="banner-admin-status" role="status"></p><div id="banner-admin-list"></div>
+</details>
 <button id="ledger-refresh">{t('হালনাগাদ','Refresh')}</button><button id="ledger-older" hidden>{t('আগের অনুরোধ','Older orders')}</button>
 <div id="ledger-orders"></div>
 <details><summary>{t('অডিট লগ','Audit log')}</summary><div id="ledger-audit"></div></details>
@@ -100,4 +105,5 @@ label{display:block;text-align:left}input{width:100%;border:1px solid #d7cbd3;ma
 article{padding:14px 0;border-bottom:1px solid #f6e6ed;flex-wrap:wrap}small{display:block;font-size:12px}article small{color:#685c69}
 @media(max-width:540px){#stats{grid-template-columns:1fr 1fr}main{padding:10px}section,form{padding:14px}}
 #ledger-channel-form{max-width:none;text-align:left;padding:12px;margin:0 0 12px}#ledger-channel-form select{font:inherit;padding:10px;width:100%;border:1px solid #d7cbd3;border-radius:12px;background:#fff}#ledger-channel-form input[type=checkbox]{width:20px;min-height:20px;vertical-align:middle}#ledger-orders article{display:block;padding:12px 0;border-top:1px solid #f4dce8;overflow-wrap:anywhere}#ledger-audit p{overflow-wrap:anywhere;font-size:12px}#ledger-channels p{margin:4px 0}#ledger-status{color:#9c1445}
+#banner-admin{margin:14px 0}#banner-admin-form{padding:10px;max-width:none;text-align:left}#banner-admin-form select{width:100%;padding:10px;font:inherit}#banner-admin-list article{padding:10px 0;border-bottom:1px solid #eedce5}#banner-admin-list img{display:block;max-width:100%;max-height:180px;object-fit:contain;border-radius:8px}
 </style>
