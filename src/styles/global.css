@@ -3,3 +3,22 @@
 @media(max-width:780px){.container{width:calc(100% - 32px)}.nav-wrap{min-height:65px}.header nav{display:none;position:absolute;top:100%;left:0;right:0;background:white;border-bottom:1px solid var(--line);padding:10px 16px;flex-direction:column;align-items:stretch;gap:0}.header nav.open{display:flex}.header nav a{padding:11px}.header nav a::after{display:none}.menu-toggle{display:grid}.desktop-cta{display:none}.brand{font-size:19px;gap:7px}.logo-box{padding:8px 5px;font-size:9px}.hero-slide{grid-template-columns:1fr;min-height:0;padding:30px 0 6px;gap:12px}.hero-copy h1{font-size:clamp(36px,9vw,53px)}.hero-copy>p{font-size:18px;margin:12px 0 20px}.hero-art{min-height:350px}.art-orbit{width:290px;max-width:85%}.art-chip{right:5px;bottom:20px}.phone{width:235px}.actions{flex-wrap:wrap}.section{padding-block:38px}.section-heading{display:block;margin-bottom:20px}.section-heading .text-link{margin-top:10px}.service-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.service-card{padding:15px;min-height:182px}.service-card h3{font-size:20px}.service-icon{width:46px;height:46px}.service-icon svg{width:25px;height:25px}.payment-grid,.steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.payment-grid article,.steps article{padding:15px}.event-panel{padding:24px;grid-template-columns:1fr}.event-art{min-height:120px}.event-art>svg{width:105px;height:105px}.security-grid,.faq-grid{grid-template-columns:1fr;gap:22px}.security-art{min-height:190px}.download{grid-template-columns:1fr;padding:24px;gap:18px}.qr-card{justify-self:start}.footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:19px}.footer-brand{grid-column:1/-1}.footer-bottom{flex-direction:column}.info-panel{padding:18px}.inline-notice{align-items:start}.footer{padding-top:28px}}
 @media(max-width:360px){.hero-copy h1{font-size:35px}.actions .button{padding-inline:12px}.service-card{padding:12px}.service-card h3{font-size:18px}.nav-actions{gap:6px}.brand{font-size:16px}.container{width:calc(100% - 26px)}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 #pause .play-icon{display:none}#pause[aria-pressed=true] .pause-icon{display:none}#pause[aria-pressed=true] .play-icon{display:block}
+
+/* Global Pay brand refinement: one light theme, including OS dark preferences. */
+html{color-scheme:light;background:#fff}
+.logo-box{width:43px;height:43px;display:grid;place-items:center;padding:0;border:0;border-radius:13px;background:linear-gradient(135deg,#e2136e,#9e0c51);color:#fff;font:800 15px/1 "Righteous",system-ui,sans-serif;letter-spacing:.4px;box-shadow:0 5px 12px #e2136e30}
+.header{backdrop-filter:saturate(150%) blur(10px)}
+.header nav a:focus-visible::after{transform:scaleX(1)}
+.service-card{position:relative;overflow:hidden}
+.service-card::before{content:"";position:absolute;inset:0;border:2px solid transparent;border-radius:inherit;pointer-events:none;transition:border-color .25s}
+.service-card:hover::before,.service-card:focus-visible::before{border-color:#e2136e40}
+.service-icon svg{transition:transform .24s ease}
+.service-card:active{transform:translateY(0)}
+.store-item img{border-radius:5px}
+.store-disabled{opacity:.78}
+.footer{background:linear-gradient(180deg,#fff4f8,#fff)}
+.footer-grid h3{color:#7d1247}
+.footer-grid>div:not(:first-child) a{padding-block:3px;transition:color .2s,transform .2s}
+.footer-grid>div:not(:first-child) a:hover{transform:translateX(3px)}
+@media(max-width:780px){.logo-box{width:38px;height:38px;font-size:13px}.header{backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){.service-icon svg{transition:none}}
