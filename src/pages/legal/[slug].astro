@@ -1,0 +1,48 @@
+---
+import '@fontsource/baloo-da-2/400.css';
+import '@fontsource/baloo-da-2/600.css';
+import '@fontsource/baloo-da-2/700.css';
+import '@fontsource/anek-bangla/700.css';
+import '@fontsource/righteous/400.css';
+import '../../styles/global.css';
+const policies = {
+ 'terms': {
+ bn:'ব্যবহারের শর্তাবলি',en:'Terms & Conditions',
+ sections:[
+ ['সেবার বর্তমান অবস্থা','Global Pay বর্তমানে একটি তথ্যভিত্তিক প্রিভিউ ওয়েবসাইট। এখানে কোনো বাস্তব ডিপোজিট, উত্তোলন, ঋণ, বীমা, পেমেন্ট বা আর্থিক কমিশন চালু নেই।','Current service status','Global Pay is currently an informational preview. No real deposits, withdrawals, loans, insurance, payments or financial commissions are available.'],
+ ['ব্যবহারের নিয়ম','শুধু বৈধ উদ্দেশ্যে ওয়েবসাইট ব্যবহার করুন। অননুমোদিত প্রবেশ, স্বয়ংক্রিয় অপব্যবহার বা অন্যের তথ্য ব্যবহার করা নিষিদ্ধ।','Acceptable use','Use this site lawfully. Unauthorized access, abusive automation and misuse of others’ information are prohibited.'],
+ ['আর্থিক দাবি','এই সাইটের প্রস্তাবিত হার, সেবা ও স্ক্রিনশট কোনো আর্থিক অফার, নিশ্চয়তা বা বিনিয়োগের পরামর্শ নয়। প্রযোজ্য অনুমোদন এবং লিখিত শর্ত ছাড়া কোনো অর্থ পাঠাবেন না।','Financial representations','Proposed services and illustrative screens are not offers, guarantees or investment advice. Do not send money without applicable authorization and published terms.'],
+ ['তৃতীয় পক্ষ','পেমেন্ট প্রতিষ্ঠানের নাম কেবল সম্ভাব্য চ্যানেলের উদাহরণ; কোনো অংশীদারত্ব বা সমর্থন নিশ্চিত নয়।','Third parties','Named payment providers are illustrative possible channels, not confirmed partners or endorsers.'],
+ ['পরিবর্তন','সেবা চালুর আগে প্রয়োজনীয় অনুমোদন, চার্জ, যোগ্যতা ও ব্যবহারবিধি আলাদাভাবে প্রকাশ করা হবে।','Changes','Applicable authorization, fees, eligibility and operating terms will be published before any service launches.']
+ ]},
+ 'privacy': {
+ bn:'গোপনীয়তা নীতি',en:'Privacy Policy',
+ sections:[
+ ['বর্তমান তথ্য সংগ্রহ','এই প্রিভিউতে কোনো অ্যাকাউন্ট নিবন্ধন, পেমেন্ট ফর্ম বা PIN/OTP সংগ্রহের ব্যবস্থা নেই। সাধারণ ওয়েব সার্ভার বা হোস্টিং নিরাপত্তা লগ প্রক্রিয়াকরণ করতে পারে।','Current data collection','This preview has no account registration, payment form or PIN/OTP collection. Hosting infrastructure may process ordinary security and access logs.'],
+ ['কুকি ও বিশ্লেষণ','বর্তমান পেজের ভাষা URL প্যারামিটার দিয়ে নির্ধারিত হয়। ভবিষ্যতে অ্যানালিটিক্স বা অতিরিক্ত কুকি যোগ হলে এই নীতি আপডেট করতে হবে।','Cookies and analytics','Language is selected through a URL parameter. This notice must be updated if analytics or additional cookies are introduced.'],
+ ['তৃতীয় পক্ষের সেবা','হোস্টিং এবং ভবিষ্যতের অ্যাপ স্টোর লিংক তাদের নিজস্ব নীতির অধীন হতে পারে। কোনো যাচাইকৃত আর্থিক ডেটা শেয়ারিং ইন্টিগ্রেশন এখন সক্রিয় নয়।','Third-party services','Hosting and future app store links may have separate privacy practices. No verified financial-data-sharing integration is active.'],
+ ['নিরাপত্তা ও অধিকার','PIN, OTP, পাসওয়ার্ড বা ব্যক্তিগত পেমেন্ট তথ্য এই ওয়েবসাইটে জমা দেবেন না। তথ্য-সংক্রান্ত অনুরোধের জন্য যাচাইকৃত যোগাযোগের ঠিকানা প্রকাশ করা হলে সেটি ব্যবহার করুন।','Security and rights','Never submit PINs, OTPs, passwords or personal payment details to this site. Use the verified contact channel once published for data-related requests.'],
+ ['নীতির পরিবর্তন','প্রকৃত অ্যাপ বা আর্থিক সেবা চালুর আগে তথ্যের ধরন, আইনি ভিত্তি, সংরক্ষণকাল, অধিকার ও যোগাযোগের তথ্যসহ বিস্তারিত নীতি প্রকাশ করা প্রয়োজন।','Policy updates','Before launching an app or financial service, a full policy must specify data categories, legal basis, retention, rights and contact information.']
+ ]},
+ 'disclaimer': {
+ bn:'গুরুত্বপূর্ণ ঘোষণা',en:'Important Disclaimer',
+ sections:[
+ ['প্রিভিউ, লাইভ সেবা নয়','সব ড্যাশবোর্ড, ব্যালেন্স ও পরিষেবার বিবরণ পরিকল্পনামূলক। কোনো প্রকৃত ওয়ালেট বা অর্থের হিসাব প্রদর্শিত হয় না।','Preview, not a live service','All dashboards, balances and service descriptions are illustrative. No actual wallet or monetary balance is shown.'],
+ ['অনুমোদন ও অংশীদারত্ব','সরকারি লাইসেন্স বা বিকাশসহ কোনো পেমেন্ট প্রতিষ্ঠানের সঙ্গে আনুষ্ঠানিক চুক্তির প্রমাণ এখানে যাচাই করা হয়নি।','Authorization and partnerships','No government license or formal agreement with any payment provider, including bKash, has been verified here.'],
+ ['পুরস্কার ও রেফারেল','ডিপোজিটভিত্তিক ড্র, লটারি, পুরস্কার এবং অর্থভিত্তিক রেফারেল কার্যক্রম নিষ্ক্রিয়। অনুমোদন ছাড়া অংশগ্রহণ বা অর্থ প্রদান করবেন না।','Rewards and referrals','Deposit-linked draws, lotteries, prizes and monetary referral programs are inactive. Do not participate or pay without verified authorization.']
+ ]},
+ 'contact': {
+ bn:'যোগাযোগ ও সহায়তা',en:'Contact & Support',
+ sections:[
+ ['সহায়তা','যাচাইকৃত অফিসিয়াল ইমেইল, ফোন ও ঠিকানা প্রকাশিত হলে এখানে যুক্ত করা হবে। বর্তমানে এই ওয়েবসাইটে সহায়তার নামে টাকা, PIN বা OTP গ্রহণ করা হয় না।','Support','Verified official email, phone and address will be published here when available. This website never requests money, PINs or OTPs for support.'],
+ ['নিরাপত্তা অভিযোগ','সন্দেহজনক পেমেন্ট অনুরোধ পেলে অর্থ পাঠাবেন না। সংশ্লিষ্ট পেমেন্ট প্রতিষ্ঠানের অফিসিয়াল সহায়তা চ্যানেলে যোগাযোগ করুন।','Security reports','Do not send funds in response to suspicious requests. Contact the payment provider through its official support channel.']
+ ]}
+} as const;
+export function getStaticPaths(){return Object.keys(policies).map(slug=>({params:{slug}}));}
+const slug=Astro.params.slug as keyof typeof policies;
+const policy=policies[slug];
+const en=Astro.url.searchParams.get('lang')==='en';
+const base='/legal/'+slug;
+const title=en?policy.en:policy.bn;
+---
+<!doctype html><html lang={en?'en':'bn-BD'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow"/><meta name="color-scheme" content="light"/><meta name="description" content={title+' | Global Pay'}/><title>{title} | Global Pay</title></head><body><header class="header"><div class="container nav-wrap"><a class="brand" href={en?'/?lang=en':'/'}><span class="logo-box">GP</span>Global Pay</a><div class="nav-actions"><a class="language" href={en?base:base+'?lang=en'}>{en?'বাংলা':'English'}</a><a class="button secondary" href={en?'/?lang=en':'/'}>{en?'Home':'হোমে ফিরুন'}</a></div></div></header><main class="container section" style="max-width:850px;min-height:65vh"><p style="color:var(--rose);font-weight:700">{en?'Global Pay · Information':'Global Pay · প্রয়োজনীয় তথ্য'}</p><h1>{title}</h1><p>{en?'Last reviewed: December 2026. Informational draft; legal review required before financial services launch.':'সর্বশেষ পর্যালোচনা: ডিসেম্বর ২০২৬। এটি তথ্যভিত্তিক খসড়া; আর্থিক সেবা চালুর আগে আইনগত পর্যালোচনা প্রয়োজন।'}</p>{policy.sections.map(([bnHeading,bnText,enHeading,enText])=><section style="margin-top:28px;padding-bottom:18px;border-bottom:1px solid var(--line)"><h2 style="font-size:24px">{en?enHeading:bnHeading}</h2><p>{en?enText:bnText}</p></section>)}<p><a class="button" href={en?'/?lang=en':'/'}>{en?'Back to homepage':'হোমপেজে ফিরে যান'}</a></p></main><footer class="footer"><div class="container footer-bottom"><span>© 2026 Global Pay. All Rights Reserved.</span><span>{en?'Independent informational preview':'স্বতন্ত্র তথ্যভিত্তিক প্রিভিউ'}</span></div></footer></body></html>
