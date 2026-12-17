@@ -34,5 +34,9 @@ jobs:
             public/images/app-store.svg; do
             test -s "$asset" || { echo "Missing or empty: $asset"; exit 1; }
           done
+      - name: Verify ledger invariants and concurrent writes
+        run: python3 tests/ledger-sql.py
       - name: Build Cloudflare Astro application
         run: npm run build
+      - name: Exercise local Worker and D1 authorization
+        run: node tests/ledger-worker.mjs

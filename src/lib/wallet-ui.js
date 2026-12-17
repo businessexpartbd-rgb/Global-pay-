@@ -16,8 +16,10 @@ function reveal(show) {
     : t("ব্যালেন্স দেখুন", "Tap for balance");
   if (show) timer = setTimeout(() => reveal(false), 5000);
 }
-balance.onclick = () =>
-  reveal(balance.getAttribute("aria-pressed") === "false");
+balance.onclick = () => {
+  if(document.body.dataset.walletMode==="manual") location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn"));
+  else reveal(balance.getAttribute("aria-pressed") === "false");
+};
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) reveal(false);
 });
@@ -202,6 +204,13 @@ async function historyRows(v) {
 }
 
 function openPanel(id) {
+  if(document.body.dataset.walletMode==="manual"){
+    const routes={send:"external",mobile:"recharge",withdraw:"external",payment:"external",deposit:"deposit",wallet:"",history:"",profile:""};
+    if(Object.hasOwn(routes,id)){
+      location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn")+"&mode="+routes[id]);
+      return;
+    }
+  }
   generation++;
   review = null;
   $("requests").hidden = id !== "history";

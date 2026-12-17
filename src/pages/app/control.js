@@ -3,6 +3,7 @@ import {
   guestRequest,
   ownerRequests,
 } from "../../lib/requests.js";
+import { customerLedger, ownerLedger } from "../../lib/ledger.js";
 import initialSchema from "../../../migrations/0001_wallet_console.sql?raw";
 import { walletOrigin } from "../../lib/wallet-origin.js";
 import { env } from "cloudflare:workers";
@@ -110,6 +111,9 @@ export async function POST({ request, cookies, locals }) {
       else await job;
     };
     const a = b.action;
+    if (typeof a === "string" && a.startsWith("wallet-"))
+      return await customerLedger({b,env,sql,db,cookies,now,reply,digest,random,verifier,equal,limited,ip,push});
+
     if (["demo", "submit", "mine"].includes(a)) {
       if (await limited("demo" + ip, 20, 60000)) return reply(429);
       const hash = await digest(cookies.get(guest)?.value || "");
@@ -252,6 +256,8 @@ export async function POST({ request, cookies, locals }) {
       now,
     ).first();
     if (!session) return reply(401);
+    if (typeof a === "string" && a.startsWith("ledger-"))
+      return await ownerLedger({b,env,sql,db,now,reply,hash,limited});
     if (a === "logout" || a === "revoke") {
       await db.batch([
         a === "logout"

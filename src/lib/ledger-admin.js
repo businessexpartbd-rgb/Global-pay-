@@ -1,0 +1,55 @@
+export function createLedgerAdmin({api,t,isActive}){
+ const $=id=>document.getElementById(id);
+ const note=s=>$('ledger-status').textContent=s;
+ const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
+ let rev=0,tail,working=false,configured=false;
+ const names={deposit:t('জমা','Deposit'),internal:t('ওয়ালেট ট্রান্সফার','Wallet transfer'),external:t('বাহ্যিক পেমেন্ট','External payment'),recharge:t('রিচার্জ','Recharge')};
+ const labels={pending:t('অপেক্ষমাণ','Pending'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('সম্পন্ন','Completed'),rejected:t('বাতিল','Rejected'),refunded:t('ফেরত','Refunded')};
+ const actions={approve:t('প্রকৃত জমা যাচাই ও অনুমোদন','Verify actual deposit & approve'),reject:t('জমা বাতিল','Reject deposit'),claim:t('সেটেলমেন্ট শুরু (একবার)','Claim settlement (once)'),settle:t('প্রকৃত সেটেলমেন্ট নিশ্চিত','Confirm actual settlement'),refund:t('টাকা যায়নি যাচাই করে ফেরত','Verify no payout & refund')};
+ function lock(){rev++;configured=false;$('ledger-channel-form').reset();$('ledger-channel-form').hidden=true;for(const k of ['ledger-channels','ledger-orders','ledger-audit'])$(k).replaceChildren();note('')}
+ async function load(before,quiet=false){
+  if(working||!isActive())return;
+  const n=++rev;
+  try{
+   const data=await api('ledger-list',{before});if(n!==rev||!isActive())return;
+   configured=true;$('ledger-channel-form').hidden=false;
+   if(!quiet)note('');
+   $('ledger-channels').replaceChildren(...data.providers.map(p=>el('p',p.provider+' · '+p.destination+' · '+(p.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled')))));
+   tail=data.orders.at(-1)?.seq;$('ledger-older').hidden=data.orders.length<50;
+   $('ledger-orders').replaceChildren();
+   for(const row of data.orders){
+    const card=el('article','');card.append(el('strong',(names[row.kind]||row.kind)+' · ৳'+(row.amount/100).toFixed(2)+' · '+labels[row.status]));
+    for(const line of ['#'+row.seq+' · '+row.id,row.provider+' · '+row.destination,row.uid,row.review_ref||'',row.kind==='deposit'?row.sender+' · '+row.trx:row.plan])if(line)card.append(el('p',line));
+    const options=row.kind==='deposit'&&row.status==='pending'?['approve','reject']:['external','recharge'].includes(row.kind)&&row.status==='pending'?['claim','refund']:row.status==='processing'?['settle','refund']:[];
+    for(const action of options){
+      const btn=el('button',actions[action]);btn.type='button';
+      btn.onclick=async()=>{
+       if(working||!isActive())return;
+       const reference=prompt(action==='approve'?t('প্রদানকারীর রেকর্ডে যাচাই করা জমার ট্রানজেকশন আইডি','Deposit transaction ID verified in provider record'):action==='settle'?t('প্রকৃত প্রদানকারীর ট্রানজেকশন নম্বর','Actual provider settlement reference'):t('যাচাই রেফারেন্স বা নোট (ইংরেজি অক্ষর/সংখ্যা)','Verification reference or note (Latin letters/numbers)'));
+       if(!reference)return;
+       const amount=prompt(t('যাচাই করা সঠিক টাকার পরিমাণ লিখুন','Enter the exact verified BDT amount'));
+       if(!amount||!/^\d+(\.\d{1,2})?$/.test(amount))return;
+       const [whole,fraction='']=amount.split('.');
+       const poisha=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+       if(poisha!==row.amount){note(t('পরিমাণ মেলেনি।','Amount mismatch.'));return}
+       if(!confirm(actions[action]+' · '+row.destination+' · ৳'+amount+(action==='claim'?'\n'+t('শুধু সফল ক্লেইমের পর বাহ্যিক পেমেন্ট দিন। পুনরায় পাঠাবেন না।','Only after a successful claim, initiate payout. Never send twice.'):'')))return;
+       working=true;for(const b of card.querySelectorAll('button'))b.disabled=true;
+       try{await api('ledger-action',{id:row.id,decision:action,reference,amount:poisha,confirmed:true});note(t('রেকর্ড সংরক্ষিত।','Record saved.'))}catch(e){note(t('পরিবর্তন হয়নি বা ফল অনিশ্চিত। আবার পাঠাবেন না; তালিকা যাচাই করুন।','Change failed or outcome uncertain. Do not resend; check the queue.'))}finally{working=false;await load(undefined,true)}
+      };card.append(btn);
+    }
+    $('ledger-orders').append(card);
+   }
+   if(!data.orders.length)$('ledger-orders').textContent=t('কোনো অনুরোধ নেই।','No orders.');
+   $('ledger-audit').replaceChildren(...data.audit.map(r=>el('p',r.seq+' · '+r.action+' · '+r.target+' · '+new Date(r.created).toLocaleString())));
+  }catch(e){if(n!==rev||!isActive())return;lock();note(e===503?t('ওয়ালেট লেজার চালু নেই বা মাইগ্রেশন বাকি।','Ledger disabled or migration pending.'):t('ওয়ালেট তালিকা পাওয়া যায়নি।','Could not load wallet queue.'))}
+ }
+ $('ledger-channel-form').hidden=true;
+ $('ledger-channel-form').onsubmit=async e=>{
+  e.preventDefault();if(!configured||working||!isActive())return;
+  const f=e.currentTarget.elements;working=true;
+  try{await api('ledger-channel',{provider:f.provider.value,destination:f.destination.value.trim(),enabled:f.enabled.checked});note(t('সংরক্ষিত।','Saved.'))}catch(e){note(t('সংরক্ষণ করা যায়নি।','Could not save.'))}finally{working=false;await load(undefined,true)}
+ };
+ $('ledger-refresh').onclick=()=>load();
+ $('ledger-older').onclick=()=>load(tail);
+ return {load,lock};
+}

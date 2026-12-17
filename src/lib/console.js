@@ -22,6 +22,8 @@ let pattern = "",
   subscribed = false,
   busy = false,
   version = 0;
+import { createLedgerAdmin } from "./ledger-admin.js";
+const ledgerAdmin=createLedgerAdmin({api,t,isActive:()=>active});
 const message = (text) => ($("status").textContent = text);
 function reset() {
   pattern = "";
@@ -37,6 +39,7 @@ function reset() {
 function lock() {
   version++;
   active = false;
+  ledgerAdmin.lock();
   $("queue").replaceChildren();
   before = undefined;
   $("panel").hidden = true;
@@ -155,6 +158,7 @@ async function feed(older = false) {
       $("stats").append(card);
     }
     if (!older) {
+      ledgerAdmin.load(undefined,true);
       loadRequests(before);
       $("rows").replaceChildren();
       topId = data.rows[0]?.id || 0;
@@ -172,7 +176,7 @@ async function feed(older = false) {
           "#" +
             row.id +
             " · " +
-            (row.actor === "owner"
+            (row.actor === "ledger" ? "Wallet ledger" : row.actor === "owner"
               ? t("অ্যাডমিন", "Admin")
               : row.actor === "unknown"
                 ? t("অজানা", "Unknown")

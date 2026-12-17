@@ -14,3 +14,50 @@ Push is a wake-up signal with no private payload. Only the latest 20 active subs
 ## Local checks
 
 Run npm ci and npm run build. Use an empty disposable local D1 database and apply migrations/0001_wallet_console.sql with Wrangler --local. Start Wrangler dev --local --port 8792 using the generated server config and a new local GP_SETUP_TOKEN. Set LOCAL_TEST_TOKEN to that same local-only value and run node tests/wallet.mjs once. The test creates a disposable owner and exercises rate limits. With another empty local instance on port 8794, run tests/wallet-mobile.py with Python Playwright, Chromium and LOCAL_TEST_TOKEN. Never use production secrets in tests.
+
+## Separate wallet ledger (migration 0003)
+
+The demo remains isolated; its anonymous rows never become money. The new wallet uses
+random account IDs and password login, 30-day revocable host-only sessions, an
+append-only paired debit/credit journal in integer poisha, and a separate customer
+and owner authorization path. The admin uses the existing owner console.
+The wallet is intentionally **disabled by default**. Before enabling any real funds,
+verify provider authorization and applicable requirements, review reconciliation and
+security, and back up D1. A manual workflow is not a provider integration.
+
+1. Check pending migrations and apply migration 0003 against the existing D1 binding:
+   `npx wrangler d1 migrations list globalpay_db --remote`, then
+   `npx wrangler d1 migrations apply globalpay_db --remote`.
+2. Only when authorized to handle funds, configure Worker variable
+   `GP_WALLET_MODE=manual` on the existing deployment (keep the same D1 and routes).
+   Without that variable the real-wallet endpoints return unavailable.
+3. On the wallet origin open `/app/console/` using the existing owner account.
+   Configure verified, authorized receiving numbers for bKash, Nagad and Rocket
+   and enable each individually. No receiving numbers are prefilled. Keep the
+   wallet subdomain proxy forwarding /app/wallet/ and /app/control and never
+   caching their responses.
+4. Open `/app/wallet/` on the same host. Save the generated wallet ID and password.
+   Users enter the payment reference and amount; the owner checks actual provider
+   records, including destination, sender, amount and exact deposit reference,
+   before approving. A screenshot or a submitted reference is not proof.
+5. Internal transfers post atomically. External payments and recharges reserve
+   funds. Claim an item once; only a successful claim permits an operator to
+   initiate the external action in the provider's authorized interface. If the
+   claim response is uncertain, reconcile first; never retry an external payout
+   just because the browser disconnected. Confirm with actual provider settlement
+   reference and exact amount only after verification. Refund a pending/processing
+   request only after verifying that the provider did not debit or deliver it.
+   No callbacks, automatic payments or fabricated success statuses exist.
+6. Reconcile provider records to clearing account balances daily. The journal is
+   append-only but privileged D1 administrators can alter the database; restrict
+   direct access. Owner push alerts reuse existing configured keys and sessions;
+   customer history refreshes while visible. Customer IDs are not verified
+   identities, there is no automated recovery or KYC, and the existing console
+   is single-owner only, not a multi-operator production authorization system.
+   Do not enable live custody before addressing these operational requirements.
+7. Local tests: `python3 tests/ledger-sql.py`. Build using `npm ci && npm run build`.
+   Use a fresh disposable local D1 database with all migrations applied
+   and local Wrangler port 8796; pass `GP_WALLET_MODE:manual` and a locally
+   generated `GP_SETUP_TOKEN` as Wrangler --var values, then
+   `LOCAL_TEST_TOKEN=<same local-only token> node tests/ledger-api.mjs`.
+   Never use remote production credentials or databases for these tests.

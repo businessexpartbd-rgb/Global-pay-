@@ -1,0 +1,70 @@
+"""Exercise production schema with separate SQLite connections and concurrent writers."""
+import sqlite3, tempfile, pathlib, concurrent.futures, uuid
+root=pathlib.Path(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory() as d:
+    path=d+'/ledger.db'
+    def connection():
+        c=sqlite3.connect(path,timeout=15,isolation_level=None)
+        c.execute('PRAGMA foreign_keys=ON')
+        return c
+    c=connection()
+    for f in sorted((root/'migrations').glob('*.sql')): c.executescript(f.read_text())
+    c.execute('PRAGMA journal_mode=WAL')
+    for u in ('a','b','c'): c.execute('INSERT INTO gp_wallet_users VALUES(?,?,?,0)',(u,'salt','verifier'))
+    c.execute("INSERT INTO gp_wallet_channels VALUES('bkash','01700000001',1,0)")
+    def order(conn,uid,kind,provider,destination,amount,trx='',nonce=None):
+        oid=str(uuid.uuid4())
+        conn.execute('INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount) VALUES(?,?,?,0,?,?,?,?,?,?,?) ON CONFLICT(uid,nonce) DO NOTHING',(oid,uid,nonce or oid,kind,provider,destination,'01700000002' if kind=='deposit' else '',trx,'prepaid' if kind=='recharge' else '',amount))
+        return oid
+    def action(conn,id,what,reference='TESTREF'):
+        conn.execute("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,'owner',0)",(id,what,reference))
+    def bal(acct):
+        return c.execute('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0)',(acct,)).fetchone()[0]
+    def denied(fn):
+        try: fn()
+        except sqlite3.IntegrityError: return
+        raise AssertionError('expected rejection')
+    dep=order(c,'a','deposit','bkash','01700000001',10000,'TX0001')
+    assert bal('user:a')==0
+    denied(lambda:order(c,'b','deposit','bkash','01700000001',10000,'TX0001'))
+    def approve(_):
+        with connection() as x:
+            try: action(x,dep,'approve','TX0001');return True
+            except sqlite3.IntegrityError:return False
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool: assert sum(pool.map(approve,range(8)))==1
+    assert bal('user:a')==10000
+    def transfer(i):
+        with connection() as x:
+            try: order(x,'a','internal','globalpay','b',3000);return True
+            except sqlite3.IntegrityError:return False
+    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool: assert sum(pool.map(transfer,range(12)))==3
+    assert bal('user:a')==1000 and bal('user:b')==9000
+    nonce=str(uuid.uuid4())
+    order(c,'b','internal','globalpay','a',1000,nonce=nonce)
+    order(c,'b','internal','globalpay','a',1000,nonce=nonce)
+    assert bal('user:a')==2000 and bal('user:b')==8000
+    denied(lambda:order(c,'a','internal','globalpay','missing',100))
+    ext=order(c,'a','external','nagad','01700000003',1500)
+    assert bal('user:a')==500 and bal('reserve:'+ext)==1500
+    denied(lambda:action(c,ext,'settle'))
+    def claim(_):
+        with connection() as x:
+            try:action(x,ext,'claim');return True
+            except sqlite3.IntegrityError:return False
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool: assert sum(pool.map(claim,range(8)))==1
+    action(c,ext,'settle','PROVIDER1')
+    denied(lambda:action(c,ext,'refund'))
+    assert bal('reserve:'+ext)==0
+    rec=order(c,'b','recharge','gp','01700000004',2000)
+    assert bal('user:b')==6000
+    action(c,rec,'claim')
+    denied(lambda:action(c,rec,'settle','PROVIDER1'))
+    action(c,rec,'refund','NOT PAID')
+    assert bal('user:b')==8000 and bal('reserve:'+rec)==0
+    denied(lambda:action(c,rec,'refund'))
+    denied(lambda:c.execute('DELETE FROM gp_wallet_journal'))
+    denied(lambda:c.execute("UPDATE gp_wallet_orders SET amount=1"))
+    assert c.execute('SELECT sum(balance) FROM gp_wallet_balances').fetchone()[0]==0
+    assert c.execute("SELECT count(*) FROM gp_wallet_balances WHERE account NOT LIKE 'clearing:%' AND balance<0").fetchone()[0]==0
+    assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+    print('Ledger concurrency, replay, reserve, refund, immutability and double-entry invariants passed')

@@ -1,4 +1,5 @@
 ---
+import { env } from 'cloudflare:workers'
 import Icon from '../../components/Icon.astro'
 import WalletArt from '../../components/WalletArt.astro'
 import '../../styles/app.css'
@@ -37,7 +38,7 @@ const slides=[
 <meta name="theme-color" content="#e2136e"/><meta name="robots" content="noindex,nofollow"/>
 <title>{t('Global Pay অ্যাপ','Global Pay App')}</title><link rel="icon" href="/global-pay-favicon.png"/>
 </head>
-<body>
+<body data-wallet-mode={env.GP_WALLET_MODE==='manual'?'manual':'demo'}>
 <a class="skip" href="#services">{t('সেবায় যান','Skip to services')}</a>
 <div class="shell" id="top">
 <header>
@@ -48,6 +49,7 @@ const slides=[
 <button class="shortcut" data-open="gift" aria-label={t('অফার','Offers')}><Icon name="gift"/></button>
 </header>
 <main>
+<a class="card" href={en?'/app/wallet/?lang=en':'/app/wallet/'} style="display:block;padding:14px;color:#a3094b;font-weight:600">{t('আমার ওয়ালেট · অ্যাড মানি ও ট্রান্সফার','My wallet · Add money & transfers')} →</a>
 <section class="card" id="services" aria-label={t('সেবা','Services')}>
 <div class="grid">{services.slice(0,12).map(({id,name,icon},i)=>
 <button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>

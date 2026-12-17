@@ -41,6 +41,20 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div class="hero"><small>Global Pay · {t('অ্যাডমিন','Admin')}</small><h1>{t('ওয়ালেট কার্যক্রম','Wallet activity')}</h1>
 <span id="unread"></span></div>
 <div id="stats"></div>
+<section id="ledger-admin">
+<h2>{t('ওয়ালেট সেটেলমেন্ট','Wallet settlement')}</h2>
+<p id="ledger-status" role="status"></p>
+<form id="ledger-channel-form" method="post">
+<label>{t('পেমেন্ট মাধ্যম','Payment provider')}<select name="provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option></select></label>
+<label>{t('অনুমোদিত পেমেন্ট নম্বর','Authorized payment number')}<input name="destination" type="tel" maxlength="12" required/></label>
+<label><input name="enabled" type="checkbox"/> {t('চালু','Enabled')}</label>
+<button>{t('নম্বর সংরক্ষণ','Save number')}</button>
+</form>
+<div id="ledger-channels"></div>
+<button id="ledger-refresh">{t('হালনাগাদ','Refresh')}</button><button id="ledger-older" hidden>{t('আগের অনুরোধ','Older orders')}</button>
+<div id="ledger-orders"></div>
+<details><summary>{t('অডিট লগ','Audit log')}</summary><div id="ledger-audit"></div></details>
+</section>
 <section>
 <h2>{t('ডেমো অনুরোধ','Demo requests')}</h2>
 <label><input type="checkbox" id="waiting" checked/>{t('শুধু অপেক্ষমাণ','Pending only')}</label>
@@ -87,4 +101,5 @@ label{display:block;text-align:left}input{width:100%;border:1px solid #d7cbd3;ma
 #stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}#stats div{padding:14px}strong{display:block;font-size:23px;font-weight:400;color:#b00d53}
 article{padding:14px 0;border-bottom:1px solid #f6e6ed;flex-wrap:wrap}small{display:block;font-size:12px}article small{color:#685c69}
 @media(max-width:540px){#stats{grid-template-columns:1fr 1fr}main{padding:10px}section,form{padding:14px}}
+#ledger-channel-form{max-width:none;text-align:left;padding:12px;margin:0 0 12px}#ledger-channel-form select{font:inherit;padding:10px;width:100%;border:1px solid #d7cbd3;border-radius:12px;background:#fff}#ledger-channel-form input[type=checkbox]{width:20px;min-height:20px;vertical-align:middle}#ledger-orders article{display:block;padding:12px 0;border-top:1px solid #f4dce8;overflow-wrap:anywhere}#ledger-audit p{overflow-wrap:anywhere;font-size:12px}#ledger-channels p{margin:4px 0}#ledger-status{color:#9c1445}
 </style>
