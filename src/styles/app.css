@@ -528,3 +528,10 @@ button:disabled {
     transition: transform 0.2s;
   }
 }
+
+/* Provider and recharge choices within the existing wallet sheet. */
+#gp-channel,#gp-operator,#gp-recipient{margin:12px 0}
+#gp-channel label,#gp-operator label,#gp-recipient label{display:block;font-size:13px;line-height:1.6;color:#493449}
+#gp-channel select,#gp-operator select,#gp-recipient input{display:block;width:100%;min-height:46px;margin:5px 0 10px;padding:10px 12px;border:1px solid #d9cbd3;border-radius:12px;background:#fff;color:#291c32;font:inherit}
+#gp-channel select:focus-visible,#gp-operator select:focus-visible,#gp-recipient input:focus-visible{outline:2px solid #c20e5e;outline-offset:2px}
+#gp-phone-hint{display:block;color:#685870;font-size:11px;margin-top:-4px}
