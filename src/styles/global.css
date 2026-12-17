@@ -246,3 +246,11 @@ html[lang^="bn"] .quick-item{font-family:"Baloo Da 2",sans-serif}
 @media(max-width:780px){.app-showcase{padding-top:8px}.app-showcase-top{border-radius:0;padding:14px}.app-showcase-banner{border-radius:0 0 18px 18px;padding:24px 18px;min-height:150px}.app-feature-tiles{gap:10px}.app-feature-tile{min-height:160px;padding:13px 5px;border-radius:16px}.app-feature-illustration{width:70px;height:70px}.app-feature-illustration svg{width:62px;height:62px}.app-voucher-rail{grid-auto-columns:83%}.app-voucher-card{padding:16px;min-height:125px}.app-rail-head h3{font-size:18px}.app-suggestion-rail{grid-auto-columns:88px}.app-suggestion span{width:65px;height:65px}.app-suggestion svg{width:36px;height:36px}}
 @media(max-width:380px){.app-feature-tile strong{font-size:14px}.app-feature-illustration svg{width:50px;height:50px}.app-feature-tile{min-height:142px}.app-voucher-card strong{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.app-feature-tile{transition:none}}
+
+
+/* Official provider marks already stored in /public/images: prominent logo-first layout */
+#payments .payment-grid article{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:9px}
+#payments .payment-grid .brand-payment{display:grid;place-items:center;width:100%;min-height:100px;background:transparent;border:0;box-shadow:none}
+#payments .payment-grid .brand-payment img{display:block;width:min(100%,145px);height:85px;object-fit:contain;object-position:center}
+#payments .payment-grid article strong{line-height:1.3}
+@media(max-width:780px){#payments .payment-grid .brand-payment{min-height:82px}#payments .payment-grid .brand-payment img{width:min(100%,120px);height:72px}}
