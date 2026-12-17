@@ -78,10 +78,10 @@ html[lang^="bn"] .brand{font-family:system-ui,sans-serif}@media(max-width:480px)
 html:has(dialog[open]){overflow:hidden}
 @media(max-height:460px){.header nav.open{max-height:calc(100dvh - 150px)}}
 
-/* Compact app-style typography; SolaimanLipi is reserved for the top information strip. */
-html[lang^="bn"] body{font-family:Arial,system-ui,sans-serif}
-html[lang^="bn"] h1,html[lang^="bn"] h2,html[lang^="bn"] h3{font-family:Arial,Arial,sans-serif;font-weight:700}
-html[lang^="bn"] .registration-strip,html[lang^="bn"] .registration-strip span{font-family:Arial,Arial,sans-serif}
+/* Compact app-style typography using browser-native fonts. */
+html[lang^="bn"] body{font-family:system-ui,sans-serif}
+html[lang^="bn"] h1,html[lang^="bn"] h2,html[lang^="bn"] h3{font-family:system-ui,sans-serif;font-weight:700}
+html[lang^="bn"] .registration-strip,html[lang^="bn"] .registration-strip span{font-family:system-ui,sans-serif}
 html[lang^="bn"] .registration-strip{font-size:14px}
 html[lang^="bn"] p{font-size:16px}
 html[lang^="bn"] .service-card p{font-size:14px}
@@ -97,7 +97,7 @@ html[lang^="bn"] .service-card p{font-size:14px}
 .quick-icon{width:64px;height:64px;border-radius:50%;background:#f7f7f9;border:1px solid #f0edf1;display:grid;place-items:center;color:var(--pink);transition:transform .2s,background .2s}
 .quick-icon svg{width:29px;height:29px;stroke-width:1.6}
 .quick-item:hover .quick-icon,.quick-item:focus-visible .quick-icon{background:#ffe5f0;transform:translateY(-3px)}
-html[lang^="bn"] .quick-item{font-family:Arial,sans-serif}
+html[lang^="bn"] .quick-item{font-family:system-ui,sans-serif}
 @media(max-width:850px){.quick-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.quick-actions{padding-top:24px}.quick-icon{width:60px;height:60px}}
 @media(max-width:540px){.quick-actions{padding-top:18px}.quick-head{margin-bottom:8px}.quick-head h2{font-size:19px}.quick-item{font-size:12px;gap:6px;padding:6px 2px 10px}.quick-icon{width:56px;height:56px}.quick-icon svg{width:26px;height:26px}.hero-slide{min-height:0;padding-top:20px;padding-bottom:12px;gap:10px}.hero-copy h1{font-size:clamp(26px,7vw,35px)}.hero-copy>p{font-size:15px;margin:10px 0 14px}.hero-art{min-height:210px}.phone{transform:scale(.75) rotate(-3deg);transform-origin:center}.mock-panel{transform:scale(.82) rotate(-3deg)}.slider-controls{padding-block:4px 12px}.section-heading h2{font-size:clamp(22px,6vw,30px)}}
 @media(prefers-reduced-motion:reduce){.quick-icon{transition:none}}
