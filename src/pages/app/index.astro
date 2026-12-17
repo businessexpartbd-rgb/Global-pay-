@@ -78,6 +78,9 @@ const slides=[
 <div class="row"><h2 id="title"></h2><button id="close" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button></div>
 <p id="detail"></p>
 <div id="list" class="grid">{services.slice(0,16).map(({id,name,icon,detail})=><button data-open={id} data-detail={detail}><i><Icon name={icon}/></i>{name}</button>)}</div>
+<div id="gp-channel" hidden><label>{t('সেবার মাধ্যম','Service provider')}<select id="gp-provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option><option value="globalpay">Global Pay</option></select></label></div>
+<div id="gp-operator" hidden><label>{t('মোবাইল অপারেটর','Mobile operator')}<select id="gp-network"><option value="gp">Grameenphone</option><option value="robi">Robi</option><option value="airtel">Airtel</option><option value="banglalink">Banglalink</option><option value="teletalk">Teletalk</option></select></label><label>{t('সংযোগের ধরন','Connection type')}<select id="gp-plan"><option value="prepaid">{t('প্রিপেইড','Prepaid')}</option><option value="postpaid">{t('পোস্টপেইড','Postpaid')}</option></select></label></div>
+<div id="gp-recipient" hidden><label><span id="gp-recipient-label">{t('প্রাপকের মোবাইল নম্বর','Recipient mobile number')}</span><input id="gp-phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="01XXXXXXXXX" pattern="01[0-9]{9}" aria-describedby="gp-phone-hint"/></label><small id="gp-phone-hint">{t('১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন','Enter an 11-digit Bangladeshi mobile number')}</small></div>
 <div id="log"></div>
 <form id="demo"><label>{t('পরিমাণ (৳)','Amount (৳)')}<input id="value" required type="number" min="1" max="100000" inputmode="numeric" value="100"/></label>
 <button id="simulate"></button></form>
