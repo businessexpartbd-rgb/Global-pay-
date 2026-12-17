@@ -54,3 +54,6 @@ dialog[open]{animation:modal-enter .22s ease-out}
 .footer-payment-logos span{display:grid;place-items:center;min-height:55px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px}
 .footer-payment-logos img{width:100%;max-width:94px;height:38px;object-fit:contain}
 @media(max-width:780px){.payment-grid .brand-payment{height:72px}.brand-payment img{height:68px}.footer-payment-logos{gap:7px}}
+
+/* Registration header and Bengali typography */
+.registration-strip{display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 20px;background:#fff8fb;border-bottom:1px solid #f0dce5;color:#71334d;text-align:center;font-size:clamp(12px,1.6vw,14px);line-height:1.5}.registration-symbol{font-size:20px;line-height:1;flex-shrink:0}html[lang^="bn"] body,html[lang^="bn"] button,html[lang^="bn"] input,html[lang^="bn"] textarea,html[lang^="bn"] select{font-family:"SolaimanLipi","Baloo Da 2",sans-serif}html[lang^="bn"] h1,html[lang^="bn"] h2,html[lang^="bn"] h3{font-family:"SolaimanLipi","Anek Bangla",sans-serif;font-weight:700}html[lang^="bn"] .brand{font-family:"Righteous",sans-serif}@media(max-width:480px){.registration-strip{padding:8px 12px;gap:7px}}
