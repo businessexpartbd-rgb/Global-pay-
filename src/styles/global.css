@@ -220,12 +220,13 @@ html[lang^="bn"] .quick-item{font-family:"Baloo Da 2",sans-serif}
   .hero-copy h1 {padding-right:0}
 }
 
-/* Brand logos and WhatsApp share button */
+/* Brand logos and footer share button */
 .brand-logo{display:block;width:auto;height:46px;object-fit:contain;flex-shrink:0}
-.footer-brand .brand-logo{height:54px}
-@media(max-width:780px){.brand-logo{height:40px}}
-.wa-share{position:fixed;right:18px;bottom:18px;z-index:18;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:#fff;box-shadow:0 6px 20px #52293e33;transition:transform .2s}
-.wa-share img{width:52px;height:52px;object-fit:contain}
-.wa-share:hover{transform:translateY(-2px)}
-.wa-share:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
-@media(max-width:780px){.wa-share{right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:54px;height:54px}.wa-share img{width:46px;height:46px}}
+.footer-brand .brand-logo{height:42px}
+@media(max-width:780px){.brand-logo{height:40px}.footer-brand .brand-logo{height:38px}}
+.footer-bottom{align-items:center;flex-wrap:wrap}
+.wa-share{position:static;display:inline-grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px #52293e1f;transition:transform .2s}
+.wa-share img{width:28px;height:28px;object-fit:contain}
+.wa-share:hover{transform:translateY(-1px)}
+.wa-share:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+@media(max-width:780px){.wa-share{width:32px;height:32px}.wa-share img{width:26px;height:26px}}
