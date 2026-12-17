@@ -49,7 +49,7 @@ const slides=[
 <head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="theme-color" content="#e2136e"/><meta name="robots" content="noindex,nofollow"/>
-<title>{t('Global Pay অ্যাপ','Global Pay App')}</title><link rel="icon" href="/global-pay-favicon.png"/>
+<title>{t('Global Pay অ্যাপ','Global Pay App')}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="Global Pay"/><link rel="apple-touch-icon" href="/images/global-pay-wallet.png"/>
 </head>
 <body data-wallet-mode={env.GP_WALLET_MODE==='manual'?'manual':'demo'}>
 <a class="skip" href="#services">{t('সেবায় যান','Skip to services')}</a>
@@ -105,4 +105,4 @@ const slides=[
 </dialog>
 <div hidden>{services.slice(16).map(({id,name,detail})=><span data-id={id} data-detail={detail}>{name}</span>)}</div>
 <script src="../../lib/wallet-ui.js"></script>
-</body></html>
+<script is:inline>if('serviceWorker' in navigator && location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('/app-sw.js',{scope:'/app/'}).catch(()=>{}),{once:true});}</script></body></html>
