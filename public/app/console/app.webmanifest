@@ -1,0 +1,1 @@
+{"name":"Global Pay Console","short_name":"Global Pay","start_url":"/app/console/","scope":"/app/console/","display":"standalone","theme_color":"#c20e5e","background_color":"#fff0f6","icons":[{"src":"/global-pay-favicon.png","sizes":"any","type":"image/png"}]}

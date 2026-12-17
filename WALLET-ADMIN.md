@@ -1,0 +1,16 @@
+# Wallet console
+
+The existing Astro Worker serves /app/console/ and /app/control. Game zone opens the six-dot puzzle. Choose six distinct dots in order. The first owner needs that pattern, a primary email, matching passwords (12–128 characters) and the server setup token. Subsequent sign-ins verify both the pattern and password. No public admin link. A session bypasses the puzzle until revocation or expiry. Cookies are host-only, HttpOnly, Secure, SameSite Strict, with a sliding 400-day limit refreshed on active dashboard use. Use a single canonical host. Revoke all sessions before retiring a device.
+
+## Deployment
+
+1. From the repo root apply the additive schema to globalpay_db with npx wrangler d1 migrations apply globalpay_db --remote after checking the pending migration list. No schema changes run on public requests.
+2. Set GP_SETUP_TOKEN as a Worker secret on globalpay-agency using at least 32 random bytes from a password manager. Use it once over HTTPS and remove it from Worker secrets after enrollment. Do not store credentials in the repo, URLs, logs or plain variables.
+3. Generate a P-256 ECDSA VAPID pair privately. Set GP_VAPID_JWK to the private JWK JSON (sign usage) as a Worker secret and GP_VAPID_PUBLIC to the matching uncompressed raw public point in base64url. Keep this pair stable. The included provisioning script pipes the pair directly to Wrangler, so use only for initial provisioning. On a supported device open /app/console/ and enable alerts. iOS users should open the installed Home Screen web app. Each deployment host must forward API POST bodies, Origin, Set-Cookie, Cookie, and /app/console/sw.js unchanged, with no API caching or request body logging. Never rewrite all paths to wallet HTML.
+4. Test Profile → Demo guest login and simulated Add money, Cash out, Referral. These are anonymous demo events only. No funds, personal account details, real user identity, referral rewards or balance changes. Activity rows are append-only via SQLite triggers. Restrict direct D1 administrative access and plan retention for event growth.
+
+Push is a wake-up signal with no private payload. Only the latest 20 active subscribed sessions receive wake-ups. Supported push hosts are FCM, Mozilla and Apple. Pending event cursors are per session. Devices can receive a combined count on reconnect; the full feed remains available independent of push permission. Delivery is best effort. Network loss, browser restrictions, expired subscriptions, or missing keys can delay alerts. Toggle alerts off and back on after a subscription expires. On a failed push, the dashboard also synchronizes on open, reconnect and while visible. Check Worker CPU budget for password hashing before enabling production access.
+
+## Local checks
+
+Run npm ci and npm run build. Use an empty disposable local D1 database and apply migrations/0001_wallet_console.sql with Wrangler --local. Start Wrangler dev --local --port 8792 using the generated server config and a new local GP_SETUP_TOKEN. Set LOCAL_TEST_TOKEN to that same local-only value and run node tests/wallet.mjs once. The test creates a disposable owner and exercises rate limits. With another empty local instance on port 8794, run tests/wallet-mobile.py with Python Playwright, Chromium and LOCAL_TEST_TOKEN. Never use production secrets in tests.

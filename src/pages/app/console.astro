@@ -1,0 +1,78 @@
+---
+const en=Astro.url.searchParams.get('lang')==='en'
+const t=(bn:string,english:string)=>en?english:bn
+Astro.response.headers.set('Cache-Control','no-store')
+Astro.response.headers.set('X-Frame-Options','DENY')
+Astro.response.headers.set('Referrer-Policy','no-referrer')
+Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+---
+<!doctype html>
+<html lang={en?'en':'bn'}>
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#c20e5e"/>
+<link rel="manifest" href="/app/console/app.webmanifest"/>
+<title>Global Pay · {t('গেম জোন','Game zone')}</title>
+</head>
+<body>
+<header><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="44" height="36" alt=""/>Global Pay</a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'English'}</a></header>
+<main>
+<section id="game">
+<h1>{t('প্যাটার্ন গেম','Pattern game')}</h1>
+<p>{t('ছয়টি আলাদা বিন্দু ক্রমানুসারে বেছে নিন।','Choose six different dots in order.')}</p>
+<div id="dots">{Array.from({length:9},(_,i)=><button aria-label={String(i+1)} data-dot={i+1}>•</button>)}</div>
+<button id="reset">{t('আবার শুরু','Reset')}</button>
+<button id="next" disabled>{t('এগিয়ে যান','Continue')}</button>
+</section>
+<form hidden id="access" method="post">
+<h1>{t('অ্যাডমিন লগইন','Admin sign in')}</h1>
+<label>{t('প্রাথমিক ইমেইল','Primary email')}<input type="email" name="email" autocomplete="username" required maxlength="254"/></label>
+<label>{t('পাসওয়ার্ড (১২–১২৮ অক্ষর)','Password (12–128 characters)')}<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required/></label>
+<fieldset hidden disabled>
+<p>{t('এখন বেছে নেওয়া প্যাটার্নটি পরবর্তী লগইনে লাগবে।','Use the same pattern for future logins.')}</p>
+<label>{t('পাসওয়ার্ড নিশ্চিত করুন','Confirm password')}<input name="confirm" type="password" autocomplete="new-password" required/></label>
+<label>{t('সেটআপ কী','Setup key')}<input type="password" name="token" required autocomplete="off"/></label>
+</fieldset>
+<button id="submit">{t('নিশ্চিত করুন','Confirm')}</button>
+<button type="button" id="back">{t('ফিরে যান','Back')}</button>
+</form>
+<p id="status" role="status"></p>
+<div id="panel" hidden>
+<div class="hero"><small>Global Pay · {t('অ্যাডমিন','Admin')}</small><h1>{t('ওয়ালেট কার্যক্রম','Wallet activity')}</h1>
+<span id="unread"></span></div>
+<div id="stats"></div>
+<section>
+<h2>{t('ইভেন্ট লগ','Event log')}</h2>
+<p>{t('ওয়ালেটের সংখ্যাগুলো ডেমো কার্যক্রমের হিসাব।','Wallet counts show demo activity.')}</p>
+<button id="refresh">{t('সর্বশেষ দেখুন','Latest')}</button>
+<button id="read">{t('সব পড়েছি','Mark all read')}</button>
+<div id="rows"></div>
+<button id="more">{t('আগের ইভেন্ট','Older events')}</button>
+</section>
+<section>
+<h2>{t('ডিভাইস ও সেশন','Devices and sessions')}</h2>
+<button id="alerts"></button>
+<button id="logout">{t('লগআউট','Log out')}</button>
+<button id="revoke">{t('সব সেশন বাতিল','Revoke all sessions')}</button>
+</section>
+</div>
+</main>
+<script src="../../lib/console.js"></script>
+</body></html>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff6fa;color:#272134;font:14px/1.6 system-ui,sans-serif}html:lang(en) body{font-family:Arial,sans-serif}
+header,main{max-width:780px;margin:auto;padding:16px}header,a,article{display:flex;align-items:center;justify-content:space-between;gap:10px}a{color:#bd105d;text-decoration:none}a:first-child{font-size:19px}
+section,form,.hero,#stats div{background:white;border:1px solid #f4dce8;border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 6px 30px #63134207}
+.hero{background:linear-gradient(120deg,#ac094e,#e2136e);color:white}
+h1,h2,p{margin:0 0 12px;font-weight:400}h1{font-size:24px}h2{font-size:19px}button,input{font:inherit;border:0;border-radius:12px;padding:10px 14px;min-height:44px}
+button{cursor:pointer;background:#fff0f6;color:#a3094b;margin:4px 2px}button:disabled{opacity:.55;cursor:default}
+#submit,#next,#refresh,#alerts,#dots button:disabled{background:#bf0d5a;color:white;opacity:1}#next:disabled{opacity:.5}
+#game,form{max-width:400px;margin:auto;text-align:center}fieldset{border:none;padding:0;margin:0}
+label{display:block;text-align:left}input{width:100%;border:1px solid #d7cbd3;margin:6px 0 16px;font-size:16px}
+#dots{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:240px;margin:22px auto}
+#dots button{border-radius:50%;aspect-ratio:1;font-size:18px;padding:0}
+#status{color:#9c1445;text-align:center;overflow-wrap:anywhere}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}#stats div{padding:14px}strong{display:block;font-size:23px;font-weight:400;color:#b00d53}
+article{padding:14px 0;border-bottom:1px solid #f6e6ed;flex-wrap:wrap}small{display:block;font-size:12px}article small{color:#685c69}
+@media(max-width:540px){#stats{grid-template-columns:1fr 1fr}main{padding:10px}section,form{padding:14px}}
+</style>

@@ -1,0 +1,303 @@
+const en = document.documentElement.lang === "en";
+const t = (bn, english) => (en ? english : bn);
+const $ = (id) => document.getElementById(id);
+const form = $("access"),
+  fields = form.querySelector("fieldset");
+const labels = {
+  login: t("লগইন", "Logins"),
+  deposit: t("ডিপোজিট", "Deposits"),
+  withdrawal: t("উত্তোলন", "Withdrawals"),
+  referral: t("রেফারেল", "Referrals"),
+  signin: t("অ্যাডমিন লগইন", "Admin sign in"),
+  denied: t("ব্যর্থ চেষ্টা", "Failed attempt"),
+  setup: t("সেটআপ", "Setup"),
+  logout: t("লগআউট", "Sign out"),
+  revoke: t("সেশন বাতিল", "Sessions revoked"),
+};
+let pattern = "",
+  last = 0,
+  topId = 0,
+  active = false,
+  key,
+  subscribed = false,
+  busy = false,
+  version = 0;
+const message = (text) => ($("status").textContent = text);
+function reset() {
+  pattern = "";
+  $("game").hidden = false;
+  form.hidden = true;
+  form.reset();
+  $("next").disabled = true;
+  for (const dot of document.querySelectorAll("[data-dot]")) {
+    dot.disabled = false;
+    dot.textContent = "•";
+  }
+}
+function lock() {
+  version++;
+  active = false;
+  $("panel").hidden = true;
+  $("stats").replaceChildren();
+  $("rows").replaceChildren();
+  reset();
+}
+async function api(action, data = {}) {
+  const r = await fetch("/app/control", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-GP": "1" },
+    body: JSON.stringify({ ...data, action }),
+  });
+  if (!r.ok) throw r.status;
+  return r.json();
+}
+function fail(e) {
+  if (e === 401 && active) lock();
+  message(
+    e === 429
+      ? t(
+          "অনেকবার চেষ্টা হয়েছে। ১৫ মিনিট পরে চেষ্টা করুন।",
+          "Try again in 15 minutes.",
+        )
+      : e === 503
+        ? t("সার্ভিস প্রস্তুত হয়নি।", "Service unavailable.")
+        : !navigator.onLine
+          ? t(
+              "অফলাইন। সংযোগ ফিরলে সিঙ্ক হবে।",
+              "Offline. Will sync on reconnect.",
+            )
+          : t(
+              "কাজটি হয়নি। তথ্য ও সংযোগ পরীক্ষা করুন।",
+              "Unable to continue. Check details and connection.",
+            ),
+  );
+}
+function node(tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+}
+const number = (n) => n.toLocaleString(en ? "en" : "bn");
+async function feed(older = false) {
+  if (busy) return;
+  busy = true;
+  const v = version;
+  try {
+    const data = await api("feed", { before: older ? last : null });
+    if (v !== version) return;
+    active = true;
+    form.hidden = $("game").hidden = true;
+    $("panel").hidden = false;
+    key = data.key;
+    subscribed = data.subscribed;
+    $("alerts").textContent = subscribed
+      ? t("নোটিফিকেশন বন্ধ করুন", "Disable alerts")
+      : t("নোটিফিকেশন চালু করুন", "Enable alerts");
+    $("unread").textContent = number(data.unread) + t("টি অপঠিত", " unread");
+    $("stats").replaceChildren();
+    for (const kind of ["login", "deposit", "withdrawal", "referral"]) {
+      const card = node("div", labels[kind]);
+      card.append(
+        node("strong", number(data.stats.find((s) => s.kind === kind)?.n || 0)),
+      );
+      $("stats").append(card);
+    }
+    if (!older) {
+      $("rows").replaceChildren();
+      topId = data.rows[0]?.id || 0;
+    }
+    for (const row of data.rows) {
+      last = row.id;
+      const entry = node("article", ""),
+        title = node(
+          "div",
+          labels[row.kind] + (row.amount ? " · ৳ " + number(row.amount) : ""),
+        );
+      title.append(
+        node(
+          "small",
+          "#" +
+            row.id +
+            " · " +
+            (row.actor === "owner"
+              ? t("অ্যাডমিন", "Admin")
+              : row.actor === "unknown"
+                ? t("অজানা", "Unknown")
+                : "Demo " + row.actor),
+        ),
+      );
+      entry.append(
+        title,
+        node(
+          "small",
+          new Date(row.created).toLocaleString(en ? "en-GB" : "bn-BD", {
+            timeZone: "Asia/Dhaka",
+          }) + " BDT",
+        ),
+      );
+      $("rows").append(entry);
+    }
+    $("more").hidden = data.rows.length < 50;
+    if (subscribed && "serviceWorker" in navigator)
+      navigator.serviceWorker
+        .getRegistration("/app/console/")
+        .then((r) => r?.active?.postMessage("sync"));
+  } catch (e) {
+    if (e !== 401 || active) fail(e);
+  } finally {
+    busy = false;
+  }
+}
+for (const dot of document.querySelectorAll("[data-dot]"))
+  dot.onclick = () => {
+    dot.disabled = true;
+    pattern += dot.dataset.dot;
+    dot.textContent = number(pattern.length);
+    $("next").disabled = pattern.length !== 6;
+    if (pattern.length === 6)
+      document
+        .querySelectorAll("[data-dot]")
+        .forEach((d) => (d.disabled = true));
+  };
+$("reset").onclick = $("back").onclick = reset;
+$("next").onclick = async () => {
+  const selected = pattern;
+  $("next").disabled = true;
+  try {
+    const { setup } = await api("unlock", { pattern: selected });
+    if (selected !== pattern) return;
+    message("");
+    $("game").hidden = true;
+    form.hidden = false;
+    fields.hidden = fields.disabled = !setup;
+    form.querySelector("h1").textContent = setup
+      ? t("প্রথমবার সেটআপ", "First setup")
+      : t("অ্যাডমিন লগইন", "Admin sign in");
+    form.elements.password.autocomplete = setup
+      ? "new-password"
+      : "current-password";
+    form.elements.email.focus();
+  } catch (e) {
+    reset();
+    fail(e);
+  }
+};
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  $("submit").disabled = true;
+  message("");
+  try {
+    await api(fields.disabled ? "signin" : "setup", {
+      pattern,
+      ...Object.fromEntries(new FormData(form)),
+    });
+    form.reset();
+    pattern = "";
+    await feed();
+  } catch (e) {
+    reset();
+    fail(e);
+  } finally {
+    $("submit").disabled = false;
+  }
+};
+$("refresh").onclick = () => {
+  message("");
+  feed();
+};
+$("more").onclick = () => feed(true);
+$("read").onclick = async () => {
+  try {
+    await api("read", { id: topId });
+    await feed();
+  } catch (e) {
+    fail(e);
+  }
+};
+for (const action of ["logout", "revoke"])
+  $(action).onclick = async () => {
+    if (
+      action === "revoke" &&
+      !confirm(t("সব ডিভাইস থেকে লগআউট করবেন?", "Sign out on every device?"))
+    )
+      return;
+    try {
+      await api(action);
+      lock();
+      location.reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
+$("alerts").onclick = async () => {
+  if (!(
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window
+  ))
+    return message(
+      t(
+        "এই ব্রাউজারে পুশ চালু করা যায় না।",
+        "Push is unavailable in this browser.",
+      ),
+    );
+  if (!key && !subscribed)
+    return message(t("পুশ কী সেট করা হয়নি।", "Push keys are not configured."));
+  try {
+    if (!subscribed && (await Notification.requestPermission()) !== "granted")
+      return message(
+        t("নোটিফিকেশনের অনুমতি প্রয়োজন।", "Notification permission required."),
+      );
+    await navigator.serviceWorker.register("/app/console/sw.js", {
+      scope: "/app/console/",
+    });
+    const reg = await navigator.serviceWorker.ready;
+    const old = await reg.pushManager.getSubscription();
+    if (subscribed) {
+      await api("subscribe", { endpoint: null });
+      await old?.unsubscribe();
+    } else {
+      const sub =
+        old ||
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: key,
+        }));
+      await api("subscribe", { endpoint: sub.endpoint, en });
+    }
+    message("");
+    await feed();
+  } catch (e) {
+    fail(e);
+  }
+};
+addEventListener("online", () => {
+  message("");
+  feed();
+});
+addEventListener("offline", () => {
+  fail(0);
+  if (subscribed)
+    navigator.serviceWorker.ready
+      .then((r) => r.sync?.register("gp-sync"))
+      .catch(() => {});
+});
+addEventListener("pageshow", (e) => {
+  if (e.persisted) {
+    lock();
+    feed();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (active && !document.hidden) feed();
+});
+setInterval(() => {
+  if (
+    active &&
+    !document.hidden &&
+    navigator.onLine &&
+    $("rows").childElementCount <= 50
+  )
+    feed();
+}, 15000);
+feed();
