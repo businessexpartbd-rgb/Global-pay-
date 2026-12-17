@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "globalpay-agency",
+  "main": "./.cloudflare/output/v1/workers/default/bundle/entry.mjs",
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./.cloudflare/output/v1/workers/default/assets"
+  },
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    { "pattern": "globalpay.agency", "custom_domain": true },
+    { "pattern": "www.globalpay.agency", "custom_domain": true }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "globalpay_db",
+      "database_id": "9684a26e-c0f6-4d1e-801f-5a032f9a09d3"
+    }
+  ]
+}
