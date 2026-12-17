@@ -1,3 +1,4 @@
+import { walletOrigin } from "../../lib/wallet-origin.js";
 import { env } from "cloudflare:workers";
 import { notify, allowed } from "../../lib/wallet-push.js";
 const bytes = (s) => new TextEncoder().encode(s);
@@ -47,9 +48,8 @@ const admin = "__Host-gp-console",
   life = 34560000;
 export async function POST({ request, cookies, locals }) {
   try {
-    const origin = new URL(request.url).origin;
     if (
-      request.headers.get("origin") !== origin ||
+      !walletOrigin(request) ||
       request.headers.get("content-type") !== "application/json" ||
       request.headers.get("x-gp") !== "1"
     )
