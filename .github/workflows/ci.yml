@@ -1,0 +1,38 @@
+name: Astro build and asset checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify local assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for asset in \
+            public/fonts/SolaimanLipi.woff2 \
+            public/fonts/SolaimanLipi-Bold.woff2 \
+            public/images/bkash.svg \
+            public/images/nagad.png \
+            public/images/rocket.svg \
+            public/images/dbbl.svg \
+            public/images/google-play.png \
+            public/images/app-store.svg; do
+            test -s "$asset" || { echo "Missing or empty: $asset"; exit 1; }
+          done
+      - name: Build Cloudflare Astro application
+        run: npm run build
