@@ -64,6 +64,36 @@ const appLabel = l('অ্যাপের তথ্য','App details');
     <div class="slider-controls"><button class="icon-button" id="prev" aria-label={l('আগের স্লাইড','Previous slide')}><Icon name="left"/></button><div class="dots" role="group" aria-label={l('স্লাইড নির্বাচন','Choose slide')}>{site.slides.map((_,i)=><button data-dot={i} aria-label={l('স্লাইড ','Slide ')+(i+1)} aria-current={i===0?'true':'false'}></button>)}</div><button class="icon-button" id="next" aria-label={l('পরের স্লাইড','Next slide')}><Icon name="right"/></button><button class="icon-button" id="pause" aria-label={l('স্লাইড থামান','Pause slideshow')} aria-pressed="false"><Icon name="pause" class="pause-icon"/><Icon name="play" class="play-icon"/><span class="sr-only">{l('থামান','Pause')}</span></button></div>
   </div>
 </section>
+
+<section class="app-showcase container" id="app-features" aria-labelledby="app-features-heading">
+  <div class="app-showcase-top">
+    <div class="app-profile"><img src="/global-pay-favicon.png?v=20261217" alt="" width="58" height="58"/><div><span>Global Pay</span><strong>{l('অ্যাপের ফিচার দেখুন','Explore app features')}</strong></div></div>
+    <a class="app-showcase-search" href="#services" aria-label={l('সেবা খুঁজুন','Find services')}><Icon name="search"/></a>
+  </div>
+  <div class="app-showcase-banner"><div class="app-banner-shape" aria-hidden="true">✦</div><span>{l('এক অ্যাপে অনেক সম্ভাবনা','More possibilities in one app')}</span><h2 id="app-features-heading">{l('আপনার ডিজিটাল জীবন, আরও সহজ','Make everyday life easier')}</h2><p>{l('গেম, শেখা, ভ্রমণ ও আরও অনেক সুবিধা','Games, learning, travel and much more')}</p></div>
+  <p class="app-feature-note">{l('এই সমস্ত ফিচার অ্যাপ্লিকেশনে উপলব্ধ থাকবে। এছাড়াও আরও অনেক ফিচার যুক্ত থাকবে। নিচের কার্ডগুলো অ্যাপের ফিচারের নমুনা।','These features will be available in the application, along with many more. The cards below illustrate the app experience.')}</p>
+  <div class="app-feature-tiles">
+    <a href="#download" class="app-feature-tile tile-games"><strong>{l('গেম জোন','Game Zone')}</strong><span class="app-feature-illustration"><Icon name="game"/></span></a>
+    <a href="#download" class="app-feature-tile tile-learn"><strong>{l('লার্নিং সেন্টার','Learning Center')}</strong><span class="app-feature-illustration"><Icon name="book"/></span></a>
+    <a href="#download" class="app-feature-tile tile-hotel"><strong>{l('হোটেল বুকিং','Hotel Booking')}</strong><span class="app-feature-illustration"><Icon name="building"/></span></a>
+  </div>
+  <div class="app-rail-head"><h3>{l('বিশেষ ভাউচার','Special vouchers')}</h3><a href="#download">{l('সব দেখুন','See all')}</a></div>
+  <div class="app-voucher-rail" role="group" aria-label={l('ভাউচার কার্ড','Voucher cards')} tabindex="0">
+    <article class="app-voucher-card"><span class="app-voucher-icon"><Icon name="wallet"/></span><div><strong>{l('ক্যাশ আউট ভাউচার','Cash-out voucher')}</strong><small>{l('অ্যাপের অফার বিভাগে বিস্তারিত','Details in the app offers section')}</small><span class="app-voucher-tag">{l('অ্যাপে দেখুন','View in app')}</span></div></article>
+    <article class="app-voucher-card"><span class="app-voucher-icon"><Icon name="gift"/></span><div><strong>{l('রিওয়ার্ড ভাউচার','Rewards voucher')}</strong><small>{l('শর্ত ও অফার অ্যাপে দেখুন','View terms and offers in the app')}</small><span class="app-voucher-tag">{l('আরও জানুন','Learn more')}</span></div></article>
+  </div>
+  <div class="app-rail-head"><h3>{l('সাজেশন','Suggestions')}</h3><a href="#services">{l('সব দেখুন','See all')}</a></div>
+  <div class="app-suggestion-rail">
+    {[
+      {bn:'গেমস',en:'Games',icon:'game',color:'purple'},
+      {bn:'শিক্ষা',en:'Learning',icon:'book',color:'cyan'},
+      {bn:'ভ্রমণ',en:'Travel',icon:'plane',color:'coral'},
+      {bn:'পেমেন্ট',en:'Payments',icon:'wallet',color:'green'},
+      {bn:'আরও সেবা',en:'More',icon:'grid',color:'pink'}
+    ].map(x=><a href="#download" class={'app-suggestion '+x.color}><span><Icon name={x.icon}/></span><strong>{l(x.bn,x.en)}</strong></a>)}
+  </div>
+  <p class="app-showcase-bottom">{l('গেম জোন, লার্নিং সেন্টার, হোটেল বুকিং, ভাউচার, সাজেশনসহ আরও অনেক ফিচার Global Pay অ্যাপ্লিকেশনে পাওয়া যাবে।','Game Zone, Learning Center, Hotel Booking, vouchers, suggestions and many more features will be available in the Global Pay application.')}</p>
+</section>
 <section class="quick-actions container" aria-labelledby="quick-title"><div class="quick-head"><h2 id="quick-title">{l('দ্রুত সেবাসমূহ','Quick services')}</h2><a href="#services">{l('সব দেখুন','View all')} <Icon name="right"/></a></div><div class="quick-grid" id="shortcuts">
   {shortcuts.map((idx,i)=><button class="quick-item" hidden={i>=8} data-dialog={'service-'+idx} aria-haspopup="dialog"><span class="quick-icon"><Icon name={site.services[idx].id}/></span><span>{t(site.services[idx].name)}</span></button>)}
 </div>
