@@ -250,6 +250,7 @@ let banners=[],bannerIndex=0,bannerPaused=false,bannerTimer;
 const defaultAvatar='/images/global-pay-nav.svg';
 function renderBalance(){
  $('balance-toggle').setAttribute('aria-pressed',String(visibleBalance));
+ $('balance-toggle').setAttribute('aria-label',visibleBalance?t('ব্যালেন্স লুকান','Hide balance'):t('ব্যালেন্স দেখুন','Show balance'));
  $('available').textContent=visibleBalance&&state?money(state.balance):t('ব্যালেন্স দেখুন','Show balance');
  $('reserved-wrap').hidden=!visibleBalance;
  $('reserved').textContent=visibleBalance&&state?money(state.reserved):'';

@@ -5,9 +5,9 @@ assert(globalThis.__ledgerTestFetch,"Run tests/ledger-worker.mjs; never send rea
 const base='http://localhost:8796';
 const secret=process.env.LOCAL_TEST_TOKEN;
 assert(secret && secret.length>=32);
-async function call(action,data={},cookie='',status=200,origin=base){
+async function call(action,data={},cookie='',status=200,origin=base,ip){
  if(['wallet-login','wallet-phone-login','wallet-easy-signup','wallet-signup','wallet-recover-reset'].includes(action)&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|'+action+'|'+randomUUID()};
- const r=await (globalThis.__ledgerTestFetch||fetch)(base+'/app/control',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({action,...data})});
+ const r=await (globalThis.__ledgerTestFetch||fetch)(base+'/app/control',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-GP':'1',...(ip?{'cf-connecting-ip':ip}:{})},body:JSON.stringify({action,...data})});
  const body=await r.json();
  if(status!==null)assert.equal(r.status,status,action+': '+JSON.stringify(body));
  const raw=r.headers.get('set-cookie');
@@ -83,6 +83,19 @@ await call('wallet-state',{},aa,403,'https://example.org');
 await call('ledger-channel',{provider:'bkash',destination:'01700000001',enabled:true,accountType:'personal'},owner);
 const deposit={accountType:'personal',kind:'deposit',provider:'bkash',destination:'01700000001',sender:'01700000002',trx:'LOCAL1234',amount:10000,nonce:randomUUID()};
 assert.equal((await call('wallet-state',{},aa)).providers[0].account_type,'personal');
+// Test a separate simulated client address so the original rate-limit coverage is unchanged.
+const channelCall=(action,data,cookie,status=200)=>call(action,data,cookie,status,base,'192.0.2.25');
+// The wallet exposes only owner-enabled provider channels, with the actual configured numbers.
+await channelCall('ledger-channel',{provider:'nagad',destination:'01800000001',enabled:true,accountType:'agent'},owner);
+await channelCall('ledger-channel',{provider:'rocket',destination:'019000000012',enabled:true,accountType:'personal'},owner);
+const configured=(await channelCall('wallet-state',{},aa)).providers;
+assert.deepEqual(configured.map(({provider,destination,account_type})=>[provider,destination,account_type]),[
+ ['bkash','01700000001','personal'],['nagad','01800000001','agent'],['rocket','019000000012','personal']
+]);
+await channelCall('ledger-channel',{provider:'nagad',destination:'01800000001',enabled:false,accountType:'agent'},owner);
+assert(!(await channelCall('wallet-state',{},aa)).providers.some(x=>x.provider==='nagad'));
+await channelCall('ledger-channel',{provider:'nagad',destination:'01800000001',enabled:true,accountType:'agent'},aa,401);
+
 await call('wallet-order',{...deposit,accountType:'agent'},aa,409);
 const d=await call('wallet-order',deposit,aa);
 assert.equal((await call('wallet-state',{},aa)).balance,0);

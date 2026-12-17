@@ -36,6 +36,13 @@ try:
    p.locator('#wallet-panel').wait_for(state='visible')
    p.wait_for_function("document.querySelector('#header-name').textContent==='Local account'")
    assert p.locator('#profile-view').is_hidden()
+   # Solid neutral header, not the previous purple gradient; controls remain adjacent.
+   assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundImage")=='none'
+   assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(255, 255, 255)'
+   assert p.locator('#balance-toggle').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(255, 255, 255)'
+   assert p.locator('#open-profile').bounding_box()['x'] < p.locator('#header-name').bounding_box()['x']
+   assert p.locator('#header-name').bounding_box()['y'] < p.locator('#balance-toggle').bounding_box()['y']
+
    p.locator('#balance-toggle').click()
    assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='true'
    assert '1,000.00' in p.locator('#available').inner_text() or '১,০০০.০০' in p.locator('#available').inner_text()
@@ -45,6 +52,12 @@ try:
    p.locator('#edit-profile').click()
    assert p.locator('#profile-edit-form [name=name]').input_value()=='Local account'
    p.locator('#cancel-edit').click()
+   p.locator('#wallet-theme').select_option('dark')
+   p.locator('.dash-nav [data-view=home]').click()
+   assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundImage")=='none'
+   assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundColor")!='rgb(255, 255, 255)'
+   p.locator('#open-profile').click()
+   p.locator('#wallet-theme').select_option('light')
    p.locator('.dash-nav [data-view=home]').click()
    assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='false'
    assert p.locator('.dash-nav button').count()==5
