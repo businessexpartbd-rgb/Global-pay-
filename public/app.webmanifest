@@ -1,0 +1,32 @@
+{
+  "id": "/app/",
+  "name": "Global Pay Wallet",
+  "short_name": "Global Pay",
+  "description": "Global Pay wallet and payment services",
+  "lang": "bn-BD",
+  "dir": "auto",
+  "start_url": "/app/wallet/",
+  "scope": "/app/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#ffffff",
+  "theme_color": "#e2136e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/global-pay-favicon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/global-pay-wallet.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
