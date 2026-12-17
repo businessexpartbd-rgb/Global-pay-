@@ -22,3 +22,17 @@ html{color-scheme:light;background:#fff}
 .footer-grid>div:not(:first-child) a:hover{transform:translateX(3px)}
 @media(max-width:780px){.logo-box{width:38px;height:38px;font-size:13px}.header{backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){.service-icon svg{transition:none}}
+
+/* Footer CTA, mobile usability and service popup polish */
+.footer-intro{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:26px 0 30px;margin-bottom:32px;border-bottom:1px solid var(--line)}
+.footer-intro strong{font:700 clamp(25px,3vw,34px)/1.3 "Righteous","Anek Bangla",sans-serif;color:var(--pink)}
+.footer-intro p{margin:4px 0 0;max-width:560px}
+.footer-intro .button{flex-shrink:0}
+.footer-grid a:focus-visible{border-radius:4px}
+dialog{overscroll-behavior:contain}
+dialog .dialog-top .icon-button{border-radius:50%}
+dialog .dialog-top .service-icon{background:linear-gradient(140deg,#fff0f6,#ffe1ee)}
+dialog[open]{animation:modal-enter .22s ease-out}
+@keyframes modal-enter{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@media(max-width:780px){.footer-intro{align-items:flex-start;flex-direction:column;gap:12px;margin-bottom:22px}.footer-intro .button{width:100%}dialog{padding:20px}}
+@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}
