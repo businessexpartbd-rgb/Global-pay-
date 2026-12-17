@@ -78,7 +78,7 @@ $('legacy-form').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-l
 $('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
  if(body.password!==body.confirm){msg(t('দুটি পাসওয়ার্ড মিলছে না।','Passwords do not match.'));return}
  await api('wallet-easy-signup',{name:body.name,phone:body.phone,email:body.email,password:body.password,confirm:body.confirm,accepted:body.accepted==='on'});
- form.reset();authTab(false);msg(t('অ্যাকাউন্ট তৈরি হয়েছে। আপনার রিকভারি ইমেইল সংরক্ষিত আছে।','Account created. Your recovery email is saved.'));await refresh();
+ form.reset();authTab(false);msg(String(body.email||'').trim()?t('অ্যাকাউন্ট তৈরি হয়েছে। আপনার রিকভারি ইমেইল সংরক্ষিত আছে।','Account created. Your recovery email is saved.'):t('অ্যাকাউন্ট তৈরি হয়েছে। পরে চাইলে প্রোফাইল থেকে রিকভারি ইমেইল যুক্ত করতে পারবেন।','Account created. You can add a recovery email later from your profile.'));await refresh();
 });
 $('link-form').onsubmit=e=>submitForm(e,async(body)=>{
  await api('wallet-otp-start',{name:body.name,phone:body.phone,accepted:body.accepted==='on',link:linking});

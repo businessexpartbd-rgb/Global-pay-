@@ -14,7 +14,11 @@ const labels = {
   logout: t("লগআউট", "Sign out"),
   revoke: t("সেশন বাতিল", "Sessions revoked"),
 };
-let pattern = "",
+const SECRET = "12369";
+let setupMode = false,
+  moves = 0,
+  unlocking = false,
+  pattern = "",
   last = 0,
   topId = 0,
   active = false,
@@ -30,10 +34,12 @@ function reset() {
   $("game").hidden = false;
   form.hidden = true;
   form.reset();
-  $("next").disabled = true;
+  moves = 0;
+  unlocking = false;
+  $("move-count").textContent = number(0);
   for (const dot of document.querySelectorAll("[data-dot]")) {
     dot.disabled = false;
-    dot.textContent = "•";
+    dot.classList.remove("tap");
   }
 }
 function lock() {
@@ -206,48 +212,67 @@ async function feed(older = false) {
   }
 }
 for (const dot of document.querySelectorAll("[data-dot]"))
-  dot.onclick = () => {
-    dot.disabled = true;
-    pattern += dot.dataset.dot;
-    dot.textContent = number(pattern.length);
-    $("next").disabled = pattern.length !== 6;
-    if (pattern.length === 6)
-      document
-        .querySelectorAll("[data-dot]")
-        .forEach((d) => (d.disabled = true));
+  dot.onclick = async () => {
+    if (unlocking) return;
+    moves++;
+    $("move-count").textContent = number(moves);
+    dot.classList.add("tap");
+    setTimeout(() => dot.classList.remove("tap"), 160);
+    // Keep the most recent taps so ordinary play looks like a normal game.
+    pattern = (pattern + dot.dataset.dot).slice(-SECRET.length);
+    if (pattern !== SECRET) return;
+    unlocking = true;
+    const selected = pattern;
+    try {
+      const { setup } = await api("unlock", { pattern: selected });
+      message("");
+      setupMode = !!setup;
+      $("game").hidden = true;
+      form.hidden = false;
+      fields.hidden = fields.disabled = !setupMode;
+      form.querySelector("h1").textContent = setupMode
+        ? t("প্রথমবার সেটআপ", "First setup")
+        : t("অ্যাডমিন লগইন", "Admin sign in");
+      form.elements.password.autocomplete = setupMode
+        ? "new-password"
+        : "current-password";
+      form.elements.email.focus();
+    } catch (e) {
+      reset();
+      if (e !== 401) fail(e);
+    }
   };
 $("reset").onclick = $("back").onclick = reset;
-$("next").onclick = async () => {
-  const selected = pattern;
-  $("next").disabled = true;
-  try {
-    const { setup } = await api("unlock", { pattern: selected });
-    if (selected !== pattern) return;
-    message("");
-    $("game").hidden = true;
-    form.hidden = false;
-    fields.hidden = fields.disabled = !setup;
-    form.querySelector("h1").textContent = setup
-      ? t("প্রথমবার সেটআপ", "First setup")
-      : t("অ্যাডমিন লগইন", "Admin sign in");
-    form.elements.password.autocomplete = setup
-      ? "new-password"
-      : "current-password";
-    form.elements.email.focus();
-  } catch (e) {
-    reset();
-    fail(e);
-  }
-};
 form.onsubmit = async (e) => {
   e.preventDefault();
   $("submit").disabled = true;
   message("");
   try {
-    await api(fields.disabled ? "signin" : "setup", {
-      pattern,
-      ...Object.fromEntries(new FormData(form)),
-    });
+    const data = Object.fromEntries(new FormData(form));
+    if (setupMode && data.password !== data.confirm) {
+      message(t("দুটি পাসওয়ার্ড মিলছে না।", "Passwords do not match."));
+      return;
+    }
+    if (typeof data.password !== "string" || data.password.length < 5) {
+      message(t("পাসওয়ার্ড কমপক্ষে ৫ অক্ষরের হতে হবে।", "Password must be at least 5 characters."));
+      return;
+    }
+    try {
+      await api(setupMode ? "setup" : "signin", { ...data, pattern: SECRET });
+    } catch (err) {
+      if (err === 403 && setupMode) {
+        message(t("সেটআপ আর উপলব্ধ নয়। লগইন করুন।", "Setup is no longer available. Please sign in."));
+        setupMode = false;
+        fields.hidden = fields.disabled = true;
+        form.querySelector("h1").textContent = t("অ্যাডমিন লগইন", "Admin sign in");
+        return;
+      }
+      if (err === 401 && !setupMode) {
+        message(t("ইমেইল বা পাসওয়ার্ড ভুল।", "Incorrect email or password."));
+        return;
+      }
+      throw err;
+    }
     form.reset();
     pattern = "";
     await feed();

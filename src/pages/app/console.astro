@@ -12,26 +12,24 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#c20e5e"/>
 <link rel="manifest" href="/app/console/app.webmanifest"/>
-<title>Global Pay · {t('গেম জোন','Game zone')}</title>
+<title>{t('টাইল ম্যাচ · প্যাটার্ন পাজল','Tile Match · Pattern Puzzle')}</title>
 </head>
 <body>
 <header><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="44" height="36" alt=""/>Global Pay</a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'English'}</a></header>
 <main>
 <section id="game">
-<h1>{t('প্যাটার্ন গেম','Pattern game')}</h1>
-<p>{t('ছয়টি আলাদা বিন্দু ক্রমানুসারে বেছে নিন।','Choose six different dots in order.')}</p>
-<div id="dots">{Array.from({length:9},(_,i)=><button aria-label={String(i+1)} data-dot={i+1}>•</button>)}</div>
-<button id="reset">{t('আবার শুরু','Reset')}</button>
-<button id="next" disabled>{t('এগিয়ে যান','Continue')}</button>
+<h1>{t('টাইল ম্যাচ','Tile Match')}</h1>
+<p>{t('প্যাটার্ন পাজল · টাইলগুলোতে ট্যাপ করে খেলুন।','Pattern Puzzle · Tap the tiles to play.')}</p>
+<p id="moves" class="moves">{t('চাল','Moves')}: <span id="move-count">0</span></p>
+<div id="dots">{Array.from({length:9},(_,i)=><button type="button" aria-label={String(i+1)} data-dot={i+1}>{i+1}</button>)}</div>
+<button type="button" id="reset">{t('আবার শুরু','Reset')}</button>
 </section>
 <form hidden id="access" method="post">
 <h1>{t('অ্যাডমিন লগইন','Admin sign in')}</h1>
 <label>{t('প্রাথমিক ইমেইল','Primary email')}<input type="email" name="email" autocomplete="username" required maxlength="254"/></label>
-<label>{t('পাসওয়ার্ড (১২–১২৮ অক্ষর)','Password (12–128 characters)')}<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required/></label>
+<label>{t('পাসওয়ার্ড (কমপক্ষে ৫ অক্ষর)','Password (at least 5 characters)')}<input type="password" name="password" autocomplete="current-password" minlength="5" maxlength="128" required/></label>
 <fieldset hidden disabled>
-<p>{t('এখন বেছে নেওয়া প্যাটার্নটি পরবর্তী লগইনে লাগবে।','Use the same pattern for future logins.')}</p>
-<label>{t('পাসওয়ার্ড নিশ্চিত করুন','Confirm password')}<input name="confirm" type="password" autocomplete="new-password" required/></label>
-<label>{t('সেটআপ কী','Setup key')}<input type="password" name="token" required autocomplete="off"/></label>
+<label>{t('পাসওয়ার্ড আবার লিখুন','Retype password')}<input name="confirm" type="password" autocomplete="new-password" minlength="5" maxlength="128" required/></label>
 </fieldset>
 <button id="submit">{t('নিশ্চিত করুন','Confirm')}</button>
 <button type="button" id="back">{t('ফিরে যান','Back')}</button>
@@ -87,11 +85,11 @@ section,form,.hero,#stats div{background:white;border:1px solid #f4dce8;border-r
 .hero{background:linear-gradient(120deg,#ac094e,#e2136e);color:white}
 h1,h2,p{margin:0 0 12px;font-weight:400}h1{font-size:24px}h2{font-size:19px}button,input{font:inherit;border:0;border-radius:12px;padding:10px 14px;min-height:44px}
 button{cursor:pointer;background:#fff0f6;color:#a3094b;margin:4px 2px}button:disabled{opacity:.55;cursor:default}
-#submit,#next,#refresh,#alerts,#dots button:disabled{background:#bf0d5a;color:white;opacity:1}#next:disabled{opacity:.5}
+#submit,#refresh,#alerts,#dots button:disabled{background:#bf0d5a;color:white;opacity:1}#next:disabled{opacity:.5}
 #game,form{max-width:400px;margin:auto;text-align:center}fieldset{border:none;padding:0;margin:0}
 label{display:block;text-align:left}input{width:100%;border:1px solid #d7cbd3;margin:6px 0 16px;font-size:16px}
 #dots{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:240px;margin:22px auto}
-#dots button{border-radius:50%;aspect-ratio:1;font-size:18px;padding:0}
+#dots button{border-radius:18px;aspect-ratio:1;font-size:26px;padding:0;background:#fff0f6;color:#a3094b;box-shadow:0 3px 0 #f3c6da;transition:transform .08s}#dots button:active,#dots button.tap{transform:scale(.94);background:#e2136e;color:#fff}.moves{font-size:13px;color:#7a4a60}
 #status{color:#9c1445;text-align:center;overflow-wrap:anywhere}
 #waiting{width:20px;height:20px;vertical-align:middle;margin-right:8px}
 #queue article{display:grid;justify-content:stretch;grid-template-columns:minmax(0,1fr);gap:6px;overflow-wrap:anywhere;font-size:14px}

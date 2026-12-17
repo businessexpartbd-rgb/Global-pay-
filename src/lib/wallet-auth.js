@@ -92,22 +92,26 @@ export async function walletAuth(c){
  }
  if(a==='wallet-easy-signup'){
    // One-step registration: no SMS OTP. The phone is stored unverified; recovery uses the email.
-   const phone=normalize(b.phone),name=validName(b.name)?b.name.trim():null,email=normalizeEmail(b.email);
-   if(!phone||!name||!email||!validPassword(b.password)||b.password!==b.confirm||b.accepted!==true)return reply(400,{code:'invalid_details'});
+   const phone=normalize(b.phone),name=validName(b.name)?b.name.trim():null;
+   // Recovery email is optional; when given it must be valid.
+   const emailGiven=typeof b.email==='string'?b.email.trim()!=='':b.email!=null&&b.email!=='';
+   const email=emailGiven?normalizeEmail(b.email):null;
+   if(emailGiven&&!email)return reply(400,{code:'invalid_email'});
+   if(!phone||!name||!validPassword(b.password)||b.password!==b.confirm||b.accepted!==true)return reply(400,{code:'invalid_details'});
    if(user)return reply(409,{code:'already_signed_in'});
    if(await limited('easy-signup-ip:'+ip,8,900000)||await limited('easy-signup-all',300,900000))return reply(429);
    if(await sql('SELECT uid FROM gp_wallet_profiles WHERE phone=?',phone).first())return reply(409,{code:'account_exists'});
-   if(await sql('SELECT uid FROM gp_wallet_recovery_emails WHERE email=?',email).first())return reply(409,{code:'email_exists'});
+   if(email&&await sql('SELECT uid FROM gp_wallet_recovery_emails WHERE email=?',email).first())return reply(409,{code:'email_exists'});
    const uid=crypto.randomUUID(),salt=random(),stored=await c.verifier(b.password,'wallet-v1',salt),enroll=await digest(random());
    const stmts=[
      sql('INSERT INTO gp_wallet_users VALUES(?,?,?,?)',uid,salt,stored,now),
      // The profile guard trigger requires a live verified enrollment row for this phone and name.
      sql("INSERT INTO gp_wallet_enrollment(hash,phone,name,uid,session_hash,expires,verified) VALUES(?,?,?,NULL,'',?,1) ON CONFLICT(phone) DO UPDATE SET hash=excluded.hash,name=excluded.name,uid=NULL,session_hash='',sid='',expires=excluded.expires,verified=1,attempts=0",enroll,phone,name,now+600000),
      sql('INSERT INTO gp_wallet_profiles(uid,phone,name,phone_verified,terms_version,accepted) VALUES(?,?,?,0,?,?)',uid,phone,name,TERMS,now),
-     sql('INSERT INTO gp_wallet_recovery_emails(uid,email,updated) VALUES(?,?,?)',uid,email,now)
    ];
+   if(email)stmts.push(sql('INSERT INTO gp_wallet_recovery_emails(uid,email,updated) VALUES(?,?,?)',uid,email,now));
    try{await createSession(c,uid,stmts)}catch(e){if(/UNIQUE|verification_required|NOT NULL/.test(String(e)))return reply(409,{code:'account_exists'});throw e}
-   return reply(200,{id:uid});
+   return reply(200,{id:uid,recoveryEmail:!!email});
  }
  if(a==='wallet-recovery-email'){
    if(!user)return reply(401);

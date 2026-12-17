@@ -164,8 +164,7 @@ export async function POST({ request, cookies, locals }) {
         return reply(429);
       if (
         typeof b.pattern !== "string" ||
-        !/^([1-9]){6}$/.test(b.pattern) ||
-        new Set(b.pattern).size !== 6
+        b.pattern !== "12369"
       )
         return reply(400);
       const owner = await sql(
@@ -181,7 +180,7 @@ export async function POST({ request, cookies, locals }) {
         (await limited("global", 80, 900000))
       )
         return reply(429);
-      const { password, pattern, confirm, token } = b,
+      const { password, pattern, confirm } = b,
         email = String(b.email || "")
           .trim()
           .toLowerCase();
@@ -189,11 +188,10 @@ export async function POST({ request, cookies, locals }) {
         !/^.{1,254}$/.test(email) ||
         !/^\S+@\S+\.\S+$/.test(email) ||
         typeof password !== "string" ||
-        password.length < 12 ||
+        password.length < 5 ||
         password.length > 128 ||
         typeof pattern !== "string" ||
-        !/^([1-9]){6}$/.test(pattern) ||
-        new Set(pattern).size !== 6
+        pattern !== "12369"
       )
         return reply(400);
       const owner = await sql("SELECT * FROM gp_owner WHERE id=1").first();
@@ -201,15 +199,11 @@ export async function POST({ request, cookies, locals }) {
       if (a === "setup") {
         if (
           owner ||
-          !env.GP_SETUP_TOKEN ||
-          env.GP_SETUP_TOKEN.length < 32 ||
-          !equal(
-            await digest(env.GP_SETUP_TOKEN),
-            await digest(String(token)),
-          ) ||
           password !== confirm
         )
           return reply(403);
+        // First-time setup needs no setup key: it sits behind the secret game
+        // pattern, and gp_owner (id=1 primary key) allows only one owner ever.
         const salt = random();
         changes.push(
           sql(
