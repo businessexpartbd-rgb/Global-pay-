@@ -20,6 +20,10 @@ for icon in manifest['icons'] + [{'src':'/images/wallet-180.png','sizes':'180x18
 
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
+        # Older Chromium can leave service-worker fetches online during emulation.
+        if getattr(self.server, "disconnected", False):
+            self.close_connection = True
+            return
         if self.path in ('/app/', '/app/wallet/'):
             self.path = '/test-' + ('home' if self.path == '/app/' else 'wallet') + '-bn.html'
         super().do_GET()
@@ -47,9 +51,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
         print(path, cdp.send('Page.getInstallabilityErrors'))
         assert page.locator('[data-install-wallet]:not([hidden])').count()
         assert page.evaluate('caches.keys()') == []
-        ctx.set_offline(True)
+        server.disconnected = True
         assert page.reload().status == 503
         assert 'Reconnect' in page.inner_text('body')
         ctx.close()
+        server.disconnected = False
     browser.close()
     server.shutdown()
