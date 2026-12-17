@@ -1,6 +1,7 @@
 // Against a disposable D1 database on local Wrangler only. Never use production.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+assert(globalThis.__ledgerTestFetch,"Run tests/ledger-worker.mjs; never send real SMS in tests");
 const base='http://localhost:8796';
 const secret=process.env.LOCAL_TEST_TOKEN;
 assert(secret && secret.length>=32);
@@ -14,7 +15,27 @@ async function call(action,data={},cookie='',status=200,origin=base){
 }
 const password=randomUUID();
 const owner=(await call('setup',{email:'owner@example.test',pattern:'123456',password,confirm:password,token:secret})).cookie;
-const a=await call('wallet-register',{password}),b=await call('wallet-register',{password});
+await call('wallet-register',{password},'',410);
+await call('wallet-signup',{password,confirm:password,accepted:true},'',401);
+async function signup(phone,name){
+ const start=await call('wallet-otp-start',{phone,name,accepted:true},'');
+ await call('wallet-otp-check',{code:'000000'},start.cookie,401);
+ await call('wallet-signup',{password,confirm:password,accepted:true},start.cookie,401);
+ await call('wallet-otp-check',{code:'123456'},start.cookie);
+ await call('wallet-signup',{password,confirm:'mismatch',accepted:true},start.cookie,400);
+ const result=await call('wallet-signup',{password,confirm:password,accepted:true},start.cookie);
+ await call('wallet-signup',{password,confirm:password,accepted:true},start.cookie,401);
+ assert.equal((await call('wallet-profile',{},result.cookie)).profile.name,name);
+ return result;
+}
+const a=await signup('01700000011','Test One'),b=await signup('01700000012','Test Two');
+await call('wallet-otp-start',{phone:'01700000011',name:'Other',accepted:true},'',409);
+await call('wallet-phone-login',{phone:'01700000011',password:'incorrect-password'},'',401);
+const byPhone=await call('wallet-phone-login',{phone:'01700000011',password},'');
+assert.equal(byPhone.id,a.id);
+if(globalThis.__ledgerTestFetch){const {passkeyTest}=await import('./passkey-crypto.mjs');await passkeyTest({fetcher:globalThis.__ledgerTestFetch,account:a,password})}
+await call('wallet-passkey-login-options',{},'',403); // HTTP origin cannot create a passkey
+
 const aa=a.cookie,bb=b.cookie;
 await call('ledger-list',{},aa,401);await call('wallet-state',{},owner,401);
 await call('wallet-state',{},aa,403,'https://example.org');

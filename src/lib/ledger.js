@@ -1,3 +1,4 @@
+import { walletAuth } from "./wallet-auth.js";
 // All monetary state transitions occur in SQLite triggers in the same statement.
 // No mutable client-side balances and no external transfer API.
 const channels = ['bkash','nagad','rocket'];
@@ -18,27 +19,17 @@ export async function customerLedger(c) {
  const token=await digest(cookies.get(sessionCookie)?.value||'');
  const user=await sql('SELECT uid FROM gp_wallet_sessions WHERE hash=? AND expires>?',token,now).first();
  const setCookie=(value)=>cookies.set(sessionCookie,value,{secure:true,httpOnly:true,sameSite:'strict',path:'/',maxAge:value?lifetime:0});
- if (a==='wallet-register'||a==='wallet-login') {
-   if (await limited('wallet-auth:'+ip,5,900000)||await limited('wallet-auth-all',100,900000)) return reply(429);
-   if (!passwordOK(b.password)) return reply(400);
-   let id,salt,stored;
-   if(a==='wallet-register'){
-     id=crypto.randomUUID();salt=random();stored=await verifier(b.password,'wallet-v1',salt);
-   } else {
-     if(!uuid(b.id)) return reply(400);
-     const row=await sql('SELECT * FROM gp_wallet_users WHERE id=?',b.id).first();
-     const actual=await verifier(b.password,'wallet-v1',row?.salt||'wallet-invalid');
-     if(!row||!equal(actual,row.verifier))return reply(401);
-     id=row.id;
-   }
-   const key=random();
-   await db.batch([
-      ...(a==='wallet-register'?[sql('INSERT INTO gp_wallet_users VALUES(?,?,?,?)',id,salt,stored,now)]:[]),
-      sql('DELETE FROM gp_wallet_sessions WHERE hash=? OR expires<=?',token,now),
-      sql('INSERT INTO gp_wallet_sessions VALUES(?,?,?)',await digest(key),id,now+lifetime*1000)
-   ]);
-   setCookie(key);
-   return reply(200,{id});
+ if(a==='wallet-register')return reply(410,{code:'phone_required'});
+ if(a!=='wallet-login' && (a.startsWith('wallet-otp-') || a.startsWith('wallet-passkey-') || ['wallet-signup','wallet-phone-login','wallet-profile'].includes(a)))return walletAuth({...c,user,token});
+ if(a==='wallet-login'){
+   if(await limited('wallet-auth:'+ip,5,900000)||await limited('wallet-auth-all',100,900000))return reply(429);
+   if(!uuid(b.id)||!passwordOK(b.password))return reply(400);
+   const row=await sql('SELECT * FROM gp_wallet_users WHERE id=?',b.id).first();
+   const actual=await verifier(b.password,'wallet-v1',row?.salt||'wallet-invalid');
+   if(!row||!equal(actual,row.verifier))return reply(401);
+   const key=random(),id=row.id;
+   await db.batch([sql('DELETE FROM gp_wallet_sessions WHERE hash=? OR expires<=?',token,now),sql('INSERT INTO gp_wallet_sessions VALUES(?,?,?)',await digest(key),id,now+lifetime*1000)]);
+   setCookie(key);return reply(200,{id});
  }
  if(!user)return reply(401);
  const uid=user.uid;

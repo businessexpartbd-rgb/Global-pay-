@@ -8,12 +8,26 @@ const token='local-test-only-'+crypto.randomUUID();
 const paths=(await readdir('dist/server',{recursive:true})).filter(p=>p.endsWith('.mjs'));
 const modules=await Promise.all(paths.map(async p=>({type:'ESModule',path:'dist/server/'+p,contents:await readFile('dist/server/'+p,'utf8')})));
 modules.sort((a,b)=>Number(b.path.endsWith('/entry.mjs'))-Number(a.path.endsWith('/entry.mjs')));
+const phones=new Map();
+const mockVerify=async req=>{
+ const url=new URL(req.url);
+ if(url.hostname!=='verify.twilio.com')return new Response('Forbidden',{status:403});
+ const form=new URLSearchParams(await req.text());
+ if(url.pathname.endsWith('/Verifications')){
+   const sid='VE'+crypto.randomUUID().replaceAll('-','');phones.set(sid,form.get('To'));
+   return Response.json({sid,to:form.get('To'),status:'pending'});
+ }
+ const sid=form.get('VerificationSid'),to=phones.get(sid);
+ if(!to||form.get('Code')!=='123456')return Response.json({sid,to,status:'pending'});
+ phones.delete(sid);return Response.json({sid,to,status:'approved'});
+};
 const mf=new Miniflare(convertV4MiniflareOptions({
  modules,modulesRoot:'dist/server',
  compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],
  cf:false,d1Databases:{DB:'local-test-ledger'},kvNamespaces:{SESSION:'local-test-session'},
  serviceBindings:{ASSETS:()=>new Response('Not found',{status:404})},
- bindings:{GP_SETUP_TOKEN:token,GP_WALLET_MODE:'manual'}
+ outboundService:mockVerify,
+ bindings:{GP_SETUP_TOKEN:token,GP_WALLET_MODE:'manual',GP_VERIFY_ACCOUNT_SID:'AC'+'a'.repeat(32),GP_VERIFY_SERVICE_SID:'VA'+'b'.repeat(32),GP_VERIFY_AUTH_TOKEN:'local-test-only-not-a-real-secret'}
 }));
 try {
  const db=await mf.getD1Database('DB');

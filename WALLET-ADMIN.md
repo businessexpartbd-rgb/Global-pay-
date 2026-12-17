@@ -61,3 +61,44 @@ security, and back up D1. A manual workflow is not a provider integration.
    generated `GP_SETUP_TOKEN` as Wrangler --var values, then
    `LOCAL_TEST_TOKEN=<same local-only token> node tests/ledger-api.mjs`.
    Never use remote production credentials or databases for these tests.
+
+## Phone verification and passkeys (migration 0004)
+
+Apply the new additive migration to the existing D1 database before onboarding:
+`npx wrangler d1 migrations list globalpay_db --remote` and
+`npx wrangler d1 migrations apply globalpay_db --remote`.
+Existing wallet IDs/passwords and monetary balances remain unchanged. Users can
+sign in with their original ID and verify/link a mobile number without creating
+a replacement wallet. New unverified wallet registration is blocked.
+
+For real SMS delivery, create a Twilio Verify service that can send to the
+intended Bangladeshi numbers. Set the following **Worker secrets** privately
+in the Cloudflare dashboard (never commit or paste the values in chat):
+
+- GP_VERIFY_ACCOUNT_SID: Twilio account SID
+- GP_VERIFY_AUTH_TOKEN: corresponding Twilio auth token
+- GP_VERIFY_SERVICE_SID: Verify service SID
+
+Use an authorized account with the relevant geographic SMS permissions and
+service limits. Verify service must send SMS and accept the OTP check API.
+Without valid settings, registration fails closed and does not claim an OTP
+was sent. The Worker sends the mobile number and code only to Verify, rate-limits
+requests and checks, and consumes an approved verification once in D1. The
+test suite mocks provider responses in the local emulator only; it never sends SMS.
+
+Passkeys use WebAuthn with user verification required and discoverable credentials.
+They are scoped to the exact HTTPS browser hostname (wallet.globalpay.agency,
+globalpay.agency or www.globalpay.agency). The wallet proxy must preserve
+the original Origin and same-origin cookies. Register from account security using
+your password after verifying your mobile. Device fingerprints/facial images
+never reach the server; a supported device may use its PIN instead. Old browsers
+can continue with a password. Passkeys can be removed after password confirmation.
+The name and phone check verifies mobile ownership, not official identity/e-KYC.
+Keep existing live-money activation safeguards; review the applicable identity
+requirements independently before accepting funds. Do not publish credentials.
+
+Tests: npm ci; npm run build; python3 tests/ledger-sql.py; node tests/ledger-worker.mjs.
+The local Worker suite checks OTP rejection, confirmed signup, duplicate phone
+and replay rejection, password login, cryptographic WebAuthn with a synthetic key,
+and the previous monetary invariants. Live SMS, physical device authentication,
+and remote migrations require separate deployment verification.
