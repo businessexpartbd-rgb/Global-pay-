@@ -26,7 +26,12 @@ export const site = {
     {id:'mobile',name:b('মোবাইল রিচার্জ','Mobile recharge'),detail:b('মোবাইল রিচার্জের পরিকল্পিত সুবিধা।','Planned mobile recharge facilities.'),terms:b('অপারেটর সংযোগ ও চার্জের তথ্য চালুর পরে প্রকাশ করা হবে।','Operator integration and fees will be published at launch.')},
     {id:'history',name:b('লেনদেনের ইতিহাস','Transaction history'),detail:b('জমা, উত্তোলন ও কমিশনের রেকর্ড।','Records for funding, withdrawals and commission.'),terms:b('অ্যাপের যাচাইকৃত লেনদেনের ইতিহাস ও স্ট্যাটাস দেখানোর পরিকল্পনা।','The app is planned to display verified transaction records and statuses.')},
   ],
-  methods:[{name:'bKash',bn:'বিকাশ'},{name:'Nagad',bn:'নগদ'},{name:'Rocket',bn:'রকেট'},{name:'Bank',bn:'ব্যাংক'}],
+  methods: [
+    {name:'bKash',bn:'বিকাশ',image:'/images/bkash.svg'},
+    {name:'Nagad',bn:'নগদ',image:'/images/nagad.png'},
+    {name:'Rocket',bn:'রকেট',image:'/images/rocket.svg'},
+    {name:'Dutch-Bangla Bank',bn:'ডাচ্-বাংলা ব্যাংক',image:'/images/dbbl.svg'}
+  ],
   steps:[{id:'mobile',t:b('অ্যাপ ইনস্টল','Install the app'),d:b('অফিসিয়াল অ্যাপ প্রকাশিত হলে ডাউনলোড করুন।','Download from the official store when published.')},{id:'users',t:b('অ্যাকাউন্ট তৈরি','Create an account'),d:b('অ্যাপে পরিচয় যাচাইয়ের নির্দেশনা অনুসরণ করুন।','Follow account and identity verification instructions.')},{id:'wallet',t:b('সেবা নির্বাচন','Choose a service'),d:b('সক্রিয় সেবা ও অনুমোদিত পেমেন্ট মাধ্যম যাচাই করুন।','Check available services and approved payment channels.')},{id:'history',t:b('হিসাব দেখুন','View records'),d:b('চার্জ, কমিশন ও লেনদেনের ইতিহাস দেখুন।','Review fees, eligible commissions and transaction history.')}],
   faq:[
     [b('Global Pay কী?','What is Global Pay?'),b('পরিকল্পিত ডিজিটাল ওয়ালেট ও আর্থিক সেবার তথ্যভিত্তিক প্রিভিউ।','An informational preview of a planned wallet and financial services platform.')],
