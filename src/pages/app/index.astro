@@ -1,6 +1,6 @@
 ---
-import Icon from '../components/Icon.astro';
-import { site } from '../data/site';
+import Icon from '../../components/Icon.astro';
+import { site } from '../../data/site';
 import '../../styles/app.css';
 const en = Astro.url.searchParams.get('lang') === 'en';
 const t = (bn:string, english:string) => en ? english : bn;
