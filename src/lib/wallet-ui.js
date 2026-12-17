@@ -139,6 +139,14 @@ function openPanel(id) {
       )
     : info.get(id)?.dataset.detail || "";
   $("result").textContent = id === "wallet" ? money(0) : "";
+  $("gp-channel").hidden = !["send","deposit","withdraw"].includes(id);
+  $("gp-operator").hidden = id !== "mobile";
+  $("gp-recipient").hidden = !["send","mobile"].includes(id);
+  $("gp-phone").required = ["send","mobile"].includes(id);
+  $("gp-phone").value = "";
+  $("gp-recipient-label").textContent = id === "mobile"
+    ? t("রিচার্জের নম্বর","Recharge number")
+    : t("প্রাপকের মোবাইল নম্বর","Recipient mobile number");
   list.hidden = !(edit || all);
   $("log").hidden = id !== "history";
   if (id === "history") renderLog();
@@ -199,7 +207,20 @@ $("demo").onsubmit = async (e) => {
     preview = !!previews[id];
   let message = "";
   try {
-    if (preview) message = previews[id] + " · " + money(value);
+    if (preview) {
+      const phone = $("gp-phone").value.replace(/[\s-]/g,"");
+      if (["send","mobile"].includes(id) && !/^01[0-9]{9}$/.test(phone)) {
+        message = t("সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।","Enter a valid 11-digit mobile number.");
+        return;
+      }
+      const provider = $("gp-provider").selectedOptions[0]?.textContent || "";
+      const network = $("gp-network").selectedOptions[0]?.textContent || "";
+      const plan = $("gp-plan").selectedOptions[0]?.textContent || "";
+      message = (id === "send" ? provider + " · " : "") +
+        (id === "mobile" ? network + " · " + plan + " · " : "") +
+        (phone ? phone + " · " : "") + money(value) +
+        t(" · শুধু প্রিভিউ; টাকা পাঠানো হয়নি।"," · Preview only; no funds sent.");
+    }
     else {
       const response = await fetch("/app/control", {
         method: "POST",
