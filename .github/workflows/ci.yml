@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +48,6 @@ jobs:
       - name: Install mobile browser test runtime
         run: |
           python3 -m pip install playwright==1.56.0
-          python3 -m playwright install chromium
+          python3 -m playwright install --with-deps chromium
       - name: Verify mobile wallet UI
         run: python3 tests/wallet-qr-mobile.py
