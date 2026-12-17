@@ -122,7 +122,90 @@ function marks() {
   }
   $("gp-dialog-ok").disabled = current === "edit" && selection.length !== 4;
 }
+import { icons } from "./brands.js";
+import { record, summary } from "./request-view.js";
+let review,
+  generation = 0;
+function invalidate() {
+  if (!review) return;
+  review = null;
+  $("result").textContent = "";
+  $("simulate").textContent = t("প্রিভিউ দেখুন", "Preview");
+}
+for (const key of ["gp-provider", "gp-network"]) {
+  const select = $(key),
+    group = document.createElement("div");
+  group.className = "providers";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", select.parentElement.firstChild.textContent);
+  select.parentElement.after(group);
+  select.style.display = "none";
+  for (const option of select.options) {
+    const btn = document.createElement("button"),
+      img = new Image(38, 38);
+    btn.type = "button";
+    btn.dataset.provider = option.value;
+    img.alt = "";
+    img.referrerPolicy = "no-referrer";
+    img.loading = "lazy";
+    img.onerror = () => img.remove();
+    img.src = icons[option.value];
+    btn.append(img, option.textContent);
+    btn.setAttribute("aria-pressed", String(option.selected));
+    btn.onclick = () => {
+      select.value = option.value;
+      for (const child of group.children)
+        child.setAttribute("aria-pressed", String(child === btn));
+      invalidate();
+    };
+    group.append(btn);
+  }
+}
+sheet.addEventListener("input", invalidate);
+sheet.onclose = () => {
+  generation++;
+  review = null;
+  $("gp-phone").value = "";
+};
+async function request(action, data = {}) {
+  const res = await fetch("/app/control", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-GP": "1" },
+    body: JSON.stringify({ action, ...data }),
+  });
+  if (!res.ok) throw res.status;
+  return res.json();
+}
+function problem(e) {
+  return e === 401
+    ? t("প্রোফাইল থেকে ডেমো লগইন করুন।", "Log in from Profile first.")
+    : e === 429
+      ? t("এক মিনিট পর চেষ্টা করুন।", "Try again in a minute.")
+      : t(
+          "সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+          "Check your connection and retry.",
+        );
+}
+async function historyRows(v) {
+  const box = $("requests");
+  box.textContent = t("লোড হচ্ছে…", "Loading…");
+  try {
+    const { rows } = await request("mine");
+    if (v !== generation) return;
+    box.replaceChildren(
+      t("সাম্প্রতিক ডেমো অনুরোধ", "Recent demo requests"),
+      ...rows.map((row) => record(row, t)),
+    );
+  } catch (e) {
+    if (v === generation) box.textContent = problem(e);
+  }
+}
+
 function openPanel(id) {
+  generation++;
+  review = null;
+  $("requests").hidden = id !== "history";
+  if (id === "history") historyRows(generation);
   current = id;
   selection = [...shortcuts];
   const edit = id === "edit",
@@ -139,14 +222,15 @@ function openPanel(id) {
       )
     : info.get(id)?.dataset.detail || "";
   $("result").textContent = id === "wallet" ? money(0) : "";
-  $("gp-channel").hidden = !["send","deposit","withdraw"].includes(id);
+  $("gp-channel").hidden = !["send", "deposit", "withdraw"].includes(id);
   $("gp-operator").hidden = id !== "mobile";
-  $("gp-recipient").hidden = !["send","mobile"].includes(id);
-  $("gp-phone").required = ["send","mobile"].includes(id);
+  $("gp-recipient").hidden = !["send", "mobile"].includes(id);
+  $("gp-phone").required = ["send", "mobile"].includes(id);
   $("gp-phone").value = "";
-  $("gp-recipient-label").textContent = id === "mobile"
-    ? t("রিচার্জের নম্বর","Recharge number")
-    : t("প্রাপকের মোবাইল নম্বর","Recipient mobile number");
+  $("gp-recipient-label").textContent =
+    id === "mobile"
+      ? t("রিচার্জের নম্বর", "Recharge number")
+      : t("প্রাপকের মোবাইল নম্বর", "Recipient mobile number");
   list.hidden = !(edit || all);
   $("log").hidden = id !== "history";
   if (id === "history") renderLog();
@@ -202,25 +286,66 @@ $("demo").onsubmit = async (e) => {
   e.preventDefault();
   if (pending) return;
   pending = $("simulate").disabled = true;
-  const id = current,
+  const v = generation,
+    id = current,
     value = amount.disabled ? null : amount.valueAsNumber,
     preview = !!previews[id];
   let message = "";
   try {
-    if (preview) {
-      const phone = $("gp-phone").value.replace(/[\s-]/g,"");
-      if (["send","mobile"].includes(id) && !/^01[0-9]{9}$/.test(phone)) {
-        message = t("সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।","Enter a valid 11-digit mobile number.");
+    if (["send", "mobile"].includes(id)) {
+      const phone = $("gp-phone")
+        .value.replace(/[০-৯]/g, (c) => String(c.charCodeAt(0) - 2534))
+        .replace(/[\s-]/g, "");
+      if (!/^01[3-9]\d{8}$/.test(phone)) {
+        message = t(
+          "সঠিক ১১ সংখ্যার নম্বর দিন।",
+          "Enter a valid 11-digit mobile number.",
+        );
+        $("gp-phone").focus();
         return;
       }
-      const provider = $("gp-provider").selectedOptions[0]?.textContent || "";
-      const network = $("gp-network").selectedOptions[0]?.textContent || "";
-      const plan = $("gp-plan").selectedOptions[0]?.textContent || "";
-      message = (id === "send" ? provider + " · " : "") +
-        (id === "mobile" ? network + " · " + plan + " · " : "") +
-        (phone ? phone + " · " : "") + money(value) +
-        t(" · শুধু প্রিভিউ; টাকা পাঠানো হয়নি।"," · Preview only; no funds sent.");
+      const data = {
+        kind: id,
+        amount: value,
+        provider: $(id === "send" ? "gp-provider" : "gp-network").value,
+        plan: id === "send" ? "" : $("gp-plan").value,
+        suffix: phone.slice(-4),
+      };
+      if (!review || Object.keys(data).some((k) => data[k] !== review[k])) {
+        review = { ...data, nonce: crypto.randomUUID() };
+        message = summary(data, t);
+        $("simulate").textContent = t(
+          "ডেমো অনুরোধ নিশ্চিত করুন",
+          "Confirm demo request",
+        );
+        return;
+      }
+      const sent = review;
+      try {
+        const { row } = await request("submit", sent);
+        if (sent !== review) return;
+        review = null;
+        $("demo").hidden = true;
+        $("gp-recipient").hidden =
+          $("gp-channel").hidden =
+          $("gp-operator").hidden =
+            true;
+        $("gp-phone").value = "";
+        message =
+          "#" +
+          row.seq +
+          " · " +
+          summary(row, t) +
+          t(
+            " · ডেমো অনুরোধ সংরক্ষিত। ইতিহাসে অবস্থা দেখুন।",
+            " · Demo request recorded. Check History for status.",
+          );
+      } catch (e) {
+        message = problem(e);
+      }
+      return;
     }
+    if (preview) message = money(value) + t(" · শুধু প্রিভিউ", " · Preview only");
     else {
       const response = await fetch("/app/control", {
         method: "POST",
@@ -255,6 +380,9 @@ $("demo").onsubmit = async (e) => {
     message = t("সংযোগ পরীক্ষা করুন।", "Check your connection.");
   } finally {
     pending = $("simulate").disabled = false;
-    if (current === id) $("result").textContent = message;
+    if (generation === v) {
+      $("result").textContent = message;
+      $("result").scrollIntoView({ block: "nearest" });
+    }
   }
 };

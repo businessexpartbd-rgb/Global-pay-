@@ -5,8 +5,8 @@ import '../../styles/app.css'
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string, english:string)=>en?english:bn
 const services=[
- ['send','টাকা পাঠান','Send Money','প্রাপকের কাছে টাকা পাঠানোর নমুনা দেখুন।','Preview a transfer to a sample recipient.'],
- ['mobile','মোবাইল রিচার্জ','Mobile Recharge','নমুনা নম্বরে রিচার্জের হিসাব দেখুন।','Preview a recharge on a sample number.'],
+ ['send','টাকা পাঠান','Send Money','নমুনা নম্বর দিন। শুধু শেষ চার অঙ্ক জমা হবে।','Use a test number. Only the last four digits are submitted.'],
+ ['mobile','মোবাইল রিচার্জ','Mobile Recharge','নমুনা নম্বর দিন। শুধু শেষ চার অঙ্ক জমা হবে।','Use a test number. Only the last four digits are submitted.'],
  ['withdraw','ক্যাশ আউট','Cash Out','ডেমো উত্তোলনের পরিমাণ দিন।','Enter a demo withdrawal amount.'],
  ['payment','পেমেন্ট','Payment','দোকানে পেমেন্টের নমুনা দেখুন।','Preview a payment at a sample shop.'],
  ['deposit','অ্যাড মানি','Add Money','ওয়ালেটে যোগ করার ডেমো পরিমাণ দিন।','Enter a demo top-up amount.'],
@@ -80,8 +80,8 @@ const slides=[
 <div id="list" class="grid">{services.slice(0,16).map(({id,name,icon,detail})=><button data-open={id} data-detail={detail}><i><Icon name={icon}/></i>{name}</button>)}</div>
 <div id="gp-channel" hidden><label>{t('সেবার মাধ্যম','Service provider')}<select id="gp-provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option><option value="globalpay">Global Pay</option></select></label></div>
 <div id="gp-operator" hidden><label>{t('মোবাইল অপারেটর','Mobile operator')}<select id="gp-network"><option value="gp">Grameenphone</option><option value="robi">Robi</option><option value="airtel">Airtel</option><option value="banglalink">Banglalink</option><option value="teletalk">Teletalk</option></select></label><label>{t('সংযোগের ধরন','Connection type')}<select id="gp-plan"><option value="prepaid">{t('প্রিপেইড','Prepaid')}</option><option value="postpaid">{t('পোস্টপেইড','Postpaid')}</option></select></label></div>
-<div id="gp-recipient" hidden><label><span id="gp-recipient-label">{t('প্রাপকের মোবাইল নম্বর','Recipient mobile number')}</span><input id="gp-phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="01XXXXXXXXX" pattern="01[0-9]{9}" aria-describedby="gp-phone-hint"/></label><small id="gp-phone-hint">{t('১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন','Enter an 11-digit Bangladeshi mobile number')}</small></div>
-<div id="log"></div>
+<div id="gp-recipient" hidden><label><span id="gp-recipient-label">{t('প্রাপকের মোবাইল নম্বর','Recipient mobile number')}</span><input id="gp-phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="01XXXXXXXXX" aria-describedby="gp-phone-hint"/></label><small id="gp-phone-hint">{t('১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন','Enter an 11-digit Bangladeshi mobile number')}</small></div>
+<div id="requests" aria-live="polite" hidden></div><div id="log"></div>
 <form id="demo"><label>{t('পরিমাণ (৳)','Amount (৳)')}<input id="value" required type="number" min="1" max="100000" inputmode="numeric" value="100"/></label>
 <button id="simulate"></button></form>
 <p id="result" role="status"></p>

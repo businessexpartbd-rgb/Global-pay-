@@ -37,6 +37,8 @@ function reset() {
 function lock() {
   version++;
   active = false;
+  $("queue").replaceChildren();
+  before = undefined;
   $("panel").hidden = true;
   $("stats").replaceChildren();
   $("rows").replaceChildren();
@@ -78,6 +80,56 @@ function node(tag, text) {
   return el;
 }
 const number = (n) => n.toLocaleString(en ? "en" : "bn");
+import { record, summary } from "./request-view.js";
+let revision = 0,
+  before,
+  tail;
+async function loadRequests(cursor) {
+  const n = ++revision,
+    v = version;
+  try {
+    const { rows } = await api("requests", {
+      before: cursor,
+      pending: $("waiting").checked,
+    });
+    if (v !== version || n !== revision || !active) return;
+    before = cursor;
+    tail = rows.at(-1)?.seq;
+    $("olderRequests").hidden = rows.length < 25;
+    $("queue").replaceChildren();
+    if (!rows.length)
+      $("queue").textContent = t("কোনো অনুরোধ নেই।", "No requests.");
+    for (const row of rows) {
+      const card = record(row, t);
+      if (row.status === "pending") {
+        for (const [status, label] of [
+          ["simulated", t("ডেমো সম্পন্ন করুন", "Complete simulation")],
+          ["rejected", t("বাতিল করুন", "Reject")],
+        ]) {
+          const btn = node("button", label);
+          btn.onclick = async () => {
+            if (!confirm(label + "?\n#" + row.seq + " · " + summary(row, t)))
+              return;
+            for (const b of card.querySelectorAll("button")) b.disabled = true;
+            try {
+              await api("decide", { id: row.id, status });
+              message("");
+            } catch (e) {
+              if (v === version) fail(e);
+            }
+            if (v === version && active) loadRequests(before);
+          };
+          card.append(btn);
+        }
+      }
+      $("queue").append(card);
+    }
+  } catch (e) {
+    if (v === version && n === revision) fail(e);
+  }
+}
+$("waiting").onchange = $("latest").onclick = () => loadRequests();
+$("olderRequests").onclick = () => loadRequests(tail);
 async function feed(older = false) {
   if (busy) return;
   busy = true;
@@ -103,6 +155,7 @@ async function feed(older = false) {
       $("stats").append(card);
     }
     if (!older) {
+      loadRequests(before);
       $("rows").replaceChildren();
       topId = data.rows[0]?.id || 0;
     }

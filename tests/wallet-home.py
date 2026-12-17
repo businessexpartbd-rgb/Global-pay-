@@ -17,7 +17,7 @@ with sync_playwright() as w:
         for width in (320,360,390,430,768,1280):
             p.set_viewport_size({'width':width,'height':844})
             assert p.evaluate('document.documentElement.scrollWidth')==width
-            assert p.locator('img').evaluate('e=>e.naturalWidth>0')
+            assert p.locator('.brand img').evaluate('e=>e.naturalWidth>0')
             if width==390 and os.getenv("SHOT"):p.screenshot(path='/tmp/'+('en' if lang else 'bn')+'.png')
         p.set_viewport_size({'width':320,'height':720})
         p.tap('#balance')
@@ -27,12 +27,16 @@ with sync_playwright() as w:
         p.tap('#more')
         for kind in ['send','mobile','payment','bill']:
             p.tap('.gp-service[data-kind='+kind+']')
+            if kind in ['send','mobile']:
+                p.fill('#gp-phone','০১৭০০০০১২৩৪')
+                p.tap('[data-provider='+('rocket' if kind=='send' else 'robi')+']')
+                assert p.evaluate('sheet.scrollWidth<=sheet.clientWidth')
             p.fill('#value','500')
             p.tap('#simulate')
             assert '৳' in p.inner_text('#result')
             p.tap('#gp-dialog-ok')
         p.tap('nav [data-open=history]')
-        assert p.locator('#log article').count()>=4
+        assert p.locator('#log article').count()>=2
         p.tap('#close')
         p.tap('#all')
         p.tap('#list [data-open=withdraw]')

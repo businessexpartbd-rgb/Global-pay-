@@ -68,6 +68,41 @@ assert.equal((await call("pending")).total, 0);
 assert.equal((await call("pending", {}, original)).total, 4);
 await call("read", { id: list.rows[0].id });
 assert.equal((await call("feed")).unread, 0);
+const sample = {
+  kind: "send",
+  provider: "nagad",
+  plan: "",
+  amount: 150,
+  suffix: "1234",
+  nonce: randomUUID(),
+};
+await call("submit", sample, "", 401);
+await call("requests", {}, guest, 401);
+for (const patch of [
+  { amount: 0 },
+  { suffix: "01700001234" },
+  { provider: "gp" },
+])
+  await call("submit", { ...sample, ...patch }, guest, 400);
+const { row } = await call("submit", sample, guest);
+assert.equal(row.status, "pending");
+assert.deepEqual((await call("submit", sample, guest)).row, row);
+await call("submit", { ...sample, amount: 200 }, guest, 409);
+const pending = await call("pending");
+assert.equal(pending.total, 1);
+await call("delivered", pending);
+assert.equal((await call("pending")).total, 0);
+const decision = { id: row.id, status: "simulated" };
+await call("decide", decision, guest, 401);
+await call("decide", decision);
+await call("decide", { ...decision, status: "rejected" }, auth, 409);
+assert.equal((await call("requests", { pending: true })).rows.length, 0);
+assert.equal((await call("mine", {}, guest)).rows[0].status, "simulated");
+await call("demo", { kind: "login" }, "");
+assert.equal((await call("mine", {}, guest)).rows.length, 0);
+console.log(
+  "Demo request validation, replay, isolation, cursor and finality passed",
+);
 await call("logout");
 await call("feed", {}, auth, 401);
 await call("revoke", {}, original);

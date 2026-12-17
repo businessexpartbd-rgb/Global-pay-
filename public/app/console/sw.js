@@ -4,11 +4,11 @@ self.addEventListener("install", (event) =>
 self.addEventListener("activate", (event) =>
   event.waitUntil(self.clients.claim()),
 );
-async function api(action, id) {
+async function api(action, id, requestSeq) {
   const res = await fetch("/app/control", {
     method: "POST",
     headers: { "content-type": "application/json", "x-gp": "1" },
-    body: JSON.stringify({ action, id }),
+    body: JSON.stringify({ action, id, requestSeq }),
     credentials: "same-origin",
   });
   if (!res.ok) throw Error("Unavailable");
@@ -16,7 +16,7 @@ async function api(action, id) {
 }
 let running;
 async function pending() {
-  const { total, id, lang } = await api("pending");
+  const { total, id, lang, requestSeq } = await api("pending");
   if (!total) return;
   const en = lang === "en";
   await self.registration.showNotification("Global Pay", {
@@ -27,7 +27,7 @@ async function pending() {
     icon: "/global-pay-favicon.png",
     data: { en },
   });
-  await api("delivered", id);
+  await api("delivered", id, requestSeq);
 }
 function sync() {
   return (running ??= pending().finally(() => (running = null)));

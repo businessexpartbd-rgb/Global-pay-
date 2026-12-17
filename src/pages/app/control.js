@@ -1,3 +1,8 @@
+import {
+  ensureRequests,
+  guestRequest,
+  ownerRequests,
+} from "../../lib/requests.js";
 import initialSchema from "../../../migrations/0001_wallet_console.sql?raw";
 import { walletOrigin } from "../../lib/wallet-origin.js";
 import { env } from "cloudflare:workers";
@@ -105,7 +110,7 @@ export async function POST({ request, cookies, locals }) {
       else await job;
     };
     const a = b.action;
-    if (a === "demo") {
+    if (["demo", "submit", "mine"].includes(a)) {
       if (await limited("demo" + ip, 20, 60000)) return reply(429);
       const hash = await digest(cookies.get(guest)?.value || "");
       const who = await sql(
@@ -113,6 +118,11 @@ export async function POST({ request, cookies, locals }) {
         hash,
         now,
       ).first();
+      if (a !== "demo") {
+        if (!who) return reply(401);
+        await ensureRequests(db);
+        return await guestRequest({ b, who: who.alias, sql, reply, push, now });
+      }
       if (b.kind === "login") {
         const id = random(),
           alias = who?.alias || random().slice(0, 12);
@@ -275,6 +285,13 @@ export async function POST({ request, cookies, locals }) {
       ]);
       return reply(200);
     }
+    if (["requests", "decide", "pending", "delivered", "read"].includes(a))
+      await ensureRequests(db);
+    if (a === "requests" || a === "decide") {
+      if (a === "decide" && (await limited("review" + hash, 60, 60000)))
+        return reply(429);
+      return await ownerRequests({ b, sql, hash, now, reply });
+    }
     const top = async () =>
       (
         await db
@@ -284,6 +301,12 @@ export async function POST({ request, cookies, locals }) {
     if (a === "read" || a === "delivered") {
       if (!Number.isSafeInteger(b.id) || b.id < 0 || b.id > (await top()))
         return reply(400);
+      if (Number.isSafeInteger(b.requestSeq) && b.requestSeq > 0)
+        await sql(
+          "INSERT INTO gp_request_cursor(session,delivered) SELECT ?,seq FROM gp_requests WHERE seq=? ON CONFLICT(session) DO UPDATE SET delivered=max(delivered,excluded.delivered)",
+          hash,
+          b.requestSeq,
+        ).run();
       await sql(
         a === "read"
           ? "UPDATE gp_sessions SET seen=max(seen,?),delivered=max(delivered,?) WHERE hash=?"
@@ -299,7 +322,16 @@ export async function POST({ request, cookies, locals }) {
         "SELECT count(*) AS total,max(id) AS id FROM gp_events WHERE id>? AND kind IN ('login','deposit','withdrawal','referral')",
         session.delivered,
       ).first();
-      return reply(200, { ...row, lang: session.lang });
+      const newer = await sql(
+        "SELECT count(*) AS n,max(seq) AS seq FROM gp_requests WHERE seq>coalesce((SELECT delivered FROM gp_request_cursor WHERE session=?),0)",
+        hash,
+      ).first();
+      return reply(200, {
+        total: row.total + newer.n,
+        id: row.id || session.delivered,
+        requestSeq: newer.seq,
+        lang: session.lang,
+      });
     }
     if (a !== "feed") return reply(400);
     const before = Number.isSafeInteger(b.before)
