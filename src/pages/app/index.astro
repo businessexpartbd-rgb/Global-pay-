@@ -63,7 +63,6 @@ const result=document.getElementById('result')!
 const kinds:Record<string,string>={profile:'login',deposit:'deposit',withdraw:'withdrawal',users:'referral'}
 let kind=''
 document.querySelectorAll<HTMLElement>('[data-feature]').forEach(el=>el.addEventListener('click',()=>{
- if(el.dataset.kind==='game'){location.assign('/app/console/'+(en?'?lang=en':''));return}
  if(title)title.textContent=el.dataset.feature||''
  kind=kinds[el.dataset.kind||'']||''
  demo.hidden=!kind
