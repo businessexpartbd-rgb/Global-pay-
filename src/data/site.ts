@@ -7,6 +7,11 @@ export const site = {
   description:b('Global Pay-এর প্রস্তাবিত ডিজিটাল ওয়ালেট ও আর্থিক সেবার তথ্য এবং ব্যবহার নির্দেশনা।','Explore Global Pay’s proposed digital wallet and financial services.'),
   notice:b('পরিকল্পিত সেবার প্রিভিউ — বাস্তব টাকা গ্রহণ বা আর্থিক লেনদেন এখনো চালু হয়নি।','Service preview — real money collection and financial transactions are not available.'),
   nav:[['services','সেবাসমূহ','Services'],['how','ব্যবহারের নিয়ম','How it works'],['event','ইভেন্ট','Events'],['security','নিরাপত্তা','Security'],['faq','জিজ্ঞাসা','FAQ']],
+  featured:[
+    {target:'payments', icon:'wallet', title:b('পেমেন্টের মাধ্যম','Payment channels')},
+    {target:'how', icon:'history', title:b('অ্যাপ ব্যবহারের ধাপ','Getting started')},
+    {target:'security', icon:'shield', title:b('অ্যাকাউন্টের নিরাপত্তা','Account security')},
+  ],
   slides:[
     {accent:b('বহুমুখী আর্থিক সেবা।','More financial possibilities.'), title:b('একটি ডিজিটাল ওয়ালেট,','One digital wallet.'), detail:b('ডিজিটাল লেনদেন, কমিশন, রেফারেল, সঞ্চয়, বীমা ও অনলাইন ঋণের প্রস্তাবিত সেবাগুলো সম্পর্কে জানুন।','Discover planned transfers, commissions, referrals, savings, insurance and digital loans.'), visual:'wallet'},
     {accent:b('সব হিসাব এক জায়গায়।','Everything in one place.'), title:b('আর্থিক হিসাব,','Your financial records.'), detail:b('লেনদেনের ইতিহাস ও যোগ্য কমিশনের পৃথক হিসাব—পরিকল্পিত অ্যাপের একক ড্যাশবোর্ডে।','A planned dashboard for transaction history and eligible commissions, with clear records.'),visual:'history'},

@@ -13,6 +13,13 @@ const lang = Astro.url.searchParams.get('lang') === 'en' ? 'en' : 'bn';
 const en = lang === 'en';
 const t = (o:{bn:string,en:string}) => o[lang];
 const l = (bn:string,english:string) => en?english:bn;
+const shortcuts = [5,10,1,9,0,6,7,8,4,2,3,11];
+const mobileLinks = [
+  ['main','home','হোম','Home'],
+  ['services','grid','সেবাসমূহ','Services'],
+  ['download','mobile','অ্যাপ','App'],
+  ['faq','chat','জিজ্ঞাসা','FAQ'],
+];
 const appHref = appLinks.web || '#download';
 const appLabel = l('অ্যাপের তথ্য','App details');
 ---
@@ -39,6 +46,7 @@ const appLabel = l('অ্যাপের তথ্য','App details');
   <div class="container carousel" role="region" aria-label={l('Global Pay পরিচিতি','Global Pay introduction')} aria-roledescription={l('স্লাইডশো','carousel')}>
     {site.slides.map((slide,i)=><article class="hero-slide" data-slide={i} hidden={i!==0} aria-roledescription={l('স্লাইড','slide')} aria-label={String(i+1)+' / '+site.slides.length}>
       <div class="hero-copy">
+        <div class="mobile-art" aria-hidden="true"><Icon name={slide.visual}/></div>
         <h1>{t(slide.title)}<br/><span>{t(slide.accent)}</span></h1><p>{t(slide.detail)}</p>
         <div class="actions"><a class="button" href={appHref}>{appLabel}<Icon name="arrow"/></a><a class="button secondary" href="#services">{l('সেবাসমূহ জানুন','Explore services')}</a></div>
       </div>
@@ -51,8 +59,14 @@ const appLabel = l('অ্যাপের তথ্য','App details');
     <div class="slider-controls"><button class="icon-button" id="prev" aria-label={l('আগের স্লাইড','Previous slide')}><Icon name="left"/></button><div class="dots" role="group" aria-label={l('স্লাইড নির্বাচন','Choose slide')}>{site.slides.map((_,i)=><button data-dot={i} aria-label={l('স্লাইড ','Slide ')+(i+1)} aria-current={i===0?'true':'false'}></button>)}</div><button class="icon-button" id="next" aria-label={l('পরের স্লাইড','Next slide')}><Icon name="right"/></button><button class="icon-button" id="pause" aria-label={l('স্লাইড থামান','Pause slideshow')} aria-pressed="false"><Icon name="pause" class="pause-icon"/><Icon name="play" class="play-icon"/><span class="sr-only">{l('থামান','Pause')}</span></button></div>
   </div>
 </section>
-<section class="quick-actions container" aria-labelledby="quick-title"><div class="quick-head"><h2 id="quick-title">{l('দ্রুত সেবাসমূহ','Quick services')}</h2><a href="#services">{l('সব দেখুন','View all')} <Icon name="right"/></a></div><div class="quick-grid">{[5,10,1,9,0,6,7,8].map((idx)=><button class="quick-item" data-dialog={'service-'+idx} aria-haspopup="dialog"><span class="quick-icon"><Icon name={site.services[idx].id}/></span><span>{t(site.services[idx].name)}</span></button>)}</div></section>
-<section class="promo-section container" aria-labelledby="promo-heading"><div class="quick-head"><h2 id="promo-heading">{l('বিশেষ তথ্য','Featured updates')}</h2><a href="#services">{l('সেবাগুলো দেখুন','Explore services')} <Icon name="right"/></a></div><div class="promo-rail" tabindex="0" aria-label={l('প্রচারমূলক কার্ডগুলো ডানে-বামে স্ক্রল করুন','Scroll featured cards horizontally')}>{site.slides.map((slide,i)=><a class={'promo-tile promo-tile-'+i} href="#services"><span class="promo-kicker">Global Pay</span><strong>{t(slide.title)} {t(slide.accent)}</strong><span class="promo-cta">{l('বিস্তারিত দেখুন','Explore details')} <Icon name="arrow"/></span></a>)}</div></section>
+<section class="quick-actions container" aria-labelledby="quick-title"><div class="quick-head"><h2 id="quick-title">{l('দ্রুত সেবাসমূহ','Quick services')}</h2><a href="#services">{l('সব দেখুন','View all')} <Icon name="right"/></a></div><div class="quick-grid" id="shortcuts">
+  {shortcuts.map((idx,i)=><button class="quick-item" hidden={i>=8} data-dialog={'service-'+idx} aria-haspopup="dialog"><span class="quick-icon"><Icon name={site.services[idx].id}/></span><span>{t(site.services[idx].name)}</span></button>)}
+</div>
+<button id="expand-services" aria-expanded="false" aria-controls="shortcuts">
+  <span>{l('আরও দেখুন','Show more')}</span><span hidden>{l('কম দেখুন','Show less')}</span><Icon name="right"/>
+</button>
+</section>
+<section class="promo-section container" aria-labelledby="promo-heading"><div class="quick-head"><h2 id="promo-heading">{l('বিশেষ তথ্য','Featured updates')}</h2><a href="#services">{l('সেবাগুলো দেখুন','Explore services')} <Icon name="right"/></a></div><div class="promo-rail" role="group" tabindex="0" aria-label={l('প্রচারমূলক কার্ডগুলো ডানে-বামে স্ক্রল করুন','Scroll featured cards horizontally')}>{site.featured.map((item,i)=><a class={'promo-tile promo-tile-'+i} href={'#'+item.target}><Icon class="promo-symbol" name={item.icon}/><span class="promo-kicker">Global Pay</span><strong>{t(item.title)}</strong><span class="promo-cta">{l('বিস্তারিত দেখুন','Explore details')} <Icon name="arrow"/></span></a>)}</div></section>
 <section class="container section" id="services">
   <div class="section-heading"><div><h2>{l('আপনার প্রয়োজন, এক অ্যাপে','Your needs, one app')}</h2><p>{l('প্রতিটি সেবার বিস্তারিত ও বর্তমান অবস্থা জানুন।','Explore each service and its availability.')}</p></div><a class="text-link" href="#how">{l('কীভাবে কাজ করবে','How it works')}<Icon name="arrow"/></a></div>
   <div class="service-grid">{site.services.map((s,i)=><button class="service-card" data-dialog={'service-'+i} aria-haspopup="dialog"><span class="service-icon"><Icon name={s.id}/></span><h3>{t(s.name)}</h3><p>{t(s.detail)}</p><span class="card-link">{l('বিস্তারিত','Details')}<Icon name="arrow"/></span></button>)}</div>
@@ -66,7 +80,36 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 <section class="container download-wrap" id="download"><div class="download"><div><h2>{l('Global Pay অ্যাপ','Global Pay app')}</h2><p>{l('অ্যাপ প্রকাশ হলে Google Play ও App Store থেকে ডাউনলোড করা যাবে।','Download from Google Play or the App Store once the app is published.')}</p><div class="store-row">{[{url:appLinks.google,img:'/images/google-play.png',name:'Google Play'},{url:appLinks.apple,img:'/images/app-store.svg',name:'App Store'}].map(s=><div class="store-item">{s.url?<a href={s.url}><img src={s.img} alt={s.name} width="150" height="48"/></a>:<div class="store-disabled" aria-label={s.name+' '+l('এখনো প্রকাশিত নয়','not yet published')}><img src={s.img} alt={s.name} width="150" height="48"/></div>}<small>{s.url?l('ডাউনলোড','Download'):l('এখনো প্রকাশিত নয়','Not yet published')}</small></div>)}</div></div><div class="qr-card">{appLinks.qr?<img src={appLinks.qr} width="122" height="122" alt={l('অ্যাপ ডাউনলোড QR','App download QR')}/>:<div class="qr-placeholder"><Icon name="qr"/></div>}<strong>{l('অ্যাপ QR কোড','App QR code')}</strong><small>{appLinks.qr?l('স্ক্যান করুন','Scan to open'):l('পরে যুক্ত হবে · স্ক্যানযোগ্য নয়','Coming later · not scannable')}</small></div></div></section>
 </main>
 <footer class="footer"><div class="container footer-intro"><div><strong>Global Pay</strong><p>{l("সহজ ডিজিটাল অভিজ্ঞতার পরিকল্পনা—স্বচ্ছ তথ্য, পরিষ্কার নির্দেশনা।","A simpler digital experience in development—with clear information and guidance.")}</p></div><a class="button" href="#download">{l("অ্যাপের তথ্য দেখুন","Explore the app")}<Icon name="arrow"/></a></div><div class="container footer-grid"><div class="footer-brand"><a class="brand" href={en?'/?lang=en':'/'}><span class="logo-box" aria-hidden="true">{site.logo}</span><span>Global Pay</span></a><p>{t(site.description)}</p></div><div><h3>{l('সেবাসমূহ','Services')}</h3><a href="#services">{l('ডিজিটাল ওয়ালেট','Digital wallet')}</a><a href="#payments">{l('পেমেন্ট চ্যানেল','Payment channels')}</a><a href="#event">{l('সাপ্তাহিক ইভেন্ট','Weekly event')}</a></div><div><h3>{l('প্রয়োজনীয় তথ্য','Information')}</h3><a href="#how">{l('ব্যবহারের নিয়ম','How it works')}</a><a href="#faq">{l('প্রশ্নোত্তর','FAQ')}</a><a href="#security">{l('নিরাপত্তা','Security')}</a></div><div><h3>{l('স্বচ্ছতা','Transparency')}</h3><a href="#download">{l('অ্যাপের অবস্থা','App availability')}</a><p>{l('প্রস্তাবিত পেমেন্ট চ্যানেল:','Proposed channels:')}</p><div class="footer-payment-logos" aria-label={l("প্রস্তাবিত মাধ্যম, অংশীদারত্ব নিশ্চিত নয়","Proposed providers, no partnership confirmed")}>{site.methods.map(m=><span><img loading="lazy" decoding="async" src={m.image} alt={m.name} width="76" height="40" referrerpolicy="no-referrer"/></span>)}</div></div></div><div class="container legal-links"><a href={en?"/legal/terms?lang=en":"/legal/terms"}>{l("শর্তাবলি","Terms & Conditions")}</a><a href={en?"/legal/privacy?lang=en":"/legal/privacy"}>{l("গোপনীয়তা নীতি","Privacy Policy")}</a><a href={en?"/legal/disclaimer?lang=en":"/legal/disclaimer"}>{l("গুরুত্বপূর্ণ ঘোষণা","Disclaimer")}</a><a href={en?"/legal/contact?lang=en":"/legal/contact"}>{l("যোগাযোগ ও সহায়তা","Contact & Support")}</a></div><div class="container footer-bottom"><span>© {new Date().getFullYear()} Global Pay. All Rights Reserved.</span><span>{l('স্বতন্ত্র তথ্যভিত্তিক প্রিভিউ · যাচাইকৃত অংশীদারত্ব ছাড়া','Independent preview · no verified partnerships')}</span></div></footer>
+<nav class="mobile-tabs" aria-label={l('দ্রুত নেভিগেশন','Quick navigation')}>
+  {mobileLinks.map(([id,icon,bn,english])=><a href={'#'+id}><Icon name={icon}/>{l(bn,english)}</a>)}
+</nav>
 <script>
+const expand = document.querySelector<HTMLButtonElement>('#expand-services');
+expand?.addEventListener('click', () => {
+  const opening = expand.getAttribute('aria-expanded') !== 'true';
+  expand.setAttribute('aria-expanded', String(opening));
+  expand.querySelectorAll('span').forEach((span,i) => span.hidden = opening === (i===0));
+  const extra = document.querySelectorAll<HTMLButtonElement>('#shortcuts button:nth-child(n+9)');
+  extra.forEach(button => button.hidden = !opening);
+  if (opening) extra[0]?.focus({preventScroll:true});
+});
+const tabs = Array.from(document.querySelectorAll<HTMLAnchorElement>('.mobile-tabs a'));
+const targets = tabs.map(link => document.getElementById(link.hash.slice(1))!);
+let selected = -1;
+function highlightTab() {
+  let current = -1;
+  targets.forEach((el,i) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= Math.max(105,innerHeight * .35) && rect.bottom > 70) current=i;
+  });
+  if (current===selected) return;
+  selected=current;
+  tabs.forEach((link,i) => i===current ? link.setAttribute('aria-current','location') : link.removeAttribute('aria-current'));
+}
+window.addEventListener('scroll',highlightTab,{passive:true});
+window.addEventListener('resize',highlightTab);
+highlightTab();
+
 const language = document.querySelector<HTMLAnchorElement>('.language');
 if (language) {
   const target = new URL(language.href);
@@ -154,6 +197,22 @@ dots.forEach((dot, i) => dot.addEventListener('keydown', event => {
 const pauseState=()=>{pause?.setAttribute('aria-pressed',String(paused));pause?.setAttribute('aria-label',paused?(document.documentElement.lang==='en'?'Play slideshow':'স্লাইড চালু করুন'):(document.documentElement.lang==='en'?'Pause slideshow':'স্লাইড থামান'));restart();};
 document.querySelector('#prev')?.addEventListener('click',()=>{show(index-1);restart();});document.querySelector('#next')?.addEventListener('click',()=>{show(index+1);restart();});dots.forEach((d,i)=>d.addEventListener('click',()=>{show(i);restart();}));pause?.addEventListener('click',()=>{paused=!paused;hover=false;pauseState();});
 const carousel=document.querySelector<HTMLElement>('.carousel');
+let origin: Touch | undefined;
+carousel?.addEventListener('touchstart', event => {
+  origin = event.touches.length===1 ? event.touches[0] : undefined;
+  window.clearInterval(timer);
+}, {passive:true});
+carousel?.addEventListener('touchcancel', () => {origin=undefined;restart();});
+carousel?.addEventListener('touchend', event => {
+  if (origin) {
+    const end=event.changedTouches[0];
+    const dx=end.clientX-origin.clientX;
+    if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(end.clientY-origin.clientY)*1.5)
+      show(index+(dx<0 ? 1 : -1));
+  }
+  origin=undefined;
+  restart();
+}, {passive:true});
 carousel?.addEventListener('pointerenter', e => {
   hover = e.pointerType === 'mouse';
   restart();
