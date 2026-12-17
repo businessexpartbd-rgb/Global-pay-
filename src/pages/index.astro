@@ -33,13 +33,13 @@ const appLabel = l('অ্যাপের তথ্য','App details');
   <div class="container nav-wrap">
     <a class="brand" href={en?'/?lang=en':'/'}><span class="logo-box" aria-hidden="true">{site.logo}</span><span>{site.brand}</span></a>
     <nav id="navigation" aria-label={l('মূল মেনু','Main navigation')}>{site.nav.map(([id,bn,english])=><a href={'#'+id}>{l(bn,english)}</a>)}</nav>
-    <div class="nav-actions"><a class="language" href={en?'/':'/?lang=en'} lang={en?'bn':'en'}><Icon name="globe"/>{en?'বাংলা':'EN'}</a><a class="button desktop-cta" href={appHref}>{appLabel}<Icon name="arrow"/></a><button class="icon-button menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false" aria-label={l('মেনু','Menu')}><Icon name="menu"/></button></div>
+    <div class="nav-actions"><a class="language" hreflang={en?'bn':'en'} aria-label={l('EN · English','বাংলা')} href={en?'/':'/?lang=en'} lang={en?'bn':'en'}><Icon name="globe"/>{en?'বাংলা':'EN'}</a><a class="button desktop-cta" href={appHref}>{appLabel}<Icon name="arrow"/></a><button class="icon-button menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false" aria-label={l('মেনু','Menu')}><Icon name="menu"/></button></div>
   </div>
 </header>
-<main id="main">
-<section class="hero" aria-label={l('Global Pay পরিচিতি','Global Pay introduction')}>
-  <div class="container carousel" role="region" aria-roledescription="carousel">
-    {site.slides.map((slide,i)=><article class="hero-slide" data-slide={i} hidden={i!==0} aria-roledescription="slide" aria-label={String(i+1)+' / '+site.slides.length}>
+<main id="main" tabindex="-1">
+<section class="hero">
+  <div class="container carousel" role="region" aria-label={l('Global Pay পরিচিতি','Global Pay introduction')} aria-roledescription={l('স্লাইডশো','carousel')}>
+    {site.slides.map((slide,i)=><article class="hero-slide" data-slide={i} hidden={i!==0} aria-roledescription={l('স্লাইড','slide')} aria-label={String(i+1)+' / '+site.slides.length}>
       <div class="hero-copy">
         <a class="license-link" href="#authorization"><Icon name="info"/>{l('অনুমোদন ও প্রতিষ্ঠানের তথ্য','Authorization & company information')}</a>
         <h1>{t(slide.title)}<br/><span>{t(slide.accent)}</span></h1><p>{t(slide.detail)}</p>
@@ -69,11 +69,27 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 </main>
 <footer class="footer"><div class="container footer-intro"><div><strong>Global Pay</strong><p>{l("সহজ ডিজিটাল অভিজ্ঞতার পরিকল্পনা—স্বচ্ছ তথ্য, পরিষ্কার নির্দেশনা।","A simpler digital experience in development—with clear information and guidance.")}</p></div><a class="button" href="#download">{l("অ্যাপের তথ্য দেখুন","Explore the app")}<Icon name="arrow"/></a></div><div class="container footer-grid"><div class="footer-brand"><a class="brand" href={en?'/?lang=en':'/'}><span class="logo-box" aria-hidden="true">{site.logo}</span><span>Global Pay</span></a><p>{t(site.description)}</p></div><div><h3>{l('সেবাসমূহ','Services')}</h3><a href="#services">{l('ডিজিটাল ওয়ালেট','Digital wallet')}</a><a href="#payments">{l('পেমেন্ট চ্যানেল','Payment channels')}</a><a href="#event">{l('সাপ্তাহিক ইভেন্ট','Weekly event')}</a></div><div><h3>{l('প্রয়োজনীয় তথ্য','Information')}</h3><a href="#how">{l('ব্যবহারের নিয়ম','How it works')}</a><a href="#faq">{l('প্রশ্নোত্তর','FAQ')}</a><a href="#security">{l('নিরাপত্তা','Security')}</a></div><div><h3>{l('স্বচ্ছতা','Transparency')}</h3><a href="#authorization">{l('অনুমোদনের তথ্য','Authorization')}</a><a href="#download">{l('অ্যাপের অবস্থা','App availability')}</a><p>{l('প্রস্তাবিত পেমেন্ট চ্যানেল:','Proposed channels:')}</p><div class="footer-payment-logos" aria-label={l("প্রস্তাবিত মাধ্যম, অংশীদারত্ব নিশ্চিত নয়","Proposed providers, no partnership confirmed")}>{site.methods.map(m=><span><img loading="lazy" decoding="async" src={m.image} alt={m.name} width="76" height="40" referrerpolicy="no-referrer"/></span>)}</div></div></div><div class="container legal-links"><a href={en?"/legal/terms?lang=en":"/legal/terms"}>{l("শর্তাবলি","Terms & Conditions")}</a><a href={en?"/legal/privacy?lang=en":"/legal/privacy"}>{l("গোপনীয়তা নীতি","Privacy Policy")}</a><a href={en?"/legal/disclaimer?lang=en":"/legal/disclaimer"}>{l("গুরুত্বপূর্ণ ঘোষণা","Disclaimer")}</a><a href={en?"/legal/contact?lang=en":"/legal/contact"}>{l("যোগাযোগ ও সহায়তা","Contact & Support")}</a></div><div class="container footer-bottom"><span>© {new Date().getFullYear()} Global Pay. All Rights Reserved.</span><span>{l('স্বতন্ত্র তথ্যভিত্তিক প্রিভিউ · যাচাইকৃত অংশীদারত্ব ছাড়া','Independent preview · no verified partnerships')}</span></div></footer>
 <script>
+const language = document.querySelector<HTMLAnchorElement>('.language');
+if (language) {
+  const target = new URL(language.href);
+  const syncSection = () => {
+    target.hash = document.getElementById(location.hash.slice(1)) ? location.hash : '';
+    language.href = target.href;
+  };
+  syncSection();
+  window.addEventListener('hashchange', syncSection);
+}
+
 const menu = document.querySelector<HTMLButtonElement>('#menu-toggle');
 const nav = document.querySelector<HTMLElement>('#navigation');
 const closeMenu=()=>{menu?.setAttribute('aria-expanded','false');nav?.classList.remove('open');};
 menu?.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));nav?.classList.toggle('open',open);});
-nav?.querySelectorAll('a').forEach(a=>a.addEventListener('click',closeMenu));
+nav?.querySelectorAll('a').forEach(a=>a.addEventListener('click', () => {
+  closeMenu();
+  const target = document.getElementById(a.hash.slice(1));
+  target?.setAttribute('tabindex', '-1');
+  target?.focus({preventScroll:true});
+}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && nav?.classList.contains('open')) {
   closeMenu();
   menu?.focus();
@@ -94,7 +110,28 @@ menu?.addEventListener('keydown', e => {
 matchMedia('(max-width:780px)').addEventListener('change', closeMenu);
 let lastFocus: HTMLElement|null=null;
 document.querySelectorAll<HTMLButtonElement>('[data-dialog]').forEach(button=>button.addEventListener('click',()=>{const dialog=document.getElementById(button.dataset.dialog||'') as HTMLDialogElement|null;lastFocus=button;dialog?.showModal();}));
-document.querySelectorAll<HTMLDialogElement>('dialog').forEach(dialog=>{dialog.setAttribute("aria-modal","true");dialog.addEventListener('close',()=>{lastFocus?.focus({preventScroll:true});lastFocus=null;});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});dialog.querySelectorAll('[data-close-dialog]').forEach(a=>a.addEventListener('click',()=>dialog.close()));});
+document.querySelectorAll<HTMLDialogElement>('dialog').forEach(dialog => {
+  dialog.addEventListener('close', () => {
+    lastFocus?.focus({preventScroll:true});
+    lastFocus = null;
+  });
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right ||
+        event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+  });
+  dialog.querySelectorAll<HTMLAnchorElement>('[data-close-dialog]').forEach(link => {
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const target = document.getElementById(link.hash.slice(1));
+      lastFocus = null;
+      dialog.close();
+      target?.setAttribute('tabindex', '-1');
+      target?.focus({preventScroll:true});
+    });
+  });
+});
 const slides=Array.from(document.querySelectorAll<HTMLElement>('[data-slide]'));
 const dots=Array.from(document.querySelectorAll<HTMLButtonElement>('[data-dot]'));
 const pause=document.querySelector<HTMLButtonElement>('#pause');
@@ -102,6 +139,20 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let index=0, paused=reduced.matches, hover=false, reading=false, timer:number|undefined;
 const show=(n:number)=>{index=(n+slides.length)%slides.length;slides.forEach((s,i)=>s.hidden=i!==index);dots.forEach((d,i)=>d.setAttribute('aria-current',String(i===index)));};
 const restart=()=>{window.clearInterval(timer);if(!paused&&!hover&&!reading&&!document.hidden)timer=window.setInterval(()=>show(index+1),7000);};
+dots.forEach((dot, i) => dot.addEventListener('keydown', event => {
+  const keys: Record<string,number> = {
+    ArrowLeft: (i + dots.length - 1) % dots.length,
+    ArrowRight: (i + 1) % dots.length,
+    Home: 0,
+    End: dots.length - 1
+  };
+  if (!Object.hasOwn(keys, event.key)) return;
+  event.preventDefault();
+  const next = keys[event.key];
+  dots[next].focus();
+  show(next);
+  restart();
+}));
 const pauseState=()=>{pause?.setAttribute('aria-pressed',String(paused));pause?.setAttribute('aria-label',paused?(document.documentElement.lang==='en'?'Play slideshow':'স্লাইড চালু করুন'):(document.documentElement.lang==='en'?'Pause slideshow':'স্লাইড থামান'));restart();};
 document.querySelector('#prev')?.addEventListener('click',()=>{show(index-1);restart();});document.querySelector('#next')?.addEventListener('click',()=>{show(index+1);restart();});dots.forEach((d,i)=>d.addEventListener('click',()=>{show(i);restart();}));pause?.addEventListener('click',()=>{paused=!paused;hover=false;pauseState();});
 const carousel=document.querySelector<HTMLElement>('.carousel');
@@ -111,7 +162,7 @@ carousel?.addEventListener('pointerenter', e => {
 });
 carousel?.addEventListener('pointerleave',()=>{hover=false;restart();});
 carousel?.addEventListener('focusin',e=>{
-  reading = e.target instanceof Element && !!e.target.closest('[data-slide]');
+  reading = e.target instanceof Element && !!e.target.closest('[data-slide], [data-dot], #prev, #next');
   restart();
 });
 carousel?.addEventListener('focusout',()=>{reading=false;restart();});
