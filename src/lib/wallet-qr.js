@@ -5,6 +5,29 @@ export function qrRecipient(value){
  const id=s.startsWith(prefix)?s.slice(prefix.length):s;
  return UUID.test(id)?id:null;
 }
+// Recognize the EMV merchant-presented envelope and BD country code.
+ // A valid checksum is only a format check, never proof of merchant or settlement.
+export function isBanglaQR(value){
+ if(typeof value!=='string'||value.length>2048)return false;
+ const data=new TextEncoder().encode(value.trim());if(data.length>2048)return false;
+ const fields=new Map();let offset=0,crc=-1;
+ const decoder=new TextDecoder('utf-8',{fatal:true});
+ try{
+  while(offset<data.length){
+   if(offset+4>data.length)return false;
+   const key=decoder.decode(data.subarray(offset,offset+2)),len=decoder.decode(data.subarray(offset+2,offset+4));
+   if(!/^\d{2}$/.test(key)||!/^\d{2}$/.test(len)||fields.has(key))return false;
+   const end=offset+4+Number(len);if(end>data.length)return false;
+   fields.set(key,decoder.decode(data.subarray(offset+4,end)));
+   if(key==='63'){if(len!=='04'||end!==data.length)return false;crc=offset+4;}
+   offset=end;
+  }
+ }catch{return false}
+ if(crc<0||fields.get('00')!=='01'||fields.get('58')!=='BD'||fields.get('53')!=='050'||!fields.get('59')||!fields.get('60')||![...fields.keys()].some(k=>Number(k)>=26&&Number(k)<=51)||!/^([0-9A-F]{4})$/.test(fields.get('63')))return false;
+ let check=0xffff;
+ for(let i=0;i<crc;i++){check^=data[i]<<8;for(let b=0;b<8;b++)check=((check<<1)^((check&0x8000)?0x1021:0))&0xffff;}
+ return check===parseInt(fields.get('63'),16);
+}
 export async function drawWalletQR(canvas,id){
  if(!UUID.test(id))throw Error('invalid wallet');
  const {default:qrcode}=await import('../vendor/qrcode.js');
@@ -26,7 +49,7 @@ export async function decodeWalletFile(file){
   if(bmp.width*bmp.height>24000000)throw Error('image too large');
   const canvas=document.createElement('canvas'),factor=Math.min(1,1200/Math.max(bmp.width,bmp.height));
   canvas.width=Math.max(1,Math.round(bmp.width*factor));canvas.height=Math.max(1,Math.round(bmp.height*factor));canvas.getContext('2d',{willReadFrequently:true}).drawImage(bmp,0,0,canvas.width,canvas.height);
-  return qrRecipient(await decode(canvas));
+  return await decode(canvas);
  }finally{bmp.close()}
 }
 export function createWalletScanner(video,onResult,onError){
@@ -45,7 +68,7 @@ export function createWalletScanner(video,onResult,onError){
     try{
      if(video.videoWidth&&video.videoHeight){const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);ctx.drawImage(video,0,0,canvas.width,canvas.height);
       const raw=await decode(canvas);if(mine!==generation)return;
-      if(raw){const id=qrRecipient(raw);stop();if(id)onResult(id);else onError();return}
+      if(raw){stop();onResult(raw);return}
      }
     }catch{if(mine===generation){stop();onError()}return}
     if(mine===generation)timer=setTimeout(tick,220);

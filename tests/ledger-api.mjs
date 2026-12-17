@@ -48,6 +48,12 @@ if(globalThis.__ledgerTestFetch){const {passkeyTest}=await import('./passkey-cry
 await call('wallet-passkey-login-options',{},'',403); // HTTP origin cannot create a passkey
 
 const aa=a.cookie,bb=b.cookie;
+const homeURL=base+'/app/?lang=en';
+const home=await (globalThis.__ledgerTestFetch||fetch)(homeURL,{headers:{Cookie:aa},redirect:'manual'});
+assert.equal(home.status,302);assert.match(home.headers.get('location'),/\/app\/wallet\/\?lang=en$/);assert.match(home.headers.get('cache-control'),/no-store/);
+const guestHome=await (globalThis.__ledgerTestFetch||fetch)(homeURL,{redirect:'manual'});
+assert.equal(guestHome.status,200);
+
 const raster='data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoEAAQAAUAmJaQAA3AA/vz0AAA=';
 await call('wallet-display-save',{name:'Display One',avatar:raster},'',401);
 await call('wallet-display-save',{name:'Display One',avatar:'data:image/svg+xml;base64,AAAA'},aa,400);

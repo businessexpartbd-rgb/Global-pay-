@@ -5,6 +5,17 @@ import WalletArt from '../../components/WalletArt.astro'
 import '../../styles/app.css'
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string, english:string)=>en?english:bn
+// A signed-in customer must never land on the separate guest/demo balance.
+Astro.response.headers.set('Cache-Control','private, no-store')
+const session=Astro.cookies.get('__Host-gp-wallet')?.value
+if(env.GP_WALLET_MODE==='manual' && session && /^[0-9a-f]{64}$/.test(session)){
+ try{
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session))
+  const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')
+  const active=await env.DB.prepare('SELECT uid FROM gp_wallet_sessions WHERE hash=? AND expires>?').bind(hash,Date.now()).first()
+  if(active)return new Response(null,{status:302,headers:{Location:en?'/app/wallet/?lang=en':'/app/wallet/','Cache-Control':'private, no-store'}})
+ }catch{}
+}
 const services=[
  ['send','টাকা পাঠান','Send Money','নমুনা নম্বর দিন। শুধু শেষ চার অঙ্ক জমা হবে।','Use a test number. Only the last four digits are submitted.'],
  ['mobile','মোবাইল রিচার্জ','Mobile Recharge','নমুনা নম্বর দিন। শুধু শেষ চার অঙ্ক জমা হবে।','Use a test number. Only the last four digits are submitted.'],
@@ -73,7 +84,7 @@ const slides=[
 <nav aria-label={t('নেভিগেশন','Navigation')}>
 <a href="#top" aria-current="page"><Icon name="home"/>{t('হোম','Home')}</a>
 <button data-open="history"><Icon name="history"/>{t('হিসাব','History')}</button>
-<button id="all"><i><Icon name="grid"/></i>{t('সব সেবা','Services')}</button>
+<button id="all" aria-label={t('QR স্ক্যান','QR scan')}><i><Icon name="qr"/></i>{t('QR স্ক্যান','QR scan')}</button>
 <button data-open="gift"><Icon name="gift"/>{t('অফার','Offers')}</button>
 <button data-kind="profile" data-open="profile"><Icon name="users"/>{t('প্রোফাইল','Profile')}</button>
 </nav>

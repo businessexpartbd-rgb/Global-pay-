@@ -1,4 +1,4 @@
-import {qrRecipient,drawWalletQR,decodeWalletFile,createWalletScanner} from "./wallet-qr.js";
+import {qrRecipient,isBanglaQR,drawWalletQR,decodeWalletFile,createWalletScanner} from "./wallet-qr.js";
 import { startRegistration,startAuthentication,browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { walletImage } from "./wallet-image.js";
 import { icons } from "./brands.js";
@@ -90,6 +90,7 @@ async function refresh(){
  const first=!state||state.id!==data.id;state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();
  if(first||view==='home')void updateCount();
+ if(['home','history','profile','offers'].includes(initialMode)){switchView(initialMode);initialMode=null}
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
  if(initialMode){const selected=[...document.querySelectorAll('[data-mode]')].find(b=>b.dataset.mode===initialMode);initialMode=null;setTimeout(()=>selected?.click(),0);}
  }catch(e){if(rev!==revision)return;if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
@@ -204,7 +205,7 @@ function providerChange(){
 $('provider').onchange=providerChange;
 for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>{
  if(!state||busy)return;
- kind=button.dataset.mode;
+ kind=button.dataset.mode;msg('');
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b===button));
  const form=$('order');form.reset();verifiedRecipient=null;$('recipient-preview').textContent='';$('order-receipt').hidden=true;nonce=signature=undefined;$('order-title').textContent=labels[kind];
  const providers=kind==='deposit'?state.providers.map(x=>x.provider):kind==='internal'?['globalpay']:kind==='external'?['bkash','nagad','rocket']:['gp','robi','airtel','banglalink','teletalk'];
@@ -274,14 +275,18 @@ function clearDashboard(){
  custom=identity=null;renderIdentity();banners=[];renderBanner();$('profile-edit-form').reset();$('profile-edit-form').hidden=true;historyRev++;historyCursor=null;historyLoading=false;$('history-count').textContent='';$('completed-count').textContent='—';
 }
 function switchView(next){
- view=next;concealBalance();
+ view=next;concealBalance();msg('');
+ $('dashboard-identity').hidden=next==='profile';
+ $('offers-view').hidden=next!=='offers';
+ $(next==='offers'?'offers-banner-host':'home-banner-host').append($('banner-section'));
+ $('offers-empty').hidden=!!banners.length;
  $('dashboard-home').hidden=next!=='home';$('profile-view').hidden=next!=='profile';$('history-view').hidden=next!=='history';
  for(const btn of document.querySelectorAll('[data-view]')){if(btn.dataset.view===next)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current')}
  if(next==='history')void loadHistory(true);
  window.scrollTo({top:0,behavior:'instant'});scheduleBanner();
 }
 for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>switchView(btn.dataset.view);
-$('open-profile').onclick=()=>switchView('profile');$('history-shortcut').onclick=()=>switchView('history');
+$('open-profile').onclick=$('header-name').onclick=()=>switchView('profile');$('history-shortcut').onclick=()=>switchView('history');
 $('edit-profile').onclick=()=>{const form=$('profile-edit-form');form.reset();form.elements.name.value=custom?.display_name||identity?.name||'';form.hidden=false;form.elements.name.focus()};
 $('cancel-edit').onclick=()=>{$('profile-edit-form').reset();$('profile-edit-form').hidden=true};
 $('profile-edit-form').onsubmit=e=>submitForm(e,async(body,form)=>{
@@ -295,11 +300,11 @@ $('profile-edit-form').onsubmit=e=>submitForm(e,async(body,form)=>{
 async function loadCustomization(){const uid=state?.id;try{const data=await api('wallet-customization');if(state?.id===uid&&uid){custom=data.display;renderIdentity()}}catch{}}
 async function loadDashboard(){const uid=state?.id;await loadCustomization();try{const data=await api('wallet-banners');if(state?.id===uid&&uid){banners=data.banners;bannerIndex=0;renderBanner()}}catch{}}
 function scheduleBanner(){
- clearInterval(bannerTimer);if(view==='home'&&!bannerPaused&&!document.hidden&&banners.length>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches)bannerTimer=setInterval(()=>advanceBanner(1),3000);
+ clearInterval(bannerTimer);if(['home','offers'].includes(view)&&!bannerPaused&&!document.hidden&&banners.length>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches)bannerTimer=setInterval(()=>advanceBanner(1),3000);
 }
 function advanceBanner(n){if(!banners.length)return;bannerIndex=(bannerIndex+n+banners.length)%banners.length;renderBanner()}
 function renderBanner(){
- const box=$('banner-section');box.hidden=!banners.length;const slide=$('banner-slide'),dots=$('banner-dots');slide.replaceChildren();dots.replaceChildren();
+ const box=$('banner-section');box.hidden=!banners.length;$('default-banner').hidden=!!banners.length;$('offers-empty').hidden=!!banners.length;const slide=$('banner-slide'),dots=$('banner-dots');slide.replaceChildren();dots.replaceChildren();
  const item=banners[bannerIndex];if(item){const image=document.createElement('img');image.src=item.image;image.alt=item.title;image.decoding='async';image.loading='lazy';slide.append(image);
  banners.forEach((b,i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=String(i+1);btn.setAttribute('aria-label',b.title);btn.setAttribute('aria-current',String(i===bannerIndex));btn.onclick=()=>{bannerIndex=i;renderBanner()};dots.append(btn)})}
  $('banner-prev').disabled=$('banner-next').disabled=banners.length<2;scheduleBanner();
@@ -344,7 +349,12 @@ const scanner=createWalletScanner($('qr-video'),id=>void chooseQR(id),()=>{$('qr
 function closeQR(){qrGeneration++;scanner.stop();if($('qr-dialog').open)$('qr-dialog').close();$('qr-paste').value='';$('qr-file').value='';$('qr-status').textContent=''}
 async function chooseQR(value){
  const id=qrRecipient(value),mine=qrGeneration;scanner.stop();
- if(!id||!state||id===state.id){$('qr-status').textContent=t('শুধু অন্য Global Pay ওয়ালেটের বৈধ QR দিন।','Use a valid QR for another Global Pay wallet.');return}
+ if(!id||!state||id===state.id){
+  $('qr-status').textContent=isBanglaQR(value)
+   ?t('বাংলা QR শনাক্ত হয়েছে। এই ওয়ালেটে সরাসরি বাংলা QR পেমেন্ট এখনো সংযুক্ত নয়। সংশ্লিষ্ট ব্যাংক বা MFS অ্যাপে পেমেন্ট করুন।','Bangla QR detected. Direct Bangla QR payment is not connected to this wallet. Pay using a supported bank or MFS app.')
+   :t('অন্য Global Pay ওয়ালেটের বৈধ QR দিন। অচেনা বা বাহ্যিক QR দিয়ে টাকা পাঠানো হয়নি।','Use a valid QR for another Global Pay wallet. No transfer was made from this unknown or external QR.');
+  return
+ }
  try{
   const {recipient}=await api('wallet-recipient',{destination:id});if(mine!==qrGeneration||!state||!$('qr-dialog').open)return;
   closeQR();switchView('home');document.querySelector('[data-mode="internal"]').click();$('order').elements.destination.value=recipient.id;verifiedRecipient=recipient;
@@ -352,6 +362,7 @@ async function chooseQR(value){
   $('order').elements.amount.focus();
  }catch{$('qr-status').textContent=t('প্রাপক পাওয়া যায়নি।','Recipient not found.')}
 }
+$('service-qr').onclick=()=>$('open-qr').click();
 $('open-qr').onclick=async()=>{if(!state||busy)return;qrGeneration++;$('qr-dialog').showModal();try{await drawWalletQR($('my-qr'),state.id)}catch{$('qr-status').textContent=t('QR তৈরি হয়নি। আইডি কপি করুন।','QR unavailable. Copy your wallet ID.')}};
 $('qr-close').onclick=closeQR;$('qr-dialog').addEventListener('close',()=>{scanner.stop();qrGeneration++});
 $('qr-start').onclick=()=>scanner.start();

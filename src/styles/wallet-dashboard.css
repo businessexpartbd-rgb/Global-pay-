@@ -28,3 +28,26 @@ body.wallet-signed-in[data-wallet-theme=dark] #wallet-panel .small{color:var(--s
 #history-view #wallet-history article button{justify-self:start}
 
 .banner-controls{flex-wrap:wrap}.banner-controls #banner-dots{display:flex;justify-content:center;flex-wrap:wrap;min-width:0;flex:1 1 130px;gap:1px}.banner-controls #banner-dots button{min-width:21px;padding:2px;font-size:12px}
+
+/* Single signed-in home: the profile and balance controls are independent. */
+.dash-hero{padding:18px 16px;background:linear-gradient(125deg,#4a225f,#ad266c);margin-bottom:16px}
+.dash-identity{gap:10px;align-items:center}
+.dash-account{display:grid;gap:6px;min-width:0}
+.dash-identity .dash-name{font-size:19px;line-height:1.2;font-weight:600;text-align:left;overflow-wrap:anywhere;min-height:30px;padding:0;margin:0;background:transparent;color:white}
+.dash-account .dash-balance{margin:0;gap:4px}
+.dash-account .dash-balance #balance-toggle{justify-content:flex-start;gap:8px;padding:5px 10px 5px 5px;border-radius:25px;min-height:42px;width:100%;max-width:290px}
+.dash-account .dash-balance strong{font-size:15px;overflow-wrap:anywhere}
+.dash-account .balance-eye{border-radius:50%;width:30px;height:30px;flex:none;background:#a50d59;color:white;font-size:19px;padding:0}
+.dash-language{display:grid;place-items:center;min-height:42px;min-width:40px;padding:4px;color:white;border:1px solid #ffffff80;border-radius:50%;text-decoration:none;font-size:13px}
+.dash-refresh{padding:8px;margin:0;min-width:40px}
+.dash-nav{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;padding-inline:5px}
+.dash-nav .dash-primary-qr{position:relative;gap:4px;padding-top:0;color:var(--accent);font-weight:600}
+.dash-qr-circle{display:grid;place-items:center;background:#bd1762;color:#fff;width:47px;height:47px;margin-top:-21px;border:3px solid var(--surface);border-radius:50%;box-shadow:0 2px 10px #a50d5933}
+.dash-qr-circle svg{width:25px;height:25px}
+.dash-nav button{white-space:normal;min-width:0}
+body.wallet-signed-in #wallet-message:not(:empty){padding:5px 4px;font-size:14px}
+@media(max-width:360px){.dash-hero{padding:13px 10px}.dash-identity{gap:7px}#open-profile.dash-profile{width:45px;height:45px}.dash-profile img{width:100%;height:100%}.dash-identity .dash-name{font-size:16px}.dash-account .dash-balance strong{font-size:13px}.dash-refresh{min-width:35px;padding:5px}.dash-language{min-width:33px;min-height:36px}.dash-nav button{font-size:11px}}
+
+.dash-actions .choices button:disabled{opacity:.62;cursor:default}.dash-actions .choices button small{font-size:10px;color:var(--sub);line-height:1.2}
+#wallet-panel .dash-default-banner{display:flex;align-items:center;gap:8px;background:#cbf2eb;color:#145650;padding:16px;overflow:hidden}
+.dash-default-banner div{flex:1;min-width:0}.dash-default-banner h2{font-size:17px;margin:5px 0}.dash-default-banner p{font-size:12px;margin:0}.dash-default-banner .art{width:34%;max-width:145px;flex:none}

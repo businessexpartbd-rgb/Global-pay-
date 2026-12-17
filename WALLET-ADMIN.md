@@ -154,3 +154,21 @@ Vendored QR code uses jsQR (Apache-2.0, source blob
 source blob df13f829bf41f36b82f0ed85751ed3b4c39cfeb8), with an ES module
 wrapper and the respective licenses in src/vendor. Both libraries load on
 demand, with no third-party network calls for scanning.
+
+### Unified signed-in home and QR navigation
+
+An active, unexpired wallet session visiting the public app home is redirected
+to the authenticated wallet home (private, no-store). The displayed name and
+avatar open Profile directly; the balance button independently reveals the
+server-provided balance for five seconds. Profile edits continue to use the
+existing authenticated display customization API. The fixed five-item
+navigation centers QR scan; the home and Offers views reuse the existing
+admin-managed banner component.
+
+The camera and image reader recognize an EMV merchant-presented BD QR envelope
+with a valid CRC. This is format detection only, not merchant authentication.
+No merchant QR is routed into the internal wallet transfer or external payout
+queue. The existing number-based external requests remain manually settled
+with admin records. Actual interoperable QR payments/receipts require a
+connected issuer/acquirer or supported payment-provider integration; the
+Global Pay UUID receive QR is internal-only. No new database migration.

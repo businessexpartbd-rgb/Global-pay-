@@ -34,6 +34,23 @@ try:
    p.route('**/app/control',api)
    p.goto(BASE+'/test-wallet-'+lang+'.html')
    p.locator('#wallet-panel').wait_for(state='visible')
+   p.wait_for_function("document.querySelector('#header-name').textContent==='Local account'")
+   assert p.locator('#profile-view').is_hidden()
+   p.locator('#balance-toggle').click()
+   assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='true'
+   assert '1,000.00' in p.locator('#available').inner_text() or '১,০০০.০০' in p.locator('#available').inner_text()
+   assert p.locator('#dashboard-home').is_visible() and p.locator('#profile-view').is_hidden()
+   p.locator('#open-profile').click()
+   assert p.locator('#profile-view').is_visible() and p.locator('#dashboard-identity').is_hidden()
+   p.locator('#edit-profile').click()
+   assert p.locator('#profile-edit-form [name=name]').input_value()=='Local account'
+   p.locator('#cancel-edit').click()
+   p.locator('.dash-nav [data-view=home]').click()
+   assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='false'
+   assert p.locator('.dash-nav button').count()==5
+   assert p.locator('.dash-nav button').nth(2).get_attribute('id')=='open-qr'
+   assert abs(p.locator('#open-qr').bounding_box()['x']+p.locator('#open-qr').bounding_box()['width']/2-160)<2
+
    p.locator('#banner-dots button').nth(9).wait_for()
    assert p.locator('#banner-dots button').count()==10
    first=p.locator('#banner-dots [aria-current=true]').inner_text()
@@ -48,6 +65,9 @@ try:
    p.locator('#qr-dialog').wait_for(state='visible')
    p.locator('#qr-dialog details summary').click()
    p.wait_for_function("document.querySelector('#my-qr').width===document.querySelector('#my-qr').height && document.querySelector('#my-qr').width>100")
+   p.fill('#qr-paste','https://untrusted.example/pay')
+   p.click('#qr-verify')
+   assert p.locator('#qr-dialog').is_visible() and not sent
    p.fill('#qr-paste','globalpay:wallet:v1:'+OTHER)
    p.click('#qr-verify')
    p.wait_for_function("document.querySelector('#recipient-preview').textContent.includes('Verified recipient')")

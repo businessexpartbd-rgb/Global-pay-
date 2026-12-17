@@ -211,7 +211,7 @@ async function historyRows(v) {
 
 function openPanel(id) {
   if(document.body.dataset.walletMode==="manual"){
-    const routes={send:"external",mobile:"recharge",withdraw:"external",payment:"qr",deposit:"deposit",wallet:"",history:"",profile:""};
+    const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"qr",deposit:"deposit",wallet:"",history:"history",profile:"profile"};
     if(Object.hasOwn(routes,id)){
       location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn")+"&mode="+routes[id]);
       return;
@@ -284,7 +284,7 @@ for (const el of document.querySelectorAll("[data-open]"))
       marks();
     } else openPanel(id);
   };
-$("all").onclick = () => openPanel("all");
+$("all").onclick = () => openPanel("payment");
 $("edit").onclick = () => openPanel("edit");
 $("close").onclick = () => sheet.close();
 $("gp-dialog-ok").onclick = () => {
