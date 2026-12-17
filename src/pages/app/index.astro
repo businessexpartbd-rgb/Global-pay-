@@ -105,4 +105,4 @@ const slides=[
 </dialog>
 <div hidden>{services.slice(16).map(({id,name,detail})=><span data-id={id} data-detail={detail}>{name}</span>)}</div>
 <script src="../../lib/wallet-ui.js"></script>
-<script is:inline>if('serviceWorker' in navigator && location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('/app-sw.js',{scope:'/app/'}).catch(()=>{}),{once:true});}</script></body></html>
+<script is:inline>if('serviceWorker' in navigator && location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('/app/sw.js',{scope:'/app/'}).catch(()=>{}),{once:true});}</script></body></html>
