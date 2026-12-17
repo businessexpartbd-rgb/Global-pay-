@@ -1,0 +1,70 @@
+"""Responsive browser UI test using disposable fixture data. No production calls."""
+import json, os, threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from functools import partial
+from playwright.sync_api import sync_playwright
+ROOT=os.path.join(os.getcwd(),'dist','client')
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=ROOT))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+BASE=f'http://127.0.0.1:{server.server_port}'
+ME='7a1d4989-4da8-4d0c-9ab5-9e3c47878699'
+OTHER='7a1d4989-4da8-4d0c-9ab5-9e3c47878698'
+RASTER='data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoEAAQAAUAmJaQAA3AA/vz0AAA='
+try:
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
+  for lang in ('bn','en'):
+   ctx=browser.new_context(viewport={'width':320,'height':780},is_mobile=True,has_touch=True)
+   p=ctx.new_page();errors=[];sent=[]
+   p.on('pageerror',lambda e:errors.append(str(e)))
+   def api(route):
+    b=route.request.post_data_json;a=b['action']
+    data={
+     'wallet-state':{'id':ME,'balance':100000,'reserved':0,'orders':[],'incoming':[],'providers':[{'provider':'bkash','destination':'01700000001','account_type':'agent'},{'provider':'nagad','destination':'01700000002','account_type':'personal'}]},
+     'wallet-profile':{'profile':{'name':'Local account','phone':'01700000000','phone_verified':1},'recoveryEmail':None},
+     'wallet-customization':{'display':None},
+     'wallet-banners':{'banners':[{'slot':i,'title':f'Banner {i}','image':RASTER} for i in range(1,11)]},
+     'wallet-history':{'rows':[],'total':0,'completed':0,'next':None},
+     'wallet-recipient':{'recipient':{'id':OTHER,'name':'Verified recipient','phoneVerified':True}},
+    }.get(a,{})
+    if a=='wallet-order':
+     sent.append(b)
+     data={'id':ME,'status':'completed','receipt':{'id':ME,'kind':'internal','status':'completed','provider':'globalpay','destination':OTHER,'amount':10000,'created':1760000000000}}
+    route.fulfill(status=200,content_type='application/json',body=json.dumps(data))
+   p.route('**/app/control',api)
+   p.goto(BASE+'/test-wallet-'+lang+'.html')
+   p.locator('#wallet-panel').wait_for(state='visible')
+   p.locator('#banner-dots button').nth(9).wait_for()
+   assert p.locator('#banner-dots button').count()==10
+   first=p.locator('#banner-dots [aria-current=true]').inner_text()
+   p.wait_for_timeout(3200)
+   assert p.locator('#banner-dots [aria-current=true]').inner_text()!=first
+   p.locator('[data-mode=deposit]').click()
+   assert 'Agent' in p.locator('#provider-type').inner_text()
+   p.select_option('#provider','nagad')
+   assert p.locator('#payment-number').input_value()=='01700000002'
+   assert 'Personal' in p.locator('#provider-type').inner_text()
+   p.locator('#open-qr').click()
+   p.locator('#qr-dialog').wait_for(state='visible')
+   p.locator('#qr-dialog details summary').click()
+   p.wait_for_function("document.querySelector('#my-qr').width===document.querySelector('#my-qr').height && document.querySelector('#my-qr').width>100")
+   p.fill('#qr-paste','globalpay:wallet:v1:'+OTHER)
+   p.click('#qr-verify')
+   p.wait_for_function("document.querySelector('#recipient-preview').textContent.includes('Verified recipient')")
+   assert not sent
+   p.fill('#order [name=amount]','100')
+   p.fill('#order [name=transferPassword]','local-test-only')
+   p.on('dialog',lambda d:d.accept())
+   p.locator('#order button[type=submit]').click()
+   p.locator('#order-receipt').wait_for(state='visible')
+   assert len(sent)==1 and sent[0]['confirmed'] is True and sent[0]['recipientName']=='Verified recipient'
+   assert sent[0]['destination']==OTHER and sent[0]['amount']==10000 and sent[0]['nonce']
+   for width in (320,390,768,1280):
+    p.set_viewport_size({'width':width,'height':800})
+    assert p.evaluate('document.documentElement.scrollWidth')==width, (lang,width)
+   assert not errors,errors
+   ctx.close()
+   print(lang,'10 banners, provider type, QR recipient, confirmation, receipt and responsive widths passed')
+  browser.close()
+finally:
+ server.shutdown()

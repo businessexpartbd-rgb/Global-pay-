@@ -15,12 +15,12 @@ export function createLedgerAdmin({api,t,isActive}){
    const data=await api('ledger-list',{before});if(n!==rev||!isActive())return;
    configured=true;$('ledger-channel-form').hidden=false;
    if(!quiet)note('');
-   $('ledger-channels').replaceChildren(...data.providers.map(p=>el('p',p.provider+' · '+p.destination+' · '+(p.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled')))));
+   $('ledger-channels').replaceChildren(...data.providers.map(p=>{const row=el('p',p.provider+' · '+p.destination+' · '+(p.account_type==='unclassified'?t('ধরন নির্বাচন করুন','Set account type'):p.account_type==='agent'?'Agent':'Personal')+' · '+(p.enabled&&p.account_type!=='unclassified'?t('চালু','Enabled'):t('বন্ধ','Disabled')));const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;f.accountType.focus()};row.append(edit);return row}));
    tail=data.orders.at(-1)?.seq;$('ledger-older').hidden=data.orders.length<50;
    $('ledger-orders').replaceChildren();
    for(const row of data.orders){
     const card=el('article','');card.append(el('strong',(names[row.kind]||row.kind)+' · ৳'+(row.amount/100).toFixed(2)+' · '+labels[row.status]));
-    for(const line of ['#'+row.seq+' · '+row.id,row.provider+' · '+row.destination,row.uid,row.review_ref||'',row.kind==='deposit'?row.sender+' · '+row.trx:row.plan])if(line)card.append(el('p',line));
+    for(const line of ['#'+row.seq+' · '+row.id,row.provider+' · '+row.destination+(row.destination_type?' · '+row.destination_type:''),row.uid,row.review_ref||'',row.kind==='deposit'?row.sender+' · '+row.trx:row.plan])if(line)card.append(el('p',line));
     const options=row.kind==='deposit'&&row.status==='pending'?['approve','reject']:['external','recharge'].includes(row.kind)&&row.status==='pending'?['claim','refund']:row.status==='processing'?['settle','refund']:[];
     for(const action of options){
       const btn=el('button',actions[action]);btn.type='button';
@@ -68,7 +68,7 @@ export function createLedgerAdmin({api,t,isActive}){
  $('ledger-channel-form').onsubmit=async e=>{
   e.preventDefault();if(!configured||working||!isActive())return;
   const f=e.currentTarget.elements;working=true;
-  try{await api('ledger-channel',{provider:f.provider.value,destination:f.destination.value.trim(),enabled:f.enabled.checked});note(t('সংরক্ষিত।','Saved.'))}catch(e){note(t('সংরক্ষণ করা যায়নি।','Could not save.'))}finally{working=false;await load(undefined,true)}
+  try{await api('ledger-channel',{provider:f.provider.value,destination:f.destination.value.trim(),enabled:f.enabled.checked,accountType:f.accountType.value});note(t('সংরক্ষিত।','Saved.'))}catch(e){note(t('সংরক্ষণ করা যায়নি।','Could not save.'))}finally{working=false;await load(undefined,true)}
  };
  $('ledger-refresh').onclick=()=>load();
  $('ledger-older').onclick=()=>load(tail);

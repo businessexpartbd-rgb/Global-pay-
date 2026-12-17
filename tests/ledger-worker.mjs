@@ -39,7 +39,7 @@ try {
  const db=await mf.getD1Database('DB');
  for(const file of (await readdir('migrations')).sort()){
    const raw=await readFile('migrations/'+file,'utf8');
-   await db.batch(raw.trim().split(/;(?=\s*(?:--[^\n]*\n\s*)*CREATE )/).map(q=>db.prepare(q)));
+   await db.batch((raw.includes('-- statement')?raw.split('-- statement').filter(q=>q.trim()):raw.trim().split(/;(?=\s*(?:--[^\n]*\n\s*)*CREATE )/)).map(q=>db.prepare(q)));
  }
  process.env.LOCAL_TEST_TOKEN=token;
  globalThis.__ledgerTestFetch=(url,options)=>mf.dispatchFetch(url,options);
@@ -51,8 +51,12 @@ try {
    assert.match(r.headers.get('cache-control'),/no-store/);
    assert.match(r.headers.get('content-security-policy'),/frame-ancestors 'none'/);
    const html=await r.text();
+   if(process.env.GP_MOBILE_FIXTURE==='1')await (await import('node:fs/promises')).writeFile('dist/client/test-wallet-'+lang+'.html',html);
    assert.match(html,/id="wallet-panel"/);
    assert.match(html,/id="order"/);
+   assert.match(html,/id="qr-dialog"/);
+   assert.match(html,/id="transfer-check"/);
+   assert.match(r.headers.get('permissions-policy'),/camera=\(self\)/);
    assert.match(html,/id="balance-toggle"/);
    assert.match(html,/id="profile-edit-form"/);
    assert.match(html,/id="banner-section"/);

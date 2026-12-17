@@ -129,3 +129,28 @@ browser, stripped of metadata and size-limited; only the resulting bounded WebP
 is stored in D1. History uses the actual ledger and a sequence cursor.
 Unsupported payment services remain explicitly unavailable. The balance display
 conceals after five seconds or when leaving the tab; no balance cache is stored.
+
+### Provider types, ten promotional banners and QR wallet transfer
+
+Apply migration `0007_wallet_qr_channels.sql` after the earlier migrations:
+`npx wrangler d1 migrations apply globalpay_db --remote`.
+Existing payment numbers are preserved but not offered for new deposits until
+the owner explicitly sets **Personal** or **Agent** and enables the number.
+The account type is recorded with new deposit orders; old transactions are
+unchanged. External payout/recharge remains pending/reserved until confirmed
+by the owner using actual provider records. The banner manager now supports
+ten slots, a three-second loop, reduced-motion preferences and bounded WebP
+uploads. Published promotional images may also appear on the public app.
+QRs encode only `globalpay:wallet:v1:<wallet UUID>` (or a manually pasted
+UUID). Camera frames and uploaded QR images are processed locally, not sent
+to third parties. Internal transfers resolve the registered recipient, show
+their name and actual phone-verification status, require password confirmation,
+and post atomically using the existing journal and nonce. Receipt retrieval is
+restricted to the sender/recipient; the owner's existing ledger lists transfers.
+This is not an external bKash/Nagad/Rocket QR-payment integration.
+
+Vendored QR code uses jsQR (Apache-2.0, source blob
+99ea9df26907009e5553233ffe03c529c1521739) and qrcode-generator (MIT,
+source blob df13f829bf41f36b82f0ed85751ed3b4c39cfeb8), with an ES module
+wrapper and the respective licenses in src/vendor. Both libraries load on
+demand, with no third-party network calls for scanning.

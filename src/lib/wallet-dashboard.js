@@ -50,7 +50,7 @@ export async function ownerBanners({b,sql,hash,now,reply}){
  if(b.action==='ledger-banners'){
   const rows=await sql('SELECT slot,title,image FROM gp_wallet_banners ORDER BY slot').all();return reply(200,{banners:rows.results});
  }
- if(!Number.isInteger(b.slot)||b.slot<1||b.slot>5)return reply(400);
+ if(!Number.isInteger(b.slot)||b.slot<1||b.slot>10)return reply(400);
  if(b.action==='ledger-banner-delete'){
   const row=await sql(`DELETE FROM gp_wallet_banners WHERE slot=? AND ${auth} RETURNING slot`,b.slot,hash,now).first();return reply(row?200:404);
  }

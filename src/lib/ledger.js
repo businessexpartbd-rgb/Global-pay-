@@ -9,6 +9,7 @@ const uuid = v => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3
 const phone = (v, provider) => typeof v === 'string' && (provider==='rocket' ? /^01[3-9][0-9]{8,9}$/ : /^01[3-9][0-9]{8}$/).test(v);
 const ref = v => typeof v === 'string' && /^[A-Za-z0-9 .:_/-]{4,100}$/.test(v);
 const amountOK = n => Number.isSafeInteger(n) && n>=100 && n<=10000000;
+const accountTypes=['personal','agent'];
 const passwordOK = p => typeof p==='string' && p.length>=8 && p.length<=128;
 const sessionCookie = '__Host-gp-wallet';
 const lifetime = 30 * 86400;
@@ -47,38 +48,60 @@ export async function customerLedger(c) {
    await (a==='wallet-revoke'?sql('DELETE FROM gp_wallet_sessions WHERE uid=?',uid):sql('DELETE FROM gp_wallet_sessions WHERE hash=?',token)).run();
    setCookie('');return reply(200);
  }
+ if(a==='wallet-recipient'){
+   if(!uuid(b.destination)||b.destination===uid)return reply(400,{code:'invalid_recipient'});
+   if(await limited('wallet-recipient:'+uid,30,60000))return reply(429);
+   const recipient=await sql('SELECT uid AS id,name,phone_verified FROM gp_wallet_profiles WHERE uid=?',b.destination).first();
+   return recipient?reply(200,{recipient:{id:recipient.id,name:recipient.name,phoneVerified:!!recipient.phone_verified}}):reply(404,{code:'unknown_recipient'});
+ }
+ if(a==='wallet-receipt'){
+   if(!uuid(b.id))return reply(400);
+   const row=await sql("SELECT id,kind,provider,destination,amount,status,created,destination_type FROM gp_wallet_order_state WHERE id=? AND (uid=? OR (kind='internal' AND destination=?))",b.id,uid,uid).first();
+   return row?reply(200,{receipt:row}):reply(404);
+ }
  if(a==='wallet-state'){
    const [balance,reserved,orders,incoming,providers]=await db.batch([
      sql('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS amount','user:'+uid),
      sql("SELECT coalesce(sum(amount),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
      sql('SELECT id,kind,provider,destination,amount,status,created FROM gp_wallet_order_state WHERE uid=? ORDER BY seq DESC LIMIT 50',uid),
      sql("SELECT o.id,o.amount,o.created FROM gp_wallet_orders o WHERE kind='internal' AND destination=? ORDER BY seq DESC LIMIT 50",uid),
-     sql('SELECT provider,destination FROM gp_wallet_channels WHERE enabled=1 ORDER BY provider')
+     sql("SELECT provider,destination,account_type FROM gp_wallet_channels WHERE enabled=1 AND account_type IN ('personal','agent') ORDER BY provider")
    ]);
    return reply(200,{id:uid,balance:balance.results[0].amount,reserved:reserved.results[0].amount,orders:orders.results,incoming:incoming.results,providers:providers.results});
  }
  if(a!=='wallet-order')return reply(400);
  const {kind,provider,destination,amount,nonce}=b;
+ const destination_type=kind==='deposit'?b.accountType:'';
  const sender=b.sender??'',trx=typeof b.trx==='string'?b.trx.trim().toUpperCase():'',plan=b.plan??'';
  if(!amountOK(amount)||!uuid(nonce))return reply(400);
  if(kind==='deposit'){
-   if(!channels.includes(provider)||!phone(destination,provider)||!phone(sender,provider)||!/^[A-Z0-9]{5,40}$/.test(trx)||plan!=='')return reply(400);
+   if(!accountTypes.includes(destination_type)||!channels.includes(provider)||!phone(destination,provider)||!phone(sender,provider)||!/^[A-Z0-9]{5,40}$/.test(trx)||plan!=='')return reply(400);
  }else if(kind==='internal'){
-   if(provider!=='globalpay'||!uuid(destination)||destination===uid||sender||trx||plan)return reply(400);
+   if(provider!=='globalpay'||!uuid(destination)||destination===uid||sender||trx||plan||b.confirmed!==true||!passwordOK(b.password)||typeof b.recipientName!=='string')return reply(400,{code:'confirmation_required'});
+   if(await limited('wallet-transfer-auth:'+uid,20,300000)||await limited('wallet-transfer-ip:'+ip,40,300000))return reply(429);
+   const receiver=await sql('SELECT name FROM gp_wallet_profiles WHERE uid=?',destination).first();
+   if(!receiver||receiver.name!==b.recipientName)return reply(409,{code:'recipient_changed'});
+   const senderAccount=await sql('SELECT salt,verifier FROM gp_wallet_users WHERE id=?',uid).first();
+   if(!senderAccount||!equal(await verifier(b.password,'wallet-v1',senderAccount.salt),senderAccount.verifier))return reply(403,{code:'wrong_password'});
  }else if(kind==='external'){
    if(!channels.includes(provider)||!phone(destination,provider)||sender||trx||plan)return reply(400);
  }else if(kind==='recharge'){
    if(!networks.includes(provider)||!phone(destination)||!['prepaid','postpaid'].includes(plan)||sender||trx)return reply(400);
  }else return reply(400);
+ const sameOrder=row=>row&&Object.entries({kind,provider,destination,sender,trx,plan,amount,destination_type}).every(([k,v])=>row[k]===v);
+ const result=row=>reply(200,{id:row.id,status:row.status,receipt:{id:row.id,kind:row.kind,provider:row.provider,destination:row.destination,amount:row.amount,status:row.status,created:row.created,destination_type:row.destination_type}});
+ // A confirmed retry returns its immutable order even if a provider was changed later.
+ const previous=await sql('SELECT * FROM gp_wallet_order_state WHERE uid=? AND nonce=?',uid,nonce).first();
+ if(previous)return sameOrder(previous)?result(previous):reply(409,{code:'conflict'});
  const id=crypto.randomUUID();
  try {
-   const inserted=await sql(`INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount)
-    SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)
-    ON CONFLICT(uid,nonce) DO NOTHING RETURNING id`,id,uid,nonce,now,kind,provider,destination,sender,trx,plan,amount,token,uid,now).first();
+   const inserted=await sql(`INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,destination_type)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)
+    ON CONFLICT(uid,nonce) DO NOTHING RETURNING id`,id,uid,nonce,now,kind,provider,destination,sender,trx,plan,amount,destination_type,token,uid,now).first();
    const row=await sql('SELECT * FROM gp_wallet_order_state WHERE uid=? AND nonce=?',uid,nonce).first();
-   if(!row||Object.entries({kind,provider,destination,sender,trx,plan,amount}).some(([k,v])=>row[k]!==v))return reply(409,{code:'conflict'});
+   if(!sameOrder(row))return reply(409,{code:'conflict'});
    if(inserted&&kind!=='internal')await push();
-   return reply(200,{id:row.id,status:row.status});
+   return result(row);
  }catch(e){return ledgerError(e,reply)}
 }
 function ledgerError(e,reply){
@@ -103,10 +126,10 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
    return reply(200,{orders:orders.results,providers:providers.results,audit:audit.results});
  }
  if(a==='ledger-channel'){
-   if(!channels.includes(b.provider)||!phone(b.destination,b.provider)||typeof b.enabled!=='boolean')return reply(400);
-   const r=await sql(`INSERT INTO gp_wallet_channels(provider,destination,enabled,changed) SELECT ?,?,?,? WHERE ${auth}
-     ON CONFLICT(provider) DO UPDATE SET destination=excluded.destination,enabled=excluded.enabled,changed=excluded.changed RETURNING provider`,
-     b.provider,b.destination,b.enabled?1:0,now,hash,now).first();
+   if(!channels.includes(b.provider)||!phone(b.destination,b.provider)||typeof b.enabled!=='boolean'||!accountTypes.includes(b.accountType))return reply(400);
+   const r=await sql(`INSERT INTO gp_wallet_channels(provider,destination,enabled,changed,account_type) SELECT ?,?,?,?,? WHERE ${auth}
+     ON CONFLICT(provider) DO UPDATE SET destination=excluded.destination,enabled=excluded.enabled,changed=excluded.changed,account_type=excluded.account_type RETURNING provider`,
+     b.provider,b.destination,b.enabled?1:0,now,b.accountType,hash,now).first();
    return reply(r?200:401);
  }
  if(a!=='ledger-action'||!uuid(b.id)||!['approve','reject','claim','settle','refund'].includes(b.decision)||!ref(b.reference))return reply(400);

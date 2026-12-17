@@ -11,10 +11,10 @@ with tempfile.TemporaryDirectory() as d:
     for f in sorted((root/'migrations').glob('*.sql')): c.executescript(f.read_text())
     c.execute('PRAGMA journal_mode=WAL')
     for u in ('a','b','c'): c.execute('INSERT INTO gp_wallet_users VALUES(?,?,?,0)',(u,'salt','verifier'))
-    c.execute("INSERT INTO gp_wallet_channels VALUES('bkash','01700000001',1,0)")
+    c.execute("INSERT INTO gp_wallet_channels VALUES('bkash','01700000001',1,0,'personal')")
     def order(conn,uid,kind,provider,destination,amount,trx='',nonce=None):
         oid=str(uuid.uuid4())
-        conn.execute('INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount) VALUES(?,?,?,0,?,?,?,?,?,?,?) ON CONFLICT(uid,nonce) DO NOTHING',(oid,uid,nonce or oid,kind,provider,destination,'01700000002' if kind=='deposit' else '',trx,'prepaid' if kind=='recharge' else '',amount))
+        conn.execute('INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,destination_type) VALUES(?,?,?,0,?,?,?,?,?,?,?,?) ON CONFLICT(uid,nonce) DO NOTHING',(oid,uid,nonce or oid,kind,provider,destination,'01700000002' if kind=='deposit' else '',trx,'prepaid' if kind=='recharge' else '',amount,'personal' if kind=='deposit' else ''))
         return oid
     def action(conn,id,what,reference='TESTREF'):
         conn.execute("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,'owner',0)",(id,what,reference))
@@ -68,3 +68,19 @@ with tempfile.TemporaryDirectory() as d:
     assert c.execute("SELECT count(*) FROM gp_wallet_balances WHERE account NOT LIKE 'clearing:%' AND balance<0").fetchone()[0]==0
     assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
     print('Ledger concurrency, replay, reserve, refund, immutability and double-entry invariants passed')
+
+# Upgrade an existing deployment without dropping banner content or guessing account type.
+with sqlite3.connect(':memory:') as upgrade:
+    for f in sorted((root/'migrations').glob('*.sql')):
+        if f.name.startswith('0007'): break
+        upgrade.executescript(f.read_text())
+    upgrade.execute("INSERT INTO gp_wallet_channels VALUES('bkash','01700000001',1,1)")
+    upgrade.execute("INSERT INTO gp_wallet_banners VALUES(5,'Old banner','old-image',1)")
+    old_audit=upgrade.execute('SELECT count(*) FROM gp_wallet_audit').fetchone()[0]
+    upgrade.executescript((root/'migrations'/'0007_wallet_qr_channels.sql').read_text())
+    assert upgrade.execute('SELECT account_type FROM gp_wallet_channels').fetchone()[0]=='unclassified'
+    assert upgrade.execute('SELECT title FROM gp_wallet_banners WHERE slot=5').fetchone()[0]=='Old banner'
+    assert upgrade.execute('SELECT count(*) FROM gp_wallet_audit').fetchone()[0]==old_audit
+    upgrade.execute("INSERT INTO gp_wallet_banners VALUES(10,'New banner','new-image',2)")
+    assert upgrade.execute('SELECT count(*) FROM gp_wallet_banners').fetchone()[0]==2
+print('Existing provider and banner migrations preserved; ten-slot limit passed')

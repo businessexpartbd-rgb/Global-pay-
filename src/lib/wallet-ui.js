@@ -52,6 +52,12 @@ track.onscroll = () =>
       String(i === Math.round(track.scrollLeft / (track.clientWidth + 10))),
     ),
   );
+// Loop the promotional cards without changing their established dimensions.
+setInterval(()=>{
+  if(document.hidden||matchMedia("(prefers-reduced-motion: reduce)").matches||track.matches(":focus-within")||track.matches(":hover"))return;
+  const i=dots.findIndex(d=>d.getAttribute("aria-pressed")==="true");
+  dots[(i+1)%dots.length]?.click();
+},3000);
 const info = new Map();
 for (const el of document.querySelectorAll("[data-detail]"))
   info.set(el.dataset.open || el.dataset.id, el);
@@ -205,7 +211,7 @@ async function historyRows(v) {
 
 function openPanel(id) {
   if(document.body.dataset.walletMode==="manual"){
-    const routes={send:"external",mobile:"recharge",withdraw:"external",payment:"external",deposit:"deposit",wallet:"",history:"",profile:""};
+    const routes={send:"external",mobile:"recharge",withdraw:"external",payment:"qr",deposit:"deposit",wallet:"",history:"",profile:""};
     if(Object.hasOwn(routes,id)){
       location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn")+"&mode="+routes[id]);
       return;

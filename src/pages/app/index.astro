@@ -25,8 +25,10 @@ const services=[
  ['gift','অফার','Offers','এখন কোনো সক্রিয় অফার নেই। নতুন অফার এখানে দেখা যাবে।','No active offers. New offers will appear here.'],
  ['profile','প্রোফাইল','Profile','ডেমো অতিথি হিসেবে শুরু করুন। কোনো ব্যক্তিগত তথ্য লাগবে না।','Start as a demo guest. No personal details needed.']
 ].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:id==='payment'?'qr':id==='profile'?'users':id}))
+let uploadedBanners:{slot:number,title:string,updated:number}[]=[];
+if(env.GP_WALLET_MODE==='manual')try{uploadedBanners=(await env.DB.prepare('SELECT slot,title,updated FROM gp_wallet_banners ORDER BY slot LIMIT 10').all()).results as typeof uploadedBanners}catch{}
 const slides=[
- ['wallet','profile',t('আমার গ্লোবাল পে','My Global Pay'),t('ডেমো ওয়ালেট ঘুরে দেখুন','Explore the demo wallet'),t('শুরু করুন','Get started')],
+ ['wallet','profile',t('আমার গ্লোবাল পে','My Global Pay'),t('ওয়ালেট ঘুরে দেখুন','Explore your wallet'),t('শুরু করুন','Get started')],
  ['shield','book',t('নিরাপত্তা','Safety'),t('নিজের তথ্য সুরক্ষিত রাখুন','Keep your details safe'),t('জেনে নিন','Safety tips')],
  ['gift','gift',t('অফার ও ভাউচার','Offers & vouchers'),t('নতুন অফার আসছে','New offers coming soon'),t('অফার দেখুন','See offers')]
 ]
@@ -43,7 +45,7 @@ const slides=[
 <div class="shell" id="top">
 <header>
 <div class="brand"><img src="/images/global-pay-nav.svg" alt="" width="48" height="48"/>
-<div><h1>Global Pay <small>{t('ডেমো','Demo')}</small></h1>
+<div><h1>Global Pay {env.GP_WALLET_MODE!=='manual'&&<small>{t('ডেমো','Demo')}</small>}</h1>
 <button id="balance" aria-pressed="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
 <a class="lang" href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a>
 <button class="shortcut" data-open="gift" aria-label={t('অফার','Offers')}><Icon name="gift"/></button>
@@ -56,9 +58,9 @@ const slides=[
 <button id="more" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
 </section>
 <section class="carousel" aria-label={t('বিশেষ তথ্য','Highlights')}>
-<div class="track">{slides.map(([art,id,label,heading,cta])=>
+<div class="track">{uploadedBanners.length?uploadedBanners.map(b=><div class="slide uploaded-banner"><img src={'/app/banner/'+b.slot+'?v='+b.updated} alt={b.title} loading="lazy" decoding="async"/></div>):slides.map(([art,id,label,heading,cta])=>
 <button data-open={id} class={'slide '+art}><div><small>{label}</small><h2>{heading}</h2><span>{cta}<Icon name="arrow"/></span></div><WalletArt kind={art}/></button>)}</div>
-<div class="dots">{slides.map((s,i)=><button aria-label={s[3]} aria-pressed={i===0}></button>)}</div>
+<div class="dots">{uploadedBanners.length?uploadedBanners.map((b,i)=><button aria-label={b.title} aria-pressed={i===0}></button>):slides.map((s,i)=><button aria-label={s[3]} aria-pressed={i===0}></button>)}</div>
 </section>
 <section class="card my">
 <div class="row"><h2>{t('আমার শর্টকাট','My shortcuts')}</h2><button id="edit"><Icon name="grid"/>{t('সাজান','Edit')}</button></div>

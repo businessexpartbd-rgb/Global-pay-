@@ -45,13 +45,14 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <form id="ledger-channel-form" method="post">
 <label>{t('পেমেন্ট মাধ্যম','Payment provider')}<select name="provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option></select></label>
 <label>{t('অনুমোদিত পেমেন্ট নম্বর','Authorized payment number')}<input name="destination" type="tel" maxlength="12" required/></label>
+<label>{t('অ্যাকাউন্টের ধরন','Account type')}<select name="accountType" required><option value="" disabled selected>{t('ধরন নির্বাচন করুন','Choose type')}</option><option value="personal">Personal</option><option value="agent">Agent</option></select></label>
 <label><input name="enabled" type="checkbox"/> {t('চালু','Enabled')}</label>
 <button>{t('নম্বর সংরক্ষণ','Save number')}</button>
 </form>
 <div id="ledger-channels"></div>
 <details id="banner-admin"><summary>{t('ওয়ালেট ব্যানার স্লাইডার','Wallet banner slider')}</summary>
-<p>{t('সর্বোচ্চ ৫টি ছবি। JPG, PNG বা WebP, ৮ MB পর্যন্ত। স্বয়ংক্রিয়ভাবে ছোট করা হবে।','Up to 5 images, JPG, PNG or WebP, up to 8 MB. Automatically compressed.')}</p>
-<form id="banner-admin-form" method="post"><label>{t('স্লট','Slot')}<select name="slot">{[1,2,3,4,5].map(v=><option value={v}>{v}</option>)}</select></label><label>{t('ব্যানার নাম / বিকল্প টেক্সট','Banner title / alt text')}<input name="title" maxlength="100" required/></label><label>{t('ছবি','Image')}<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label><button>{t('ব্যানার সংরক্ষণ','Save banner')}</button></form>
+<p>{t('সর্বোচ্চ ১০টি ছবি। JPG, PNG বা WebP, ৮ MB পর্যন্ত। স্বয়ংক্রিয়ভাবে ছোট করা হবে।','Up to 10 images, JPG, PNG or WebP, up to 8 MB. Automatically compressed.')}</p>
+<form id="banner-admin-form" method="post"><label>{t('স্লট','Slot')}<select name="slot">{Array.from({length:10},(_,i)=>i+1).map(v=><option value={v}>{v}</option>)}</select></label><label>{t('ব্যানার নাম / বিকল্প টেক্সট','Banner title / alt text')}<input name="title" maxlength="100" required/></label><label>{t('ছবি','Image')}<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label><button>{t('ব্যানার সংরক্ষণ','Save banner')}</button></form>
 <p id="banner-admin-status" role="status"></p><div id="banner-admin-list"></div>
 </details>
 <button id="ledger-refresh">{t('হালনাগাদ','Refresh')}</button><button id="ledger-older" hidden>{t('আগের অনুরোধ','Older orders')}</button>
