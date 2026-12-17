@@ -41,3 +41,11 @@ dialog[open]{animation:modal-enter .22s ease-out}
 .legal-links a{color:#7d1247;text-decoration:underline;text-decoration-color:#e6b6ca;text-underline-offset:4px}
 .legal-links a:hover{color:var(--pink)}
 @media(max-width:780px){.legal-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.legal-links a{font-size:13px}}
+
+/* Authentic provider brand marks: preserve original proportions and transparent backgrounds. */
+.payment-grid .brand-payment{width:100%;height:90px;margin-bottom:12px;background:transparent;border-radius:0}
+.brand-payment img{display:block;width:100%;height:85px;max-width:170px;object-fit:contain}
+.footer-payment-logos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.footer-payment-logos span{display:grid;place-items:center;min-height:55px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.footer-payment-logos img{width:100%;max-width:94px;height:38px;object-fit:contain}
+@media(max-width:780px){.payment-grid .brand-payment{height:72px}.brand-payment img{height:68px}.footer-payment-logos{gap:7px}}
