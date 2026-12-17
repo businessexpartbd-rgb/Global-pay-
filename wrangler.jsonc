@@ -1,10 +1,11 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  // @astrojs/cloudflare 14 writes dist/server/wrangler.json and redirects
+  // `wrangler deploy` to it via .wrangler/deploy/config.json, merging these settings.
+  // Do not set "main" here: the adapter build fails if main points to a not-yet-built file.
   "name": "globalpay-agency",
-  "main": "./.cloudflare/output/v1/workers/default/bundle/entry.mjs",
   "assets": {
     "binding": "ASSETS",
-    "directory": "./.cloudflare/output/v1/workers/default/assets"
+    "directory": "./dist/client"
   },
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
