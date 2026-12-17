@@ -51,3 +51,5 @@ jobs:
           python3 -m playwright install --with-deps chromium
       - name: Verify mobile wallet UI
         run: python3 tests/wallet-qr-mobile.py
+      - name: Verify wallet manifest, icons and worker scope
+        run: python3 tests/wallet-pwa.py

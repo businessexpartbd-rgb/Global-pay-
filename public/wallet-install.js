@@ -1,0 +1,41 @@
+(() => {
+  if (!window.isSecureContext) return;
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/app-sw.js', {scope:'/app/', updateViaCache:'none'})
+      .catch(() => console.warn('Global Pay worker registration failed'));
+  }
+  const panels = document.querySelectorAll('[data-install-wallet]');
+  const standalone = matchMedia('(display-mode: standalone)');
+  let pending;
+  function refresh() {
+    for (const panel of panels) panel.hidden = standalone.matches || navigator.standalone === true;
+  }
+  refresh();
+  standalone.addEventListener('change', refresh);
+  window.addEventListener('appinstalled', () => {
+    pending = null;
+    for (const panel of panels) panel.hidden = true;
+  });
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    pending = event;
+  });
+  for (const panel of panels) {
+    const button = panel.querySelector('button');
+    const guide = panel.querySelector('p');
+    button.addEventListener('click', async () => {
+      if (pending) {
+        const prompt = pending;
+        pending = null;
+        guide.hidden = true;
+        button.setAttribute('aria-expanded','false');
+        try {
+          await prompt.prompt();
+          return;
+        } catch { /* Browser menu guidance remains available. */ }
+      }
+      guide.hidden = !guide.hidden;
+      button.setAttribute('aria-expanded', String(!guide.hidden));
+    });
+  }
+})();

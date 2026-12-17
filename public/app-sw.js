@@ -1,6 +1,16 @@
-/* Wallet service worker: never cache authenticated pages, API responses, credentials or transaction data. */
-const CACHE='gp-pwa-shell-v1';
-const SAFE=['/global-pay-favicon.png','/images/global-pay-nav.svg','/images/global-pay-wallet.png'];
-self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SAFE)).then(()=>self.skipWaiting()));});
-self.addEventListener('activate',event=>{event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))]));});
-self.addEventListener('fetch',event=>{const req=event.request;const url=new URL(req.url);if(req.method!=='GET'||url.origin!==self.location.origin)return;if(!SAFE.includes(url.pathname))return;event.respondWith(caches.match(req).then(hit=>hit||fetch(req)));});
+// Never keep authenticated wallet data or replay transactions offline.
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', event => event.waitUntil(Promise.all([
+  caches.delete('gp-pwa-shell-v1'),
+  self.clients.claim()
+])));
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || request.mode !== 'navigate') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !/^\/app(?:\/wallet)?\/?$/.test(url.pathname)) return;
+  event.respondWith(fetch(request).catch(() => new Response(
+    '<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Global Pay</title><main><h1>Global Pay</h1><p>ইন্টারনেট সংযোগ ফিরে এলে পেজটি আবার খুলুন।</p><p lang="en">Reconnect and reload to open your wallet.</p></main></html>',
+    {status:503, headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',"Content-Security-Policy":"default-src 'none'"}}
+  )));
+});

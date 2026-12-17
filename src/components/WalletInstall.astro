@@ -1,0 +1,15 @@
+---
+const en = Astro.url.searchParams.get('lang') === 'en';
+---
+<div data-install-wallet hidden>
+  <button type="button" aria-expanded="false">{en ? 'Install Global Pay' : 'Global Pay ইনস্টল করুন'}</button>
+  <p role="status" hidden>{en
+    ? 'Android · Open in Chrome → ⋮ → Add to Home screen → Install. On iPhone, open in Safari → Share → Add to Home Screen → Open as Web App → Add.'
+    : 'অ্যান্ড্রয়েডে Chrome খুলে ⋮ → Add to Home screen → Install চাপুন। আইফোনে Safari খুলে Share → Add to Home Screen → Open as Web App চালু করে Add চাপুন।'}</p>
+</div>
+<style>
+  [hidden] { display:none !important }
+  div { text-align:center; margin: .75rem auto; max-width:32rem }
+  div button { min-height:44px; padding:.5rem 1rem; background:#fff0f6; color:#98114c; border:1px solid #efbed5; border-radius:2rem; font:inherit; cursor:pointer }
+  div p { font-size:.95rem; line-height:1.6; margin:.5rem; text-align:start }
+</style>

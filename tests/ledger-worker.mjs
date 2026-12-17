@@ -46,6 +46,11 @@ try {
  await import('./ledger-api.mjs');
  const assert=(await import('node:assert/strict')).default;
  for(const lang of ['bn','en']){
+   if(process.env.GP_MOBILE_FIXTURE==='1'){
+     const home=await mf.dispatchFetch('http://localhost:8796/app/?lang='+lang);
+     assert.equal(home.status,200);
+     await (await import('node:fs/promises')).writeFile('dist/client/test-home-'+lang+'.html',await home.text());
+   }
    const r=await mf.dispatchFetch('http://localhost:8796/app/wallet/?lang='+lang);
    assert.equal(r.status,200);
    assert.match(r.headers.get('cache-control'),/no-store/);

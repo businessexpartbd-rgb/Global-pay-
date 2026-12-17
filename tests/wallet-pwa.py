@@ -1,0 +1,55 @@
+"""Run after the Worker fixtures. Use an isolated localhost origin."""
+import json
+import os
+import struct
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path('dist/client').resolve()
+manifest = json.loads((root / 'app.webmanifest').read_text())
+assert manifest['scope'] == manifest['id'] == '/app/'
+assert manifest['start_url'] == '/app/wallet/'
+assert manifest['display'] == 'standalone'
+assert {'192x192', '512x512'} <= {i['sizes'] for i in manifest['icons'] if i['purpose'] == 'any'}
+for icon in manifest['icons'] + [{'src':'/images/wallet-180.png','sizes':'180x180'}]:
+    raw = (root / icon['src'][1:]).read_bytes()
+    assert raw.startswith(b'\x89PNG\r\n\x1a\n')
+    assert '%dx%d' % struct.unpack('>II', raw[16:24]) == icon['sizes']
+
+class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path in ('/app/', '/app/wallet/'):
+            self.path = '/test-' + ('home' if self.path == '/app/' else 'wallet') + '-bn.html'
+        super().do_GET()
+
+    def end_headers(self):
+        self.send_header('Content-Security-Policy', "script-src 'self'")
+        super().end_headers()
+
+os.chdir(root)
+with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_port}'
+    browser = pw.chromium.launch(executable_path=os.getenv('GP_TEST_CHROME'))
+    for path in ('/app/wallet/', '/app/'):
+        ctx = browser.new_context(viewport={'width':360,'height':780}, is_mobile=True)
+        page = ctx.new_page()
+        page.route('**/app/control**', lambda r: r.fulfill(status=401, json={}))
+        page.goto(base + path)
+        page.wait_for_function('navigator.serviceWorker.controller !== null', timeout=10000)
+        assert page.evaluate('async () => (await navigator.serviceWorker.ready).scope') == base + '/app/'
+        assert page.evaluate('navigator.serviceWorker.controller.scriptURL') == base + '/app-sw.js'
+        cdp = ctx.new_cdp_session(page)
+        result = cdp.send('Page.getAppManifest')
+        assert not result['errors'] and json.loads(result['data']) == manifest
+        print(path, cdp.send('Page.getInstallabilityErrors'))
+        assert page.locator('[data-install-wallet]:not([hidden])').count()
+        assert page.evaluate('caches.keys()') == []
+        ctx.set_offline(True)
+        assert page.reload().status == 503
+        assert 'Reconnect' in page.inner_text('body')
+        ctx.close()
+    browser.close()
+    server.shutdown()

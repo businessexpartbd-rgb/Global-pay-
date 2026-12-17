@@ -1,4 +1,5 @@
 ---
+import WalletInstall from "../../components/WalletInstall.astro";
 import { env } from "cloudflare:workers";
 import "../../styles/wallet-dashboard.css";
 import Icon from "../../components/Icon.astro";
@@ -13,7 +14,7 @@ Astro.response.headers.set('Permissions-Policy','camera=(self), microphone=(), g
 Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://play-lh.googleusercontent.com; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 ---
 <!doctype html>
-<html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#e2136e"/><title>Global Pay · Wallet</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="Global Pay"/><link rel="apple-touch-icon" href="/images/global-pay-wallet.png"/></head>
+<html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#e2136e"/><title>Global Pay · Wallet</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="Global Pay"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline defer src="/wallet-install.js"></script></head>
 <body data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 <header id="wallet-public-header"><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="48" height="48" alt="Global Pay"/> Global Pay</a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a></header>
 <main>
@@ -65,6 +66,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button type="button" id="recover-resend" class="auth-secondary">{t('আবার OTP পাঠান','Resend OTP')}</button>
 </form>
 </div>
+<WalletInstall/>
 <footer class="auth-footer"><a href={en?"https://globalpay.agency/legal/terms/?lang=en":"https://globalpay.agency/legal/terms/"} target="_blank" rel="noopener noreferrer">{t('টার্মস অ্যান্ড কন্ডিশন','Terms & conditions')}</a><span>·</span><a href={en?"https://globalpay.agency/legal/privacy/?lang=en":"https://globalpay.agency/legal/privacy/"} target="_blank" rel="noopener noreferrer">{t('গোপনীয়তা নীতি','Privacy policy')}</a></footer>
 </section>
 <div id="wallet-panel" hidden>
@@ -110,6 +112,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div id="profile-view" hidden>
 <section class="profile-card"><div class="profile-top"><button type="button" id="edit-avatar" aria-label={t('প্রোফাইল ছবি পরিবর্তন করুন','Change profile photo')} aria-controls="profile-edit-form"><img id="profile-avatar" src="/images/global-pay-nav.svg" width="68" height="68" alt=""/><span aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></span></button><div><h2 id="profile-name">{t('আমার প্রোফাইল','My profile')}</h2><p id="profile-phone"></p></div><button id="edit-profile" aria-controls="profile-edit-form" type="button">{t('এডিট','Edit')}</button></div>
 <form id="profile-edit-form" hidden><label>{t('প্রদর্শিত নাম','Display name')}<input name="name" minlength="2" maxlength="100" required/></label><label>{t('প্রোফাইল ছবি','Profile photo')}<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp"/></label><label class="consent"><input type="checkbox" name="remove"/> {t('ছবি সরান','Remove photo')}</label><button type="submit">{t('সংরক্ষণ','Save')}</button><button type="button" id="cancel-edit">{t('বাতিল','Cancel')}</button></form></section>
+<WalletInstall/>
 <section class="profile-settings"><h2>{t('পছন্দ ও সেটিংস','Preferences')}</h2><label class="settings-row"><Icon name="grid"/><span>{t('থিম','Theme')}</span><select id="wallet-theme"><option value="light">{t('লাইট','Light')}</option><option value="dark">{t('ডার্ক','Dark')}</option><option value="system">{t('ডিভাইস অনুযায়ী','System')}</option></select></label><a href={en?'?lang=bn':'?lang=en'} class="settings-row"><Icon name="globe"/>{t('English','বাংলা')}<Icon name="right"/></a><details><summary>{t('অন্যান্য লেনদেন সুবিধা','Other transaction features')}</summary><p class="small">{t('NFC, সেভ করা কার্ড, লিংকড অ্যাপ, এক ট্যাপ লেনদেন এবং বাহ্যিক নোটিফিকেশন এখনো চালু হয়নি।','NFC, saved cards, linked apps, one-tap transactions and external notifications are not enabled.')}</p></details></section>
 <section><label>{t('আপনার ওয়ালেট আইডি','Your wallet ID')}<input id="wallet-id" readonly/></label><button id="copy-id">{t('কপি','Copy')}</button></section>
 <section id="account-security">
@@ -138,7 +141,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <details><summary>{t('আমার QR কোড','My receive QR')}</summary><canvas id="my-qr" aria-label={t('আমার ওয়ালেটের QR','My wallet QR')}></canvas><button id="qr-copy" type="button">{t('QR কোডের তথ্য কপি করুন','Copy QR payload')}</button></details>
 </dialog></main>
 <script src="../../lib/ledger-ui.js"></script>
-<script is:inline>if('serviceWorker' in navigator && location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('/app/sw.js',{scope:'/app/'}).catch(()=>{}),{once:true});}</script></body></html>
+</body></html>
 <style is:global>
 *{box-sizing:border-box}body{margin:0;background:#fff6fa;color:#291c32;font:16px/1.5 Arial,sans-serif}html:lang(bn) body{font-family:system-ui,sans-serif}
 header,main{max-width:820px;margin:auto;padding:16px}header{display:flex;align-items:center;justify-content:space-between}header a{display:flex;align-items:center;gap:8px;color:#a3094b;text-decoration:none;font-weight:600}
