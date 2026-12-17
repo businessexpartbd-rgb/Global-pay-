@@ -1,5 +1,5 @@
 """Responsive browser UI test using disposable fixture data. No production calls."""
-import json, os, threading
+import base64, json, os, threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
 from playwright.sync_api import sync_playwright
@@ -15,18 +15,20 @@ try:
   browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
   for lang in ('bn','en'):
    ctx=browser.new_context(viewport={'width':320,'height':780},is_mobile=True,has_touch=True)
-   p=ctx.new_page();errors=[];sent=[]
+   p=ctx.new_page();errors=[];sent=[];display={}
    p.on('pageerror',lambda e:errors.append(str(e)))
    def api(route):
     b=route.request.post_data_json;a=b['action']
     data={
      'wallet-state':{'id':ME,'balance':100000,'reserved':0,'orders':[],'incoming':[],'providers':[{'provider':'bkash','destination':'01700000001','account_type':'agent'},{'provider':'nagad','destination':'01700000002','account_type':'personal'}]},
      'wallet-profile':{'profile':{'name':'Local account','phone':'01700000000','phone_verified':1},'recoveryEmail':None},
-     'wallet-customization':{'display':None},
+     'wallet-customization':{'display':display or None},
      'wallet-banners':{'banners':[{'slot':i,'title':f'Banner {i}','image':RASTER} for i in range(1,11)]},
      'wallet-history':{'rows':[],'total':0,'completed':0,'next':None},
      'wallet-recipient':{'recipient':{'id':OTHER,'name':'Verified recipient','phoneVerified':True}},
     }.get(a,{})
+    if a=='wallet-display-save':
+     display.update(display_name=b['name'],avatar=b.get('avatar'))
     if a=='wallet-order':
      sent.append(b)
      data={'id':ME,'status':'completed','receipt':{'id':ME,'kind':'internal','status':'completed','provider':'globalpay','destination':OTHER,'amount':10000,'created':1760000000000}}
@@ -47,11 +49,35 @@ try:
    assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='true'
    assert '1,000.00' in p.locator('#available').inner_text() or '১,০০০.০০' in p.locator('#available').inner_text()
    assert p.locator('#dashboard-home').is_visible() and p.locator('#profile-view').is_hidden()
+   assert p.locator('#balance-toggle').inner_text().count('৳')==1
+   p.wait_for_function("document.querySelector('#balance-toggle').getAttribute('aria-pressed')==='false'",timeout=7500)
+   assert '000' not in p.locator('#available').inner_text() and '০০০' not in p.locator('#available').inner_text()
+   p.locator('#balance-toggle').click()
+   p.locator('#balance-toggle').click()
+   assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='false'
    p.locator('#open-profile').click()
    assert p.locator('#profile-view').is_visible() and p.locator('#dashboard-identity').is_hidden()
    p.locator('#edit-profile').click()
    assert p.locator('#profile-edit-form [name=name]').input_value()=='Local account'
    p.locator('#cancel-edit').click()
+   png=p.evaluate("()=>{const c=document.createElement('canvas');c.width=48;c.height=48;c.getContext('2d').fillRect(0,0,48,48);return c.toDataURL().split(',')[1]}")
+   with p.expect_file_chooser() as choose:
+    p.locator('#edit-avatar').click()
+   choose.value.set_files({'name':'photo.png','mimeType':'image/png','buffer':base64.b64decode(png)})
+   p.fill('#profile-edit-form [name=name]','Test user with a deliberately long display name for mobile layout')
+   p.locator('#profile-edit-form button[type=submit]').click()
+   p.wait_for_function("document.querySelector('#header-name').textContent.startsWith('Test user')")
+   assert display['avatar'].startswith('data:image/webp;base64,')
+   assert p.locator('#header-avatar').get_attribute('src')==display['avatar']
+   p.locator('.dash-nav [data-view=home]').click()
+   for width in (320,390,768,1280):
+    p.set_viewport_size({'width':width,'height':780})
+    assert p.locator('#dashboard-identity').bounding_box()['height']<=100
+    assert p.locator('#balance-toggle').bounding_box()['width']<=180
+    assert p.evaluate('document.documentElement.scrollWidth')==width
+   p.set_viewport_size({'width':320,'height':780})
+   p.locator('#header-name').click()
+   assert p.locator('#profile-view').is_visible()
    p.locator('#wallet-theme').select_option('dark')
    p.locator('.dash-nav [data-view=home]').click()
    assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundImage")=='none'

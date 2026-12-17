@@ -64,7 +64,8 @@ for(const box of document.querySelectorAll('[data-captcha-action]')){
  const form=box.closest('form'),state={box,status:box.querySelector('.captcha-status'),submit:form.querySelector('.auth-primary'),token:''};
  captchaStates.set(form,state);captchaObserver.observe(box);
 }
-const money=n=>'৳ '+(n/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
+const amountText=n=>(n/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>'৳ '+amountText(n);
 let state,kind,nonce,signature,busy=false,revision=0;
 let initialMode=new URLSearchParams(location.search).get("mode");
 const labels={deposit:t('অ্যাড মানি','Add money'),internal:t('ওয়ালেট ট্রান্সফার','Wallet transfer'),external:t('সেন্ড মানি','Send money'),recharge:t('রিচার্জ','Recharge'),incoming:t('টাকা পেয়েছেন','Received')};
@@ -87,7 +88,7 @@ async function refresh(){
  const rev=++revision;
  try{
  const data=await api('wallet-state');if(rev!==revision)return;
- const first=!state||state.id!==data.id;state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
+ const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();
  if(first||view==='home')void updateCount();
  if(['home','history','profile','offers'].includes(initialMode)){switchView(initialMode);initialMode=null}
@@ -251,7 +252,7 @@ const defaultAvatar='/images/global-pay-nav.svg';
 function renderBalance(){
  $('balance-toggle').setAttribute('aria-pressed',String(visibleBalance));
  $('balance-toggle').setAttribute('aria-label',visibleBalance?t('ব্যালেন্স লুকান','Hide balance'):t('ব্যালেন্স দেখুন','Show balance'));
- $('available').textContent=visibleBalance&&state?money(state.balance):t('ব্যালেন্স দেখুন','Show balance');
+ $('available').textContent=visibleBalance&&state?amountText(state.balance):t('ব্যালেন্স দেখুন','Show balance');
  $('reserved-wrap').hidden=!visibleBalance;
  $('reserved').textContent=visibleBalance&&state?money(state.reserved):'';
 }
@@ -268,7 +269,11 @@ function renderIdentity(){
  const name=custom?.display_name||identity?.name||t('আমার ওয়ালেট','My wallet');
  $('header-name').textContent=$('profile-name').textContent=name;
  $('profile-phone').textContent=identity?.phone||'';
- for(const id of ['header-avatar','profile-avatar'])$(id).src=custom?.avatar||defaultAvatar;
+ for(const id of ['header-avatar','profile-avatar']){
+  const img=$(id),src=custom?.avatar||defaultAvatar;
+  img.toggleAttribute('data-default',!custom?.avatar);
+  if(img.getAttribute('src')!==src)img.src=src;
+ }
 }
 function clearDashboard(){
  closeQR();verifiedRecipient=null;$('order-receipt').hidden=true;$('receipt-text').textContent='';$('order').reset();
@@ -288,7 +293,14 @@ function switchView(next){
 }
 for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>switchView(btn.dataset.view);
 $('open-profile').onclick=$('header-name').onclick=()=>switchView('profile');$('history-shortcut').onclick=()=>switchView('history');
-$('edit-profile').onclick=()=>{const form=$('profile-edit-form');form.reset();form.elements.name.value=custom?.display_name||identity?.name||'';form.hidden=false;form.elements.name.focus()};
+function editProfile(){
+ const form=$('profile-edit-form');
+ if(form.hidden){form.reset();form.elements.name.value=custom?.display_name||identity?.name||'';form.hidden=false}
+ return form.elements;
+}
+$('edit-profile').onclick=()=>editProfile().name.focus();
+$('edit-avatar').onclick=()=>editProfile().avatar.click();
+$('profile-edit-form').elements.avatar.onchange=e=>{if(e.target.files.length)e.target.form.elements.remove.checked=false};
 $('cancel-edit').onclick=()=>{$('profile-edit-form').reset();$('profile-edit-form').hidden=true};
 $('profile-edit-form').onsubmit=e=>submitForm(e,async(body,form)=>{
  const uid=state?.id;if(!uid)return;
@@ -371,5 +383,5 @@ $('qr-verify').onclick=()=>chooseQR($('qr-paste').value);
 $('qr-copy').onclick=()=>{if(state)copy('globalpay:wallet:v1:'+state.id)};
 $('qr-file').onchange=async()=>{const mine=qrGeneration;try{const result=await decodeWalletFile($('qr-file').files[0]);if(mine===qrGeneration)await chooseQR(result)}catch{if(mine===qrGeneration)$('qr-status').textContent=t('সঠিক QR ছবি দিন।','Choose a valid QR image.')}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)scanner.stop()});
-window.addEventListener('pagehide',()=>scanner.stop());
+window.addEventListener('pagehide',()=>{concealBalance();scanner.stop()});
 refresh();
