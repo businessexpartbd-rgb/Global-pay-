@@ -8,6 +8,9 @@ import '@fontsource/anek-bangla/600.css';
 import '@fontsource/anek-bangla/700.css';
 import '@fontsource/righteous/400.css';
 import '../styles/global.css';
+const appUrl: string = s.appUrl;
+const appHref = appUrl || '#how';
+const appLabel = appUrl ? 'অ্যাপ খুলুন' : s.ui.open;
 ---
 <!doctype html>
 <html lang="bn-BD">
@@ -22,45 +25,37 @@ import '../styles/global.css';
 <header class="header">
  <div class="container header-inner">
   <a href="#" class="brand" aria-label={s.brand}><span class="logo-box" aria-label={s.ui.logoLabel}>{s.logo}</span><span>{s.brand}</span></a>
-  <nav id="menu" aria-label={s.ui.quick}>{s.nav.map(n=><a href={n.href}>{n.label}</a>)}<a class="mobile-cta button" href="#services">{s.ui.open}</a></nav>
-  <div class="header-actions"><button type="button" class="theme" id="theme" aria-label={s.ui.theme} aria-pressed="false">☾</button><a class="button desktop-cta" href="#services">{s.ui.open}</a><button type="button" id="menu-toggle" class="menu-toggle" aria-label={s.ui.menu} aria-expanded="false" aria-controls="menu">☰</button></div>
+  <nav id="menu" aria-label={s.ui.quick}>{s.nav.map(n=><a href={n.href}>{n.label}</a>)}<a class="mobile-cta button" href={appHref}>{appLabel}</a></nav>
+  <div class="header-actions"><button type="button" class="theme" id="theme" aria-label={s.ui.theme} aria-pressed="false">☾</button><a class="button desktop-cta" href={appHref}>{appLabel}</a><button type="button" id="menu-toggle" class="menu-toggle" aria-label={s.ui.menu} aria-expanded="false" aria-controls="menu">☰</button></div>
  </div>
 </header>
 <main id="main">
 <section class="hero">
  <div class="container hero-grid">
-  <div class="hero-copy"><p class="eyebrow">{s.hero.eyebrow}</p><h1>{s.hero.headline}<br/><span>{s.hero.accent}</span></h1><p class="hero-description">{s.hero.description}</p><div class="hero-actions"><button class="button" type="button" data-service="0">{s.hero.primary} <span aria-hidden="true">→</span></button><a class="button secondary" href="#services">{s.hero.secondary}</a></div></div>
+  <div class="hero-copy"><h1>{s.hero.headline}<br/><span>{s.hero.accent}</span></h1><p class="hero-description">{s.hero.description}</p><div class="hero-actions"><a class="button" href={appHref}>{appLabel} <span aria-hidden="true">→</span></a><a class="button secondary" href="#services">{s.hero.secondary}</a></div></div>
   <div class="visual"><div class="orbit one"></div><div class="orbit two"></div><div class="float-chip">✓ <span>{s.hero.caption}</span></div>
    <div class="phone" aria-label={s.hero.caption}><div class="phone-top"><span>9:41</span><span>▪▪▪ ◉</span></div><div class="phone-header"><div><small>{s.hero.phoneGreeting}</small><strong>{s.hero.phoneTitle}</strong></div><span class="phone-avatar">◎</span></div>
     <div class="phone-balance"><small>{s.ui.balance}</small><strong>{s.hero.balance}</strong><span>{s.ui.sample}</span></div>
-    <div class="phone-services">{s.services.slice(0,4).map((x,i)=><button class="phone-service" data-service={i}><span class="service-glyph" data-icon={i} aria-hidden="true"></span><small>{x.name}</small></button>)}</div>
-    <div class="phone-recent"><strong>{s.hero.recent}</strong>{s.hero.transactions.map(x=><div class="phone-row"><span>{x.label}<small>{x.time}</small></span><b>{x.value}</b></div>)}</div>
+    <div class="phone-services">{s.services.slice(0,4).map((x,i)=><a class="phone-service" href="#services"><span class="service-glyph" data-icon={i} aria-hidden="true"></span><small>{x.name}</small></a>)}</div>
+    <div class="phone-recent"><strong>{s.hero.recent}</strong><p class="phone-empty">{s.hero.empty}</p></div>
     <div class="phone-bottom"><span>▦</span><span>◉</span><span>◎</span></div>
    </div>
   </div>
  </div>
 </section>
 <section class="section container" id="services"><div class="section-heading"><h2>{s.servicesIntro.title}</h2><p>{s.servicesIntro.description}</p></div>
- <div class="services-grid">{s.services.map((item,i)=><button class="service-card" data-service={i}><span class="service-icon service-glyph" data-icon={i} aria-hidden="true"></span><span class="service-name">{item.name}</span><span class="english">{item.english}</span><span class="detail">{item.detail}</span><span class="service-arrow" aria-hidden="true"></span></button>)}</div>
+ <div class="services-grid">{s.services.map((item,i)=><a class="service-card" href="#how"><span class="service-icon service-glyph" data-icon={i} aria-hidden="true"></span><span class="service-name">{item.name}</span><span class="english">{item.english}</span><span class="detail">{item.detail}</span><span class="service-arrow" aria-hidden="true"></span></a>)}</div>
 </section>
-<section class="section soft" id="how"><div class="container"><div class="section-heading"><h2>{s.how.title}</h2><p>{s.how.description}</p></div><ol class="steps">{s.how.steps.map((step,i)=><li><span class="step-icon" aria-hidden="true">{step.icon}</span><span class="step-index">{String(i+1).padStart(2,'0')}</span><h3>{step.title}</h3><p>{step.detail}</p></li>)}</ol></div></section>
+<section class="section soft" id="how"><div class="container"><div class="section-heading"><h2>{s.how.title}</h2><p>{s.how.description}</p></div><ol class="steps">{s.how.steps.map((step,i)=><li><span class="step-icon" aria-hidden="true">{step.icon}</span><h3>{step.title}</h3><p>{step.detail}</p></li>)}</ol></div></section>
+<section class="section container" id="payments"><div class="section-heading"><h2>{s.payments.title}</h2><p>{s.payments.description}</p></div><div class="payment-grid">{s.payments.methods.map(method=><article><span class="payment-mark" aria-hidden="true">৳</span><h3>{method.name}</h3><span class="english">{method.english}</span></article>)}</div><p class="payment-notice">{s.payments.notice}</p></section>
 <section class="section container" id="features"><div class="section-heading"><h2>{s.features.title}</h2><p>{s.features.description}</p></div><div class="feature-grid">{s.features.items.map(f=><article><span class="feature-icon" aria-hidden="true">{f.icon}</span><h3>{f.title}</h3><p>{f.detail}</p></article>)}</div></section>
 <section class="section security" id="security"><div class="container security-grid"><div class="security-art" aria-hidden="true"><div class="security-circle"><div class="lock"><span>✓</span></div></div><span>{s.security.visual}</span></div><div><h2>{s.security.title}</h2><p>{s.security.description}</p><div class="security-list">{s.security.items.map(x=><article><span aria-hidden="true">{x.icon}</span><div><h3>{x.title}</h3><p>{x.detail}</p></div></article>)}</div></div></div></section>
 <section class="section container faq-grid" id="faq"><div><h2>{s.faq.title}</h2><p>{s.faq.description}</p></div><div class="faqs">{s.faq.items.map((item,i)=><details open={i===0}><summary>{item.q}<span aria-hidden="true">+</span></summary><p>{item.a}</p></details>)}</div></section>
-<section class="container download-wrap" id="download"><div class="download"><div><h2>{s.download.title}</h2><p>{s.download.description}</p></div><div class="store-buttons">{s.download.stores.map(x=><button class="store" data-placeholder><span aria-hidden="true">{x.icon}</span><span><small>{x.sub}</small><strong>{x.title}</strong></span></button>)}</div></div></section>
+<section class="container download-wrap" id="download"><div class="download"><div><h2>{s.download.title}</h2><p>{s.download.description}</p></div><div class="store-buttons"><a class="button" href={appHref}>{appLabel}</a>{s.download.stores.map(x=><button class="store" data-placeholder><span aria-hidden="true">{x.icon}</span><span><small>{x.sub}</small><strong>{x.title}</strong></span></button>)}</div>{!appUrl && <p class="app-pending">{s.ui.notLive}</p>}</div></section>
 </main>
 <footer><div class="container footer-grid"><div><a class="brand" href="#"><span class="logo-box">{s.logo}</span><span>{s.brand}</span></a><p>{s.footer.description}</p></div><div><h3>{s.ui.quick}</h3>{s.nav.map(x=><a href={x.href}>{x.label}</a>)}</div><div><h3>{s.ui.support}</h3>{s.footer.support.map(x=><a href={x.href}>{x.label}</a>)}</div><div><h3>{s.ui.legal}</h3>{s.footer.legal.map(x=><a href={x.href}>{x.label}</a>)}<h3>{s.ui.social}</h3><div class="social">{s.footer.social.map(x=><button data-placeholder aria-label={x}>{x[0]}</button>)}</div></div></div><div class="container footer-bottom"><span>{s.footer.copyright}</span><span>{s.ui.footer}</span></div></footer>
-<dialog id="service-dialog" aria-labelledby="dialog-title"><div class="dialog-top"><h2 id="dialog-title">{s.ui.demoTitle}</h2><button id="close-dialog" class="theme" aria-label={s.ui.close}>×</button></div><p id="dialog-description">{s.ui.noReal}</p><form id="demo-form"><label for="amount">{s.ui.amount}</label><input id="amount" type="number" min="100" max="5000" step="1" value="500" required/><button class="button" type="submit">{s.ui.confirm}</button></form><p id="demo-result" role="status" aria-live="polite" hidden></p><button class="button secondary" id="cancel-dialog">{s.ui.cancel}</button></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script define:vars={{ ui:s.ui, services:s.services }}>
-const dialog=document.getElementById('service-dialog');
-const result=document.getElementById('demo-result');
-const form=document.getElementById('demo-form');
-const amount=document.getElementById('amount');
-document.querySelectorAll('[data-service]').forEach(button=>button.addEventListener('click',()=>{const data=services[Number(button.dataset.service)];document.getElementById('dialog-title').textContent=data.name;document.getElementById('dialog-description').textContent=data.detail+' '+ui.noReal;result.hidden=true;form.reset();dialog.showModal();}));
-document.getElementById('close-dialog').addEventListener('click',()=>dialog.close());
-document.getElementById('cancel-dialog').addEventListener('click',()=>dialog.close());
-form.addEventListener('submit',e=>{e.preventDefault();const n=Number(amount.value);result.textContent=Number.isSafeInteger(n)&&n>=100&&n<=5000?ui.success+' ৳ '+n.toLocaleString('bn-BD'):ui.invalid;result.hidden=false;});
+<script define:vars={{ ui:s.ui }}>
 const toggle=document.getElementById('menu-toggle'), menu=document.getElementById('menu');
 const closeMenu=()=>{toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',ui.menu);menu.classList.remove('open');};
 toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?ui.close:ui.menu);menu.classList.toggle('open',open);});
