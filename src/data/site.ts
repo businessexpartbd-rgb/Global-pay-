@@ -2,7 +2,7 @@
 export const appLinks = { web:'', google:'', apple:'', qr:'' };
 const b = (bn:string,en:string) => ({bn,en});
 export const site = {
-  brand:'Global Pay', logo:'YOUR LOGO',
+  brand:'Global Pay', logo:'GP',
   title:b('Global Pay | ডিজিটাল ওয়ালেট ও আর্থিক সেবা','Global Pay | Digital wallet and financial services'),
   description:b('Global Pay-এর প্রস্তাবিত ডিজিটাল ওয়ালেট ও আর্থিক সেবার তথ্য এবং ব্যবহার নির্দেশনা।','Explore Global Pay’s proposed digital wallet and financial services.'),
   notice:b('পরিকল্পিত সেবার প্রিভিউ — বাস্তব টাকা গ্রহণ বা আর্থিক লেনদেন এখনো চালু হয়নি।','Service preview — real money collection and financial transactions are not available.'),
