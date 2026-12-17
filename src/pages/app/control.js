@@ -1,3 +1,4 @@
+import initialSchema from "../../../migrations/0001_wallet_console.sql?raw";
 import { walletOrigin } from "../../lib/wallet-origin.js";
 import { env } from "cloudflare:workers";
 import { notify, allowed } from "../../lib/wallet-push.js";
@@ -79,11 +80,20 @@ export async function POST({ request, cookies, locals }) {
       );
     const limited = async (key, max, period) => {
       const bucket = await digest(key + ":" + Math.floor(now / period));
-      const row = await sql(
-        "INSERT INTO gp_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 RETURNING hits",
-        bucket,
-        now + period,
-      ).first();
+      const hit = () =>
+        sql(
+          "INSERT INTO gp_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 RETURNING hits",
+          bucket,
+          now + period,
+        ).first();
+      const row = await hit().catch(async (error) => {
+        if (!/no such table: (?:main\.)?gp_limits\b/i.test(String(error)))
+          throw error;
+        // Only bootstrap the static, additive v1 migration. Keep trigger bodies intact.
+        const statements = initialSchema.trim().split(/;\s*(?=CREATE )/);
+        await db.batch(statements.map((statement) => db.prepare(statement)));
+        return hit();
+      });
       return row.hits > max;
     };
     const ip = request.headers.get("cf-connecting-ip") || "local";
