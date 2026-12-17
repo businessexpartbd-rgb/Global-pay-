@@ -1,91 +1,90 @@
 ---
-import Icon from '../../components/Icon.astro';
-import { site } from '../../data/site';
-import '../../styles/app.css';
-const en = Astro.url.searchParams.get('lang') === 'en';
-const t = (bn:string, english:string) => en ? english : bn;
-const features = [
-  {icon:'send',bn:'টাকা পাঠান',en:'Send money'},
-  {icon:'deposit',bn:'অ্যাড মানি',en:'Add money'},
-  {icon:'withdraw',bn:'ক্যাশ আউট',en:'Cash out'},
-  {icon:'mobile',bn:'মোবাইল রিচার্জ',en:'Recharge'},
-  {icon:'bill',bn:'বিল পেমেন্ট',en:'Pay bills'},
-  {icon:'wallet',bn:'ওয়ালেট',en:'Wallet'},
-  {icon:'history',bn:'লেনদেন',en:'History'},
-  {icon:'users',bn:'রেফারেল',en:'Referral'},
-  {icon:'savings',bn:'সঞ্চয়',en:'Savings'},
-  {icon:'shield',bn:'বীমা',en:'Insurance'},
-  {icon:'bank',bn:'ঋণ',en:'Loans'},
-  {icon:'grid',bn:'আরও',en:'More'},
-];
-const extras = [{icon:'game',bn:'গেম জোন',en:'Game zone',tone:'lavender'},{icon:'book',bn:'লার্নিং সেন্টার',en:'Learning center',tone:'mint'},{icon:'building',bn:'হোটেল বুকিং',en:'Hotel booking',tone:'peach'}];
+import Icon from '../../components/Icon.astro'
+import WalletArt from '../../components/WalletArt.astro'
+import '../../styles/app.css'
+const en=Astro.url.searchParams.get('lang')==='en'
+const t=(bn:string, english:string)=>en?english:bn
+const services=[
+ ['send','টাকা পাঠান','Send Money','প্রাপকের কাছে টাকা পাঠানোর নমুনা দেখুন।','Preview a transfer to a sample recipient.'],
+ ['mobile','মোবাইল রিচার্জ','Mobile Recharge','নমুনা নম্বরে রিচার্জের হিসাব দেখুন।','Preview a recharge on a sample number.'],
+ ['withdraw','ক্যাশ আউট','Cash Out','ডেমো উত্তোলনের পরিমাণ দিন।','Enter a demo withdrawal amount.'],
+ ['payment','পেমেন্ট','Payment','দোকানে পেমেন্টের নমুনা দেখুন।','Preview a payment at a sample shop.'],
+ ['deposit','অ্যাড মানি','Add Money','ওয়ালেটে যোগ করার ডেমো পরিমাণ দিন।','Enter a demo top-up amount.'],
+ ['bill','বিল পে','Pay Bill','বিদ্যুৎ বিলের নমুনা দেখুন।','Preview an electricity bill payment.'],
+ ['savings','সঞ্চয়','Savings','সঞ্চয় সেবা এখনো চালু হয়নি।','Savings is not available yet.'],
+ ['bank','ঋণ','Loans','ঋণ সেবা এখনো চালু হয়নি।','Loans are not available yet.'],
+ ['wallet','ওয়ালেট','Wallet','এটি একটি ডেমো ব্যালেন্স।','This is a demo balance.'],
+ ['shield','বীমা','Insurance','বীমা সেবা এখনো চালু হয়নি।','Insurance is not available yet.'],
+ ['users','রেফারেল','Referral','একটি ডেমো রেফারেল রেকর্ড করুন।','Record a sample referral.'],
+ ['history','হিসাব','History','এই ট্যাবের সর্বশেষ ৩০টি ডেমো কার্যক্রম।','Last 30 demo activities in this tab.'],
+ ['game','গেম জোন','Game zone','নতুন গেম শিগগিরই আসছে।','Games are coming soon.'],
+ ['book','শিক্ষা','Learning','আপনার পিন বা ওটিপি কারও সঙ্গে শেয়ার করবেন না।','Never share your PIN or one-time codes.'],
+ ['building','হোটেল','Hotels','হোটেল বুকিং এখনো চালু হয়নি।','Hotel booking is not available yet.'],
+ ['plane','ট্রাভেল','Travel','ভ্রমণ সেবা এখনো চালু হয়নি।','Travel services are not available yet.'],
+ ['gift','অফার','Offers','এখন কোনো সক্রিয় অফার নেই। নতুন অফার এখানে দেখা যাবে।','No active offers. New offers will appear here.'],
+ ['profile','প্রোফাইল','Profile','ডেমো অতিথি হিসেবে শুরু করুন। কোনো ব্যক্তিগত তথ্য লাগবে না।','Start as a demo guest. No personal details needed.']
+].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:id==='payment'?'qr':id==='profile'?'users':id}))
+const slides=[
+ ['wallet','profile',t('আমার গ্লোবাল পে','My Global Pay'),t('ডেমো ওয়ালেট ঘুরে দেখুন','Explore the demo wallet'),t('শুরু করুন','Get started')],
+ ['shield','book',t('নিরাপত্তা','Safety'),t('নিজের তথ্য সুরক্ষিত রাখুন','Keep your details safe'),t('জেনে নিন','Safety tips')],
+ ['gift','gift',t('অফার ও ভাউচার','Offers & vouchers'),t('নতুন অফার আসছে','New offers coming soon'),t('অফার দেখুন','See offers')]
+]
 ---
 <!doctype html>
 <html lang={en?'en':'bn-BD'}>
 <head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<meta name="theme-color" content="#e2136e"/><meta name="description" content="Global Pay mobile application interface preview"/>
-<meta name="robots" content="noindex,nofollow"/><title>{t('Global Pay অ্যাপ','Global Pay App')}</title>
-<link rel="icon" href="/global-pay-favicon.png"/>
+<meta name="theme-color" content="#e2136e"/><meta name="robots" content="noindex,nofollow"/>
+<title>{t('Global Pay অ্যাপ','Global Pay App')}</title><link rel="icon" href="/global-pay-favicon.png"/>
 </head>
-<body class="gp-app">
-<a class="gp-skip" href="#gp-main">{t('মূল কনটেন্ট','Skip to content')}</a>
-<div class="gp-shell">
-<header class="gp-top">
-  <div class="gp-topline"><a class="gp-brand" href="/"><img src="/images/global-pay-nav.svg" alt="Global Pay" width="48" height="38"/><span>Global Pay</span></a><a class="gp-lang" href={en?'/app/':'/app/?lang=en'} aria-label={t('ইংরেজি','বাংলা')}><Icon name="globe"/>{en?'বাংলা':'EN'}</a></div>
-  <div class="gp-welcome"><div><small>{t('স্বাগতম','Welcome to')}</small><h1>Global Pay</h1></div><div class="gp-profile"><Icon name="users"/></div></div>
-  <div class="gp-balance"><span>{t('ওয়ালেট ব্যালেন্স','Wallet balance')}</span><strong>৳ 0.00</strong><small>{t('ডেমো ব্যালেন্স • প্রকৃত টাকা নয়','Demo balance • not real money')}</small></div>
+<body>
+<a class="skip" href="#services">{t('সেবায় যান','Skip to services')}</a>
+<div class="shell" id="top">
+<header>
+<div class="brand"><img src="/images/global-pay-nav.svg" alt="" width="48" height="48"/>
+<div><h1>Global Pay <small>{t('ডেমো','Demo')}</small></h1>
+<button id="balance" aria-pressed="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
+<a class="lang" href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a>
+<button class="shortcut" data-open="gift" aria-label={t('অফার','Offers')}><Icon name="gift"/></button>
 </header>
-<main id="gp-main">
-<section class="gp-services" aria-label={t('সেবাসমূহ','Services')}><div class="gp-section-title"><h2>{t('সেবাসমূহ','Services')}</h2><span>{t('অ্যাপ প্রিভিউ','App preview')}</span></div><div class="gp-service-grid">{features.map(f=><button data-kind={f.icon} class="gp-service" type="button" data-feature={en?f.en:f.bn}><span class="gp-service-icon"><Icon name={f.icon}/></span><span>{en?f.en:f.bn}</span></button>)}</div></section>
-<section class="gp-promo"><div class="gp-promo-copy"><span>{t('এক অ্যাপে আরও সুবিধা','More in one app')}</span><h2>{t('সহজ ডিজিটাল অভিজ্ঞতা','Simple digital experiences')}</h2><p>{t('ওয়ালেট, পেমেন্ট, সঞ্চয় ও আরও অনেক ফিচার।','Wallet, payments, savings and much more.')}</p></div><span class="gp-promo-art"><Icon name="wallet"/></span></section>
-<section class="gp-extras"><div class="gp-section-title"><h2>{t('আপনার জন্য আরও','Explore more')}</h2><span>{t('শিগগিরই','Coming soon')}</span></div><div class="gp-extra-grid">{extras.map(f=><button data-kind={f.icon} class={'gp-extra '+f.tone} type="button" data-feature={en?f.en:f.bn}><Icon name={f.icon}/><strong>{en?f.en:f.bn}</strong></button>)}</div></section>
-<section class="gp-offers"><div class="gp-section-title"><h2>{t('অফার ও ভাউচার','Offers & vouchers')}</h2></div><div class="gp-offer"><span><Icon name="gift"/></span><div><strong>{t('বিশেষ অফার আসছে','Special offers coming soon')}</strong><p>{t('অ্যাপ চালু হলে এখানে নতুন অফার দেখা যাবে।','New offers will appear here when available.')}</p></div></div></section>
-<section class="gp-suggestions"><div class="gp-section-title"><h2>{t('সাজেশন','Suggestions')}</h2></div><div class="gp-suggest-grid">{[{icon:'plane',bn:'ট্রাভেল',en:'Travel'},{icon:'book',bn:'শিক্ষা',en:'Learning'},{icon:'game',bn:'গেমস',en:'Games'},{icon:'building',bn:'হোটেল',en:'Hotels'}].map(f=><button type="button" data-feature={en?f.en:f.bn}><span><Icon name={f.icon}/></span>{en?f.en:f.bn}</button>)}</div></section>
+<main>
+<section class="card" id="services" aria-label={t('সেবা','Services')}>
+<div class="grid">{services.slice(0,12).map(({id,name,icon},i)=>
+<button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>
+<button id="more" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
+</section>
+<section class="carousel" aria-label={t('বিশেষ তথ্য','Highlights')}>
+<div class="track">{slides.map(([art,id,label,heading,cta])=>
+<button data-open={id} class={'slide '+art}><div><small>{label}</small><h2>{heading}</h2><span>{cta}<Icon name="arrow"/></span></div><WalletArt kind={art}/></button>)}</div>
+<div class="dots">{slides.map((s,i)=><button aria-label={s[3]} aria-pressed={i===0}></button>)}</div>
+</section>
+<section class="card my">
+<div class="row"><h2>{t('আমার শর্টকাট','My shortcuts')}</h2><button id="edit"><Icon name="grid"/>{t('সাজান','Edit')}</button></div>
+<div id="quick" class="grid">{services.slice(0,16).map(({id,icon,name})=><button hidden={!['mobile','bill','users','history'].includes(id)} data-open={id}><i><Icon name={icon}/></i>{name}</button>)}</div>
+</section>
+<section class="card extras"><h2>{t('আরও সেবা','Explore more')}</h2>
+<div class="grid">{services.slice(12,16).map(({id,icon,name})=><button class="gp-extra" data-kind={id} data-open={id}><i><Icon name={icon}/></i>{name}</button>)}</div></section>
+<button class="offer card" data-open="gift"><i><Icon name="gift"/></i><span>{t('অফার ও ভাউচার','Offers & vouchers')}<small>{t('নতুন অফার শিগগিরই আসছে','New offers coming soon')}</small></span><Icon name="right"/></button>
 </main>
-<nav class="gp-bottom" aria-label={t('অ্যাপ নেভিগেশন','App navigation')}><a href="/app/" aria-current="page"><Icon name="home"/>{t('হোম','Home')}</a><a href="#gp-main"><Icon name="grid"/>{t('সেবা','Services')}</a><button type="button" data-feature={t('লেনদেন','History')}><Icon name="history"/>{t('হিসাব','History')}</button><button type="button" data-kind="profile" data-feature={t('প্রোফাইল','Profile')}><Icon name="users"/>{t('প্রোফাইল','Profile')}</button></nav>
-<dialog aria-labelledby="gp-dialog-title" id="gp-feature-dialog" class="gp-dialog"><div class="gp-dialog-header"><h2 id="gp-dialog-title"></h2><button type="button" id="gp-dialog-close" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button></div><p>{t('এই ফিচারটি অ্যাপের ইন্টারফেস প্রিভিউতে রয়েছে। প্রকৃত লেনদেন বা অ্যাকাউন্ট সেবা এখানে সক্রিয় নয়।','This feature is an app interface preview. Real transactions and account services are not active here.')}</p><div id="demo" hidden>
-<label id="value-label">{t('ডেমো পরিমাণ (৳)','Demo amount (৳)')} <input type="number" inputmode="numeric" min="1" max="100000" value="100" id="value"/></label>
-<button type="button" class="gp-dialog-ok" id="simulate"></button>
-<p role="status" id="result"></p></div>
-<button class="gp-dialog-ok" type="button" id="gp-dialog-ok">{t('ঠিক আছে','Got it')}</button></dialog>
+<nav aria-label={t('নেভিগেশন','Navigation')}>
+<a href="#top" aria-current="page"><Icon name="home"/>{t('হোম','Home')}</a>
+<button data-open="history"><Icon name="history"/>{t('হিসাব','History')}</button>
+<button id="all"><i><Icon name="grid"/></i>{t('সব সেবা','Services')}</button>
+<button data-open="gift"><Icon name="gift"/>{t('অফার','Offers')}</button>
+<button data-kind="profile" data-open="profile"><Icon name="users"/>{t('প্রোফাইল','Profile')}</button>
+</nav>
 </div>
-<script>
-const dialog=document.querySelector<HTMLDialogElement>('#gp-feature-dialog');
-const title=document.querySelector<HTMLElement>('#gp-dialog-title');
-
-const en=document.documentElement.lang==='en'
-const t=(bn:string,english:string)=>en?english:bn
-const demo=document.getElementById('demo')!
-const simulate=document.querySelector<HTMLButtonElement>('#simulate')!
-const amount=document.querySelector<HTMLInputElement>('#value')!
-const result=document.getElementById('result')!
-const kinds:Record<string,string>={profile:'login',deposit:'deposit',withdraw:'withdrawal',users:'referral'}
-let kind=''
-document.querySelectorAll<HTMLElement>('[data-feature]').forEach(el=>el.addEventListener('click',()=>{
- if(title)title.textContent=el.dataset.feature||''
- kind=kinds[el.dataset.kind||'']||''
- demo.hidden=!kind
- result.textContent=''
- document.getElementById('value-label')!.hidden=!['deposit','withdrawal'].includes(kind)
- simulate.textContent=kind==='login'?t('ডেমো অতিথি লগইন','Demo guest login'):t('ডেমো ইভেন্ট তৈরি করুন','Simulate event')
- dialog?.showModal()
-}))
-simulate.onclick=async()=>{
- if(['withdrawal','deposit'].includes(kind)&&(!amount.reportValidity()||!amount.value))return
- const current=kind
- simulate.disabled=true
- try{
- const response=await fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({action:'demo',kind,amount:amount.valueAsNumber})})
- if(kind===current)result.textContent=response.ok?t('ডেমো ইভেন্ট সংরক্ষিত হয়েছে।','Demo event recorded.'):response.status===401?t('প্রথমে প্রোফাইল থেকে ডেমো লগইন করুন।','Log in from Profile first.'):t('ডেমো সেবা এখন পাওয়া যাচ্ছে না।','Demo unavailable.')
- }catch{result.textContent=t('সংযোগ পরীক্ষা করুন।','Check your connection.')}finally{simulate.disabled=false}
-}
-document.querySelector('#gp-dialog-close')?.addEventListener('click',()=>dialog?.close());
-document.querySelector('#gp-dialog-ok')?.addEventListener('click',()=>dialog?.close());
-</script>
-<style>
-#value{padding:9px;width:100%;border:1px solid #dcced7;border-radius:9px;margin:8px 0;font-size:16px}
-#simulate{min-height:44px}
-</style>
-</body>
-</html>
+<dialog aria-labelledby="title" id="sheet">
+<div class="row"><h2 id="title"></h2><button id="close" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button></div>
+<p id="detail"></p>
+<div id="list" class="grid">{services.slice(0,16).map(({id,name,icon,detail})=><button data-open={id} data-detail={detail}><i><Icon name={icon}/></i>{name}</button>)}</div>
+<div id="log"></div>
+<form id="demo"><label>{t('পরিমাণ (৳)','Amount (৳)')}<input id="value" required type="number" min="1" max="100000" inputmode="numeric" value="100"/></label>
+<button id="simulate"></button></form>
+<p id="result" role="status"></p>
+<small>{t('শুধু ডেমো। প্রকৃত টাকা লেনদেন হয় না।','Demo only. No real money moves.')}</small>
+<button id="gp-dialog-ok">{t('ঠিক আছে','Done')}</button>
+</dialog>
+<div hidden>{services.slice(16).map(({id,name,detail})=><span data-id={id} data-detail={detail}>{name}</span>)}</div>
+<script src="../../lib/wallet-ui.js"></script>
+</body></html>

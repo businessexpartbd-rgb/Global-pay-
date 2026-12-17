@@ -1,0 +1,239 @@
+const $ = (id) => document.getElementById(id);
+const en = document.documentElement.lang === "en";
+const t = (bn, english) => (en ? english : bn);
+const money = (n) =>
+  "৳ " + n.toLocaleString(en ? "en" : "bn", { minimumFractionDigits: 2 });
+const balance = $("balance"),
+  sheet = $("sheet"),
+  list = $("list"),
+  amount = $("value");
+let timer;
+function reveal(show) {
+  clearTimeout(timer);
+  balance.setAttribute("aria-pressed", String(show));
+  balance.lastElementChild.textContent = show
+    ? money(0)
+    : t("ব্যালেন্স দেখুন", "Tap for balance");
+  if (show) timer = setTimeout(() => reveal(false), 5000);
+}
+balance.onclick = () =>
+  reveal(balance.getAttribute("aria-pressed") === "false");
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) reveal(false);
+});
+$("more").onclick = () => {
+  const expand = $("more").getAttribute("aria-expanded") === "false";
+  $("more").setAttribute("aria-expanded", String(expand));
+  $("more").firstElementChild.textContent = expand
+    ? t("কম দেখুন", "Show less")
+    : t("আরও দেখুন", "Show more");
+  document
+    .querySelectorAll(".gp-service")
+    .forEach((el, i) => (el.hidden = i >= 8 && !expand));
+};
+const track = document.querySelector(".track"),
+  dots = [...document.querySelectorAll(".dots button")];
+dots.forEach(
+  (dot, i) =>
+    (dot.onclick = () =>
+      track.scrollTo({
+        left: i * (track.clientWidth + 10),
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      })),
+);
+track.onscroll = () =>
+  dots.forEach((dot, i) =>
+    dot.setAttribute(
+      "aria-pressed",
+      String(i === Math.round(track.scrollLeft / (track.clientWidth + 10))),
+    ),
+  );
+const info = new Map();
+for (const el of document.querySelectorAll("[data-detail]"))
+  info.set(el.dataset.open || el.dataset.id, el);
+const name = (id) => info.get(id)?.textContent.trim() || "";
+const events = {
+  profile: "login",
+  deposit: "deposit",
+  withdraw: "withdrawal",
+  users: "referral",
+};
+const previews = {
+  send: t("নমুনা প্রাপক", "Sample recipient"),
+  mobile: "01XXX-XXXXXX",
+  payment: t("নমুনা দোকান", "Sample shop"),
+  bill: t("বিদ্যুৎ বিল", "Electricity bill"),
+};
+let current = "",
+  pending = false,
+  activity = [],
+  shortcuts = ["mobile", "bill", "users", "history"],
+  selection = [];
+try {
+  const saved = JSON.parse(localStorage.getItem("gp.quick"));
+  if (
+    Array.isArray(saved) &&
+    saved.length === 4 &&
+    new Set(saved).size === 4 &&
+    saved.every((k) => [...list.children].some((el) => el.dataset.open === k))
+  )
+    shortcuts = saved;
+} catch {}
+try {
+  const saved = JSON.parse(sessionStorage.getItem("gp.history"));
+  if (Array.isArray(saved))
+    activity = saved
+      .filter((item) => item && info.has(item.id) && Number.isFinite(item.time))
+      .slice(0, 30);
+} catch {}
+function renderQuick() {
+  for (const el of $("quick").children)
+    el.hidden = !shortcuts.includes(el.dataset.open);
+}
+renderQuick();
+function renderLog() {
+  $("log").replaceChildren();
+  if (!activity.length)
+    $("log").textContent = t("এখনো কোনো কার্যক্রম নেই।", "No activity yet.");
+  for (const item of activity) {
+    const row = document.createElement("article"),
+      time = document.createElement("small");
+    row.textContent =
+      name(item.id) +
+      (item.value ? " · " + money(item.value) : "") +
+      (item.preview ? t(" · প্রিভিউ", " · Preview") : "");
+    time.textContent = new Date(item.time).toLocaleString(
+      en ? "en-GB" : "bn-BD",
+    );
+    row.append(time);
+    $("log").append(row);
+  }
+}
+function marks() {
+  for (const el of list.children) {
+    if (current === "edit")
+      el.setAttribute(
+        "aria-pressed",
+        String(selection.includes(el.dataset.open)),
+      );
+    else el.removeAttribute("aria-pressed");
+  }
+  $("gp-dialog-ok").disabled = current === "edit" && selection.length !== 4;
+}
+function openPanel(id) {
+  current = id;
+  selection = [...shortcuts];
+  const edit = id === "edit",
+    all = id === "all";
+  $("title").textContent = edit
+    ? t("শর্টকাট সাজান", "Edit shortcuts")
+    : all
+      ? t("সব সেবা", "All services")
+      : name(id);
+  $("detail").textContent = edit
+    ? t(
+        "চারটি সেবা বেছে নিন। বদলাতে আগে একটি সরান।",
+        "Choose four services. Deselect one to replace it.",
+      )
+    : info.get(id)?.dataset.detail || "";
+  $("result").textContent = id === "wallet" ? money(0) : "";
+  list.hidden = !(edit || all);
+  $("log").hidden = id !== "history";
+  if (id === "history") renderLog();
+  $("demo").hidden = !(events[id] || previews[id]);
+  amount.disabled = amount.parentElement.hidden =
+    !["withdraw", "deposit"].includes(id) && !previews[id];
+  amount.value = "100";
+  $("simulate").textContent =
+    id === "profile"
+      ? t("ডেমো অতিথি লগইন", "Demo guest login")
+      : previews[id]
+        ? t("প্রিভিউ দেখুন", "Preview")
+        : t("ডেমো ইভেন্ট তৈরি করুন", "Simulate event");
+  $("gp-dialog-ok").textContent = edit
+    ? t("সংরক্ষণ করুন", "Save")
+    : t("ঠিক আছে", "Done");
+  marks();
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+  $("close").focus();
+}
+for (const el of document.querySelectorAll("[data-open]"))
+  el.onclick = () => {
+    const id = el.dataset.open;
+    if (sheet.open && current === "edit") {
+      if (selection.includes(id)) selection = selection.filter((k) => k !== id);
+      else if (selection.length < 4) selection.push(id);
+      else {
+        $("result").textContent = t(
+          "প্রথমে একটি সেবা সরান।",
+          "Remove one service first.",
+        );
+        return;
+      }
+      $("result").textContent = "";
+      marks();
+    } else openPanel(id);
+  };
+$("all").onclick = () => openPanel("all");
+$("edit").onclick = () => openPanel("edit");
+$("close").onclick = () => sheet.close();
+$("gp-dialog-ok").onclick = () => {
+  if (current === "edit") {
+    shortcuts = selection;
+    renderQuick();
+    try {
+      localStorage.setItem("gp.quick", JSON.stringify(shortcuts));
+    } catch {}
+  }
+  sheet.close();
+};
+$("demo").onsubmit = async (e) => {
+  e.preventDefault();
+  if (pending) return;
+  pending = $("simulate").disabled = true;
+  const id = current,
+    value = amount.disabled ? null : amount.valueAsNumber,
+    preview = !!previews[id];
+  let message = "";
+  try {
+    if (preview) message = previews[id] + " · " + money(value);
+    else {
+      const response = await fetch("/app/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-GP": "1" },
+        body: JSON.stringify({
+          action: "demo",
+          kind: events[id],
+          amount: value,
+        }),
+      });
+      if (!response.ok) {
+        message =
+          response.status === 401
+            ? t(
+                "প্রথমে প্রোফাইল থেকে ডেমো লগইন করুন।",
+                "Log in from Profile first.",
+              )
+            : t("ডেমো সেবা এখন পাওয়া যাচ্ছে না।", "Demo unavailable.");
+        return;
+      }
+      message = t("ডেমো ইভেন্ট সংরক্ষিত হয়েছে।", "Demo event recorded.");
+    }
+    activity = [{ id, value, preview, time: Date.now() }, ...activity].slice(
+      0,
+      30,
+    );
+    try {
+      sessionStorage.setItem("gp.history", JSON.stringify(activity));
+    } catch {}
+    if (current === "history") renderLog();
+  } catch {
+    message = t("সংযোগ পরীক্ষা করুন।", "Check your connection.");
+  } finally {
+    pending = $("simulate").disabled = false;
+    if (current === id) $("result").textContent = message;
+  }
+};

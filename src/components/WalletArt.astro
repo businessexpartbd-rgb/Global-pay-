@@ -1,0 +1,17 @@
+---
+const {kind}=Astro.props
+---
+<svg viewBox="0 0 176 132" aria-hidden="true" class="art">
+<ellipse cx="97" cy="116" rx="60" ry="7" fill="#5d174a" opacity=".09"/>
+<circle cx="98" cy="68" r="58" fill="#fff" opacity=".52"/>
+<path d="M21 42h12m-6-6v12m116-27h10m-5-5v10M151 96h14m-7-7v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+{kind==='wallet'?<g transform="rotate(-10 94 70)">
+<rect x="38" y="34" width="99" height="72" rx="11" fill="#88124e"/>
+<path d="M47 43 110 12l17 35" fill="#209a8a"/><path d="M52 43 92 16l24 28" fill="#65dfbc"/>
+<rect x="38" y="44" width="106" height="66" rx="11" fill="#b90955"/><rect x="38" y="41" width="106" height="63" rx="11" fill="#f32478"/>
+<path d="M47 49h86v47H47Z" fill="none" stroke="#ffd6e6" stroke-dasharray="4 3"/>
+<rect x="108" y="61" width="42" height="24" rx="9" fill="#81144a"/>
+<circle cx="120" cy="73" r="5" fill="#ffce56"/>
+<g transform="translate(52 88)"><circle cy="3" r="22" fill="#eb8527"/><circle r="22" fill="#ffcf49"/><circle r="17" fill="none" stroke="#ff9f16" stroke-width="2"/><text text-anchor="middle" y="9" fill="#993f1d" font-size="25">৳</text></g>
+</g>:kind==='shield'?<g><path d="M94 15 140 33Q141 95 94 117 47 95 48 33Z" fill="#146b70"/><path d="M94 15 135 31Q135 87 94 108 53 87 53 31Z" fill="#25c5a1"/><path d="M94 15V108Q53 87 53 31Z" fill="#6de1c2"/><path d="m74 60 14 14 27-29" fill="none" stroke="white" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g>:<g transform="rotate(9 95 65)"><path d="M92 49C21 34 75-13 93 46 99-13 166 27 92 49" fill="none" stroke="#ffab2c" stroke-width="10"/><rect x="48" y="48" width="93" height="63" rx="6" fill="#e2136e"/><rect x="40" y="40" width="109" height="22" rx="6" fill="#ff5997"/><path stroke="#ffd55b" stroke-width="18" d="M94 40v71"/></g>}
+</svg>

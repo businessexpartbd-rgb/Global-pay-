@@ -10,6 +10,8 @@ with sync_playwright() as w:
  url='http://localhost:8794/app/'
  p.goto(url)
  p.tap('.gp-extra[data-kind=game]')
+ assert p.locator('#sheet').is_visible()
+ p.goto(url+'console/')
  p.wait_for_url('**/console/')
  def dots():
   for i in '153789':p.tap('[data-dot="'+i+'"]')
@@ -37,6 +39,7 @@ with sync_playwright() as w:
  q.goto(url+'?lang=en')
  ctx.set_offline(True)
  for kind in ['profile','deposit','withdraw','users']:
+  if kind=="users": q.click("#more")
   q.click('[data-kind="'+kind+'"]')
   q.click('#simulate')
   q.get_by_text('Demo event recorded.').wait_for(timeout=5000)
