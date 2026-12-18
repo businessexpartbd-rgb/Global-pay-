@@ -636,3 +636,14 @@ button:disabled {
 #services .gp-service:nth-child(7) i{color:#b34191;background:#f7f7f8}
 #services .gp-service:nth-child(8) i{color:#e44f42;background:#f7f7f8}
 @media(max-width:355px){#services .gp-service i{width:54px;height:54px}#services .gp-service i svg{width:35px;height:35px}#services .gp-service{font-size:11px}}
+
+/* Static village landscape, with only very slow cloud drift. */
+header.landscape-header{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(185px,47vw,265px);align-items:flex-start;padding-top:calc(26px + env(safe-area-inset-top));background:#ed2d80 url('/images/wallet-pink-landscape.svg') center bottom / cover no-repeat}
+.landscape-header>.brand,.landscape-header>.lang,.landscape-header>.shortcut{position:relative;z-index:2}
+.landscape-header .drifting-cloud{position:absolute;z-index:1;width:62px;height:15px;top:34%;left:-20%;border-radius:45% 55% 45% 55%;background:#ffadd1;opacity:.28;filter:blur(3px);pointer-events:none;animation:wallet-cloud-drift 44s linear infinite}
+.landscape-header .drifting-cloud:before,.landscape-header .drifting-cloud:after{content:'';position:absolute;background:inherit;border-radius:50%}
+.landscape-header .drifting-cloud:before{width:29px;height:23px;left:12px;top:-11px}
+.landscape-header .drifting-cloud:after{width:22px;height:17px;left:32px;top:-7px}
+.landscape-header .cloud-two{top:49%;animation-duration:62s;animation-delay:-28s;transform:scale(.7);opacity:.18}
+@keyframes wallet-cloud-drift{from{left:-20%}to{left:110%}}
+@media(prefers-reduced-motion:reduce){.landscape-header .drifting-cloud{animation:none;left:55%}.landscape-header .cloud-two{left:15%}}
