@@ -66,7 +66,7 @@ for(const box of document.querySelectorAll('[data-captcha-action]')){
 }
 const amountText=n=>(n/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const money=n=>'৳ '+amountText(n);
-let state,kind,nonce,signature,busy=false,revision=0;
+let state,kind,nonce,signature,busy=false,revision=0,rechargeDirect=false;
 let initialMode=new URLSearchParams(location.search).get("mode");
 // A deep-linked action is one-time; refresh must return to the wallet home.
 if(initialMode){const url=new URL(location.href);url.searchParams.delete('mode');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
@@ -93,7 +93,7 @@ async function refresh(){
  const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();
  if(first||view==='home')void updateCount();
- if(['home','history','profile','offers','payment'].includes(initialMode)){switchView(initialMode);initialMode=null}
+ if(['home','history','profile','offers','payment','recharge'].includes(initialMode)){switchView(initialMode);initialMode=null}
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
  if(initialMode){const selected=[...document.querySelectorAll('[data-mode]')].find(b=>b.dataset.mode===initialMode);initialMode=null;setTimeout(()=>selected?.click(),0);}
  }catch(e){if(rev!==revision)return;document.body.classList.remove('wallet-booting');if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
@@ -207,6 +207,7 @@ function providerChange(){
 }
 $('provider').onchange=providerChange;
 for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>{
+ if(button.dataset.mode==='recharge'&&view!=='recharge'&&!rechargeDirect){switchView('recharge');return;}
  if(!state||busy)return;
  kind=button.dataset.mode;msg('');
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b===button));
@@ -298,12 +299,31 @@ function switchView(next){
  $('offers-view').hidden=next!=='offers';
  $(next==='offers'?'offers-banner-host':'home-banner-host').append($('banner-section'));
  $('offers-empty').hidden=!!banners.length;
- $('dashboard-home').hidden=next!=='home';$('profile-view').hidden=next!=='profile';$('history-view').hidden=next!=='history';$('payment-view').hidden=next!=='payment';
+ $('dashboard-home').hidden=next!=='home';$('profile-view').hidden=next!=='profile';$('history-view').hidden=next!=='history';$('payment-view').hidden=next!=='payment';$('recharge-view').hidden=next!=='recharge';
  if(next==='payment')renderPaymentContacts();
+ if(next==='recharge')void renderRechargeContacts();
  for(const btn of document.querySelectorAll('[data-view]')){if(btn.dataset.view===next)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current')}
  if(next==='history')void loadHistory(true);
  window.scrollTo({top:0,behavior:'instant'});scheduleBanner();
 }
+let rechargeRecords=[];
+async function renderRechargeContacts(){
+ const identityId=state?.id;
+ $('recharge-recent').textContent=t('লোড হচ্ছে…','Loading…');
+ try{const data=await api('wallet-history');if(state?.id!==identityId)return;rechargeRecords=(data.rows||[]).filter(r=>r.kind==='recharge'&&r.status==='completed'&&/^01[3-9]\\d{8}$/.test(r.destination||''));}
+ catch{rechargeRecords=[];$('recharge-message').textContent=t('লেনদেনের তালিকা পাওয়া যায়নি।','Could not load transaction history.');}
+ paintRechargeContacts();
+}
+function paintRechargeContacts(){
+ const q=$('recharge-query').value.trim().toLowerCase();
+ const seen=new Set(),rows=rechargeRecords.filter(r=>{if(seen.has(r.destination))return false;seen.add(r.destination);return r.destination.includes(q)});
+ const draw=(target,items,empty)=>{target.replaceChildren();if(!items.length){target.textContent=empty;return}for(const row of items){const button=document.createElement('button');button.type='button';button.className='recharge-contact';const avatar=document.createElement('i');avatar.textContent=row.destination.slice(-2);const info=document.createElement('span'),name=document.createElement('strong'),phone=document.createElement('small');name.textContent=row.destination;phone.textContent=names[row.provider]||row.provider||'';info.append(name,phone);button.append(avatar,info);button.onclick=()=>{switchView('home');rechargeDirect=true;document.querySelector('[data-mode="recharge"]').click();rechargeDirect=false;$('order').elements.destination.value=row.destination;if(row.provider&&[...$('provider').options].some(o=>o.value===row.provider)){$('provider').value=row.provider;$('provider').dispatchEvent(new Event('change'))}};target.append(button)}};
+ draw($('recharge-recent'),rows.slice(0,20),t('সাম্প্রতিক সফল রিচার্জ নেই।','No completed recharges yet.'));
+ draw($('recharge-mine'),[],t('নিজের নম্বর এখনো যুক্ত হয়নি।','No own number linked yet.'));
+ draw($('recharge-contacts'),[],t('কন্ট্যাক্ট অনুমতি ছাড়া ফোনের নম্বর পড়া হয় না।','Phone contacts are not accessed without permission.'));
+}
+$('recharge-query').oninput=paintRechargeContacts;
+$('recharge-back').onclick=()=>switchView('home');
 function renderPaymentContacts(){
  const q=$('payment-query').value.trim().toLowerCase();
  const rows=(state?.orders||[]).filter(r=>r.status==='completed'&&['internal','external'].includes(r.kind)&&r.destination&&r.destination!==state.id);
