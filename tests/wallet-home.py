@@ -23,7 +23,7 @@ with sync_playwright() as w:
         p.tap('#balance')
         assert '৳' in p.inner_text('#balance span')
         p.tap('#more')
-        assert p.locator('.gp-service:visible').count()==12
+        assert p.locator('.gp-service:visible').count()==13  # savings now sits under Show more
         p.tap('#more')
         for kind in ['send','mobile','payment','bill']:
             p.tap('.gp-service[data-kind='+kind+']')
