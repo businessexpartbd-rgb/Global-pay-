@@ -306,7 +306,21 @@ async function historyRows(v) {
   }
 }
 
+const travelMenu = $("travel-menu");
+if (travelMenu) {
+  $("travel-menu-close").addEventListener("click", () => travelMenu.close());
+  travelMenu.addEventListener("click", event => {
+    if (event.target === travelMenu) travelMenu.close();
+  });
+}
 function openPanel(id) {
+  if (id === "plane" && travelMenu) {
+    if (sheet.open) sheet.close();
+    if (!travelMenu.open) travelMenu.showModal();
+    $("travel-menu-close").focus();
+    return;
+  }
+
   if(document.body.dataset.walletMode==="manual"){
     if(id==="wallet"){balance.click();return;}
     const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"payment",deposit:"deposit",history:"history",profile:"profile",users:"referral",international:"international"};
