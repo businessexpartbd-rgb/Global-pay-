@@ -565,6 +565,8 @@ document.addEventListener("keydown",event=>{if(!menu?.classList.contains("is-ope
 // not the public marketing website on a different hostname.
 (() => {
   const params = new URLSearchParams(location.search);
+  // Installation is available to guests before registration or login.
+  if (location.hostname !== "wallet.globalpay.agency") return;
   if (params.get("install") !== "1") return;
   const en = document.documentElement.lang === "en";
   const t = (bn, english) => en ? english : bn;
