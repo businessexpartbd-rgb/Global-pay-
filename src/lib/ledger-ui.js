@@ -252,7 +252,7 @@ setInterval(()=>{if(state&&!linking&&!document.hidden&&!busy)refresh()},20000);
 // Authenticated dashboard state is never persisted to browser storage.
 let view='home',identity=null,custom=null,visibleBalance=false,balanceTimer,historyCursor=null,historyRev=0,historyLoading=false;
 let banners=[],bannerIndex=0,bannerPaused=false,bannerTimer;
-const defaultAvatar='/images/global-pay-nav.svg';
+const defaultAvatar='/images/customer-avatar.svg';
 function renderBalance(){
  $('balance-toggle').setAttribute('aria-pressed',String(visibleBalance));
  $('balance-toggle').setAttribute('aria-label',visibleBalance?t('ব্যালেন্স লুকান','Hide balance'):t('ব্যালেন্স দেখুন','Show balance'));

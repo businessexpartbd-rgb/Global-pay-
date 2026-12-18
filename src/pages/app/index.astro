@@ -49,7 +49,7 @@ const slides=[
 <div class="shell" id="top">
 <header class="landscape-header">
 <div class="drifting-cloud cloud-one" aria-hidden="true"></div><div class="drifting-cloud cloud-two" aria-hidden="true"></div>
-<div class="brand"><img id="home-customer-avatar" src="/images/global-pay-nav.svg" alt="" width="48" height="48"/>
+<div class="brand"><a class="home-customer-avatar-link" href={en?'/app/wallet/?mode=profile&lang=en':'/app/wallet/?mode=profile'} aria-label={t('আমার প্রোফাইল ও ছবি','My profile & photo')}><img id="home-customer-avatar" class="is-placeholder" src="/images/customer-avatar.svg" alt="" width="48" height="48"/></a>
 <div class="wallet-home-person"><h1 id="home-customer-name" title={t('অ্যাকাউন্টের নাম','Account name')}>{t('অতিথি','Guest')}</h1>
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
 <a class="home-search-launch" href={en?'/app/search/?lang=en':'/app/search/'} aria-label={t('সার্চ','Search')}><Icon name="search"/></a>

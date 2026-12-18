@@ -110,3 +110,6 @@ body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-loading .b
 #qr-dialog #qr-video{object-fit:cover}
 @media(max-width:480px){#qr-dialog{width:calc(100vw - 12px);max-height:96dvh;padding:12px}#qr-dialog .qr-camera-frame{aspect-ratio:4/5;max-height:66dvh}}
 @media(prefers-reduced-motion:reduce){#qr-dialog .qr-target,#qr-dialog .qr-target::after{animation:none}}
+
+/* GB-22: neutral customer placeholder avatar (no official wallet logo). */
+.dash-profile img[data-default],#edit-avatar img[data-default]{object-fit:cover;padding:0;background:#f3eef2}

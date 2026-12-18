@@ -737,3 +737,22 @@ header.landscape-header .cloud-two{top:48%;opacity:.075;animation-duration:31s;a
 
 /* Compact 4-column video-reference icons; no oversized tile or SVG on narrow screens. */
 @media(max-width:540px){#services .grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:0;row-gap:clamp(16px,4vw,26px)}#services .gp-service{min-width:0;min-height:clamp(78px,19vw,112px);padding:0 1px;gap:8px;font-size:clamp(10px,2.7vw,14px);line-height:1.25}#services .gp-service i{width:clamp(48px,13.5vw,72px);height:clamp(48px,13.5vw,72px);border-radius:50%;background:#f7f7f7}#services .gp-service i svg{width:60%;height:60%;stroke-width:1.6}}
+
+/* GB-22: customer profile photo/placeholder in the home avatar circle (never the official wallet logo). */
+header.landscape-header .brand a.home-customer-avatar-link{display:block;flex:none;border-radius:50%;line-height:0;text-decoration:none}
+header.landscape-header .brand a.home-customer-avatar-link img{display:block;border-radius:50%;background:#fff;padding:0;object-fit:cover}
+header.landscape-header .brand a.home-customer-avatar-link img.is-placeholder{object-fit:cover;padding:0;background:#f3eef2}
+header.landscape-header .brand a.home-customer-avatar-link:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+/* GB-22: white content sheet overlaps the pink header so its rounded top corners show the pink behind them. */
+@media(max-width:540px){
+main{margin-top:-22px;background:transparent}
+#services{border-radius:22px 22px 0 0;margin-top:0;position:relative;z-index:2;background:#fff}
+}
+main{margin-top:-22px;background:transparent}
+#services{border-radius:22px 22px 0 0;position:relative;z-index:2}
+
+/* GB-22: remove horizontal overflow (offer card width:100% + side margins) that left a strip on the right edge. */
+html,body{overflow-x:hidden;max-width:100%}
+.shell{max-width:min(540px,100%)}
+.offer{width:auto;max-width:none}
