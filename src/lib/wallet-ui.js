@@ -1,3 +1,25 @@
+
+// Read the authenticated profile and the user's editable display name.
+// Never derive a customer name from the hostname or untrusted URL parameters.
+async function loadHomeCustomerName(){
+ const heading=$("home-customer-name");if(!heading)return;
+ const fallback=t("অতিথি","Guest");heading.textContent=fallback;
+ if(document.body.dataset.walletMode!=="manual")return;
+ try{
+  const response=await fetch("/app/control",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-GP":"1"},body:JSON.stringify({action:"wallet-profile"})});
+  if(!response.ok)return;
+  const data=await response.json();
+  const profileName=typeof data?.profile?.name==="string"?data.profile.name.trim():"";
+  let displayName="";
+  try{
+   const customResponse=await fetch("/app/control",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-GP":"1"},body:JSON.stringify({action:"wallet-customization"})});
+   if(customResponse.ok){const custom=await customResponse.json();displayName=typeof custom?.display?.display_name==="string"?custom.display.display_name.trim():"";}
+  }catch{}
+  heading.textContent=(displayName||profileName||fallback).slice(0,100);
+ }catch{heading.textContent=fallback;}
+}
+void loadHomeCustomerName();
+window.addEventListener("pageshow",()=>{void loadHomeCustomerName();});
 const $ = (id) => document.getElementById(id);
 const en = document.documentElement.lang === "en";
 const t = (bn, english) => (en ? english : bn);
