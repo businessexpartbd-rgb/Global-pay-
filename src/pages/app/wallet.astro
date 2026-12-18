@@ -108,7 +108,8 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button id="international-bank-back" type="button">{t('← ব্যাংক পরিবর্তন','← Change bank')}</button>
 <div id="international-bank-details"></div>
 <form id="international-transfer-form">
-<label>{t('পাঠানো অর্থের পরিমাণ','Amount sent')}<input name="amount" type="number" min="0.01" step="0.01" required/></label>
+<label id="international-amount-label">{t('পাঠানো অর্থের পরিমাণ','Amount sent')}<input name="amount" type="number" min="0.01" step="0.01" required/></label>
+<div id="international-conversion" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0" aria-live="polite"><div style="padding:12px;border:1px solid #eee;border-radius:12px"><small id="international-origin-label"></small><strong id="international-origin-value" style="display:block">—</strong></div><div style="padding:12px;border:1px solid #eee;border-radius:12px"><small>🇧🇩 BDT</small><strong id="international-bdt-value" style="display:block">—</strong></div></div>
 <p id="international-quote" aria-live="polite"></p>
 <label>{t('ব্যাংক ট্রান্সফার রেফারেন্স','Bank transfer reference')}<input name="reference" minlength="5" maxlength="100" autocomplete="off" required/></label>
 <button type="submit">{t('ট্রান্সফার যাচাইয়ের অনুরোধ','Submit transfer for verification')}</button>
