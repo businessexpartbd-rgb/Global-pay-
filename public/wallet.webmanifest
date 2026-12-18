@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "ওয়ালেট",
+  "short_name": "ওয়ালেট",
+  "description": "Wallet and payment services",
+  "lang": "bn-BD",
+  "dir": "auto",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen"
+  ],
+  "background_color": "#ffffff",
+  "theme_color": "#e2136e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/images/wallet-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/wallet-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/wallet-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

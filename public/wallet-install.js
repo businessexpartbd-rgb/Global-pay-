@@ -1,7 +1,10 @@
 (() => {
   if (!window.isSecureContext) return;
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/app-sw.js', {scope:'/app/', updateViaCache:'none'})
+    // wallet.globalpay.agency serves the wallet at "/" (outside /app/), so on that
+    // host control the whole origin; elsewhere keep the /app/ scope.
+    const walletHost = location.hostname === 'wallet.globalpay.agency';
+    navigator.serviceWorker.register('/app-sw.js', {scope: walletHost ? '/' : '/app/', updateViaCache:'none'})
       .catch(() => console.warn('Global Pay worker registration failed'));
   }
   const panels = document.querySelectorAll('[data-install-wallet]');

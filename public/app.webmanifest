@@ -6,11 +6,11 @@
   "lang": "bn-BD",
   "dir": "auto",
   "start_url": "/app/",
-  "scope": "/app/",
+  "scope": "/",
   "display": "standalone",
   "display_override": [
     "standalone",
-    "minimal-ui"
+    "fullscreen"
   ],
   "background_color": "#ffffff",
   "theme_color": "#e2136e",

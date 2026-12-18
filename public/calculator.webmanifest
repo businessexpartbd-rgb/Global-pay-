@@ -1,9 +1,14 @@
 {
+  "id": "/",
   "name": "Calculator",
   "short_name": "Calculator",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen"
+  ],
   "orientation": "portrait",
   "theme_color": "#0b0f17",
   "background_color": "#0b0f17",
