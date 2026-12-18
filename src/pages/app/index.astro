@@ -17,7 +17,7 @@ const services=[
  ['deposit','অ্যাড মানি','Add Money','ওয়ালেটে যোগ করার ডেমো পরিমাণ দিন।','Enter a demo top-up amount.'],
  ['bill','বিল পে','Pay Bill','বিদ্যুৎ বিলের নমুনা দেখুন।','Preview an electricity bill payment.'],
  ['savings','সঞ্চয়','Savings','সঞ্চয় সেবা এখনো চালু হয়নি।','Savings is not available yet.'],
- ['bank','ঋণ','Loans','লেনদেনভিত্তিক ঋণযোগ্যতা ও বিশেষ ঋণের শর্তাবলি দেখুন।','View transaction-based eligibility and special loan requirements.'],
+ ['bank','পে-লেটার','Pay Later','লেনদেনভিত্তিক ঋণযোগ্যতা ও বিশেষ ঋণের শর্তাবলি দেখুন।','View transaction-based eligibility and special loan requirements.'],
  ['wallet','ওয়ালেট','Wallet','এটি একটি ডেমো ব্যালেন্স।','This is a demo balance.'],
  ['shield','বীমা','Insurance','বীমা সেবা এখনো চালু হয়নি।','Insurance is not available yet.'],
  ['users','রেফারেল','Referral','একটি ডেমো রেফারেল রেকর্ড করুন।','Record a sample referral.'],
@@ -28,7 +28,7 @@ const services=[
  ['plane','ট্রাভেল','Travel','ভ্রমণ সেবা এখনো চালু হয়নি।','Travel services are not available yet.'],
  ['gift','অফার','Offers','এখন কোনো সক্রিয় অফার নেই। নতুন অফার এখানে দেখা যাবে।','No active offers. New offers will appear here.'],
  ['profile','প্রোফাইল','Profile','ডেমো অতিথি হিসেবে শুরু করুন। কোনো ব্যক্তিগত তথ্য লাগবে না।','Start as a demo guest. No personal details needed.']
-].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:id==='payment'?'qr':id==='profile'?'users':id}))
+].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:id==='payment'?'bag':id==='withdraw'?'cashout':id==='deposit'?'wallet':id==='bill'?'lightning':id==='bank'?'clockpay':id==='profile'?'users':id==='send'?'transfer':id}))
 let uploadedBanners:{slot:number,title:string,updated:number}[]=[];
 if(env.GP_WALLET_MODE==='manual')try{uploadedBanners=(await env.DB.prepare('SELECT slot,title,updated FROM gp_wallet_banners ORDER BY slot LIMIT 10').all()).results as typeof uploadedBanners}catch{}
 const slides=[
