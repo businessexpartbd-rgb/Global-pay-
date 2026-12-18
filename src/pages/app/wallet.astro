@@ -71,6 +71,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <footer class="auth-footer"><a href={en?"https://globalpay.agency/legal/terms/?lang=en":"https://globalpay.agency/legal/terms/"} target="_blank" rel="noopener noreferrer">{t('টার্মস অ্যান্ড কন্ডিশন','Terms & conditions')}</a><span>·</span><a href={en?"https://globalpay.agency/legal/privacy/?lang=en":"https://globalpay.agency/legal/privacy/"} target="_blank" rel="noopener noreferrer">{t('গোপনীয়তা নীতি','Privacy policy')}</a></footer>
 </section>
 <div id="wallet-panel" hidden>
+<section id="manual-wallet-messages" aria-label="Wallet notifications" style="padding:12px;margin:12px;border:1px solid #ddd;border-radius:12px" hidden><h3>{t("অ্যাডমিন বার্তা ও ক্রেডিট","Admin messages and credits")}</h3><div id="manual-wallet-message-list"></div></section>
 <div class="wallet-topbar" id="dashboard-identity">
  <div class="dash-identity">
   <button class="dash-profile" id="open-profile" type="button" aria-label={t('আমার প্রোফাইল','My profile')}><img id="header-avatar" src="/images/global-pay-nav.svg" alt="" width="56" height="56"/></button>
