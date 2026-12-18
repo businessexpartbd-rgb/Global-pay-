@@ -4,6 +4,9 @@ export function createLedgerAdmin({api,t,isActive}){
  const note=s=>$('ledger-status').textContent=s;
  const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
  let rev=0,tail,working=false,configured=false;
+ const providerNames={bkash:'bKash',nagad:'Nagad',rocket:'Rocket'};
+ const providerIcons={bkash:'/images/bkash.svg',nagad:'/images/nagad.png',rocket:'/images/rocket.svg'};
+ const addProviderIcon=(container,provider)=>{const path=providerIcons[provider];if(!path)return;const img=document.createElement('img');img.src=path;img.alt=providerNames[provider]||provider;img.width=32;img.height=32;img.loading='lazy';img.style.cssText='width:32px;height:32px;object-fit:contain;vertical-align:middle;margin-right:8px';img.onerror=()=>img.remove();container.prepend(img)};
  const names={deposit:t('জমা','Deposit'),internal:t('ওয়ালেট ট্রান্সফার','Wallet transfer'),external:t('বাহ্যিক পেমেন্ট','External payment'),recharge:t('রিচার্জ','Recharge')};
  const labels={pending:t('অপেক্ষমাণ','Pending'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('সম্পন্ন','Completed'),rejected:t('বাতিল','Rejected'),refunded:t('ফেরত','Refunded')};
  const actions={approve:t('প্রকৃত জমা যাচাই ও অনুমোদন','Verify actual deposit & approve'),reject:t('জমা বাতিল','Reject deposit'),claim:t('সেটেলমেন্ট শুরু (একবার)','Claim settlement (once)'),settle:t('প্রকৃত সেটেলমেন্ট নিশ্চিত','Confirm actual settlement'),refund:t('টাকা যায়নি যাচাই করে ফেরত','Verify no payout & refund')};
@@ -15,11 +18,12 @@ export function createLedgerAdmin({api,t,isActive}){
    const data=await api('ledger-list',{before});if(n!==rev||!isActive())return;
    configured=true;$('ledger-channel-form').hidden=false;
    if(!quiet)note('');
-   $('ledger-channels').replaceChildren(...data.providers.map(p=>{const row=el('p',p.provider+' · '+p.destination+' · '+(p.account_type==='unclassified'?t('ধরন নির্বাচন করুন','Set account type'):p.account_type==='agent'?t('এজেন্ট · ক্যাশ আউট','Agent · Cash Out'):t('পার্সোনাল · সেন্ড মানি','Personal · Send Money'))+' · '+(p.enabled&&p.account_type!=='unclassified'?t('চালু','Enabled'):t('বন্ধ','Disabled')));const copy=el('button',t('নম্বর কপি','Copy number'));copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.destination);note(t('নম্বর কপি হয়েছে।','Number copied.'))}catch{note(t('নম্বর কপি করা যায়নি।','Could not copy number.'))}};row.append(copy);const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;f.accountType.focus()};row.append(edit);return row}));
+   $('ledger-channels').replaceChildren(...data.providers.map(p=>{const row=el('p',p.provider+' · '+p.destination+' · '+(p.account_type==='unclassified'?t('ধরন নির্বাচন করুন','Set account type'):p.account_type==='agent'?t('এজেন্ট · ক্যাশ আউট','Agent · Cash Out'):t('পার্সোনাল · সেন্ড মানি','Personal · Send Money'))+' · '+(p.enabled&&p.account_type!=='unclassified'?t('চালু','Enabled'):t('বন্ধ','Disabled')));const copy=el('button',t('নম্বর কপি','Copy number'));copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.destination);note(t('নম্বর কপি হয়েছে।','Number copied.'))}catch{note(t('নম্বর কপি করা যায়নি।','Could not copy number.'))}};addProviderIcon(row,p.provider);row.append(copy);const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;f.accountType.focus()};row.append(edit);return row}));
    tail=data.orders.at(-1)?.seq;$('ledger-older').hidden=data.orders.length<50;
    $('ledger-orders').replaceChildren();
    for(const row of data.orders){
     const card=el('article','');card.append(el('strong',(names[row.kind]||row.kind)+' · ৳'+(row.amount/100).toFixed(2)+' · '+labels[row.status]));
+    addProviderIcon(card,row.provider);
     for(const line of ['#'+row.seq+' · '+row.id,row.provider+' · '+row.destination+(row.destination_type?' · '+row.destination_type:''),row.uid,row.review_ref||'',row.kind==='deposit'?row.sender+' · '+row.trx:row.plan])if(line)card.append(el('p',line));
     const options=row.kind==='deposit'&&row.status==='pending'?['approve','reject']:['external','recharge'].includes(row.kind)&&row.status==='pending'?['claim','refund']:row.status==='processing'?['settle','refund']:[];
     for(const action of options){
