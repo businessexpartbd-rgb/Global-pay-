@@ -102,6 +102,10 @@ export async function walletAuth(c){
    if(await limited('easy-signup-ip:'+ip,8,900000)||await limited('easy-signup-all',300,900000))return reply(429);
    if(await sql('SELECT uid FROM gp_wallet_profiles WHERE phone=?',phone).first())return reply(409,{code:'account_exists'});
    if(email&&await sql('SELECT uid FROM gp_wallet_recovery_emails WHERE email=?',email).first())return reply(409,{code:'email_exists'});
+   const referral=typeof b.referral==='string'?b.referral.trim().toUpperCase():'';
+   if(referral&&!/^[A-F0-9]{12}$/.test(referral))return reply(400,{code:'invalid_referral'});
+   const referrer=referral?await sql('SELECT uid FROM gp_wallet_referrals WHERE code=?',referral).first():null;
+   if(referral&&!referrer)return reply(400,{code:'invalid_referral'});
    const uid=crypto.randomUUID(),salt=random(),stored=await c.verifier(b.password,'wallet-v1',salt),enroll=await digest(random());
    const stmts=[
      sql('INSERT INTO gp_wallet_users VALUES(?,?,?,?)',uid,salt,stored,now),
@@ -109,6 +113,7 @@ export async function walletAuth(c){
      sql("INSERT INTO gp_wallet_enrollment(hash,phone,name,uid,session_hash,expires,verified) VALUES(?,?,?,NULL,'',?,1) ON CONFLICT(phone) DO UPDATE SET hash=excluded.hash,name=excluded.name,uid=NULL,session_hash='',sid='',expires=excluded.expires,verified=1,attempts=0",enroll,phone,name,now+600000),
      sql('INSERT INTO gp_wallet_profiles(uid,phone,name,phone_verified,terms_version,accepted) VALUES(?,?,?,0,?,?)',uid,phone,name,TERMS,now),
    ];
+   if(referrer)stmts.push(sql('INSERT INTO gp_referral_signups(referred_uid,referrer_uid,referral_code,created) VALUES(?,?,?,?)',uid,referrer.uid,referral,now));
    if(email)stmts.push(sql('INSERT INTO gp_wallet_recovery_emails(uid,email,updated) VALUES(?,?,?)',uid,email,now));
    try{await createSession(c,uid,stmts)}catch(e){if(/UNIQUE|verification_required|NOT NULL/.test(String(e)))return reply(409,{code:'account_exists'});throw e}
    if(c.push)await c.push();return reply(200,{id:uid,recoveryEmail:!!email});
