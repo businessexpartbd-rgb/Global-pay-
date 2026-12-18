@@ -26,7 +26,7 @@ export async function adminBank({b,sql,now,reply,hash,limited}){
  if(!idOK(b.id)||!["approve","reject","settle"].includes(b.decision)||!refOK(b.reference))return reply(400);
  const from=b.decision==="settle"?"approved":"pending",to=b.decision==="settle"?"settled":b.decision==="approve"?"approved":"rejected";
  try{
-  const row=b.decision==="settle"?await sql("UPDATE gp_bank_receipts SET status=?,settlement_ref=?,settled=?,reviewer=? WHERE id=? AND status=? RETURNING id,uid,bdt_paisa,status",to,b.reference.trim().toUpperCase(),now,hash,b.id,from).first():await sql("UPDATE gp_bank_receipts SET status=?,reviewed=?,reviewer=? WHERE id=? AND status=? RETURNING id,uid,bdt_paisa,status",to,now,hash,b.id,from).first();
+  const row=b.decision==="settle"?await sql("UPDATE gp_bank_receipts SET status=?,settlement_ref=?,settled=?,reviewer=? WHERE id=? AND status=? RETURNING id,uid,bdt_paisa,status",to,b.reference.trim().toUpperCase(),now,hash,b.id,from).first():await sql("UPDATE gp_bank_receipts SET status=?,reviewed=?,reviewer=?,approval_ref=? WHERE id=? AND status=? RETURNING id,uid,bdt_paisa,status",to,now,hash,b.decision==="approve"?b.reference.trim().toUpperCase():null,b.id,from).first();
   return row?reply(200,{receipt:row}):reply(409,{code:"already_processed"});
  }catch(e){if(/insufficient_balance|UNIQUE|constraint/i.test(String(e)))return reply(409,{code:"conflict_or_insufficient_balance"});throw e;}
 }
