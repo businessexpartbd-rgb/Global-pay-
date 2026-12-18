@@ -54,6 +54,12 @@ const services=[
  ['gift','অফার','Offers','এখন কোনো সক্রিয় অফার নেই। নতুন অফার এখানে দেখা যাবে।','No active offers. New offers will appear here.'],
  ['profile','প্রোফাইল','Profile','ডেমো অতিথি হিসেবে শুরু করুন। কোনো ব্যক্তিগত তথ্য লাগবে না।','Start as a demo guest. No personal details needed.']
 ].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:({send:'walletSend',mobile:'walletMobile',withdraw:'walletCash',payment:'walletBag',deposit:'walletAdd',bill:'walletBill',savings:'walletSavings',bank:'walletLater'} as Record<string,string>)[id]||id}))
+// Home service grid: the first 8 tiles are always visible; the rest appear under "আরও দেখুন".
+// Row 1: send, mobile recharge, cash out, international transfer. Row 2: add money, bill pay, payment, loans.
+// Savings is moved down into the expandable "আরও দেখুন" section.
+const internationalService={id:'international',name:t('আন্তর্জাতিক লেনদেন','International Transfer'),detail:t('বিদেশ থেকে টাকা যোগ করুন। দেশ ও ব্যাংক নির্বাচন করুন।','Add money from abroad. Choose a country and bank.'),icon:'internationalTransfer'}
+const serviceById=new Map(services.map(s=>[s.id,s]))
+const homeGrid=['send','mobile','withdraw','international','deposit','bill','payment','bank','wallet','shield','users','history','savings'].map(id=>id==='international'?internationalService:serviceById.get(id)!)
 let uploadedBanners:{slot:number,title:string,updated:number}[]=[];
 if(env.GP_WALLET_MODE==='manual')try{uploadedBanners=(await env.DB.prepare('SELECT slot,title,updated FROM gp_wallet_banners ORDER BY slot LIMIT 10').all()).results as typeof uploadedBanners}catch{}
 const slides=[
@@ -123,7 +129,7 @@ const slides=[
 
 <main>
 <section class="card" id="services" aria-label={t('সেবা','Services')}>
-<div class="grid">{services.slice(0,12).map(({id,name,icon},i)=>
+<div class="grid">{homeGrid.map(({id,name,icon},i)=>
 <button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>
 <button id="more" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
 </section>
@@ -178,6 +184,6 @@ const slides=[
 </section>
 <button id="gp-dialog-ok">{t('ঠিক আছে','Done')}</button>
 </dialog>
-<div hidden>{services.slice(16).map(({id,name,detail})=><span data-id={id} data-detail={detail}>{name}</span>)}</div>
+<div hidden><span data-id="international" data-detail={internationalService.detail}>{internationalService.name}</span>{services.slice(16).map(({id,name,detail})=><span data-id={id} data-detail={detail}>{name}</span>)}</div>
 <script src="../../lib/wallet-ui.js"></script>
 </body></html>

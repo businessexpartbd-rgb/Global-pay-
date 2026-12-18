@@ -41,3 +41,10 @@ GP_MOBILE_FIXTURE=1 node tests/ledger-worker.mjs
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every push to `main`.
+
+## Wallet home screen file
+
+- The live wallet home screen at `wallet.globalpay.agency/` (and `/app/`) is rendered by
+  **`src/pages/app/index.astro`** (service grid: `.gp-service` tiles, "আরও দেখুন" button).
+  `src/pages/app/wallet.astro` is the signed-in wallet dashboard at `/app/wallet/`, NOT the home screen.
+  Before editing any wallet screen, confirm which file renders it via `src/middleware.js`.
