@@ -762,6 +762,19 @@ body.unlocked { background: #fff6fa; color: #272134; overflow: auto; height: aut
 #ledger-orders article { padding: 12px 0; border-top: 1px solid #f4dce8; overflow-wrap: anywhere; }
 #ledger-audit p { overflow-wrap: anywhere; font-size: 12px; }
 #banner-admin-list img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; border-radius: 8px; }
+/* Wallet management: readable forms, durable saved-account cards, and no mobile overflow. */
+#panel, #panel section, #panel details, #panel form, #panel article { min-width:0; max-width:100%; box-sizing:border-box; }
+#panel form { display:grid; gap:12px; margin:12px 0 18px; }
+#panel form label { min-width:0; margin:0; font-weight:600; color:#352438; }
+#panel input, #panel select, #panel textarea { box-sizing:border-box; min-width:0; max-width:100%; }
+#panel :is(input,select,textarea,button,a):focus-visible { outline:3px solid #b30b58; outline-offset:2px; }
+#panel :is(#ledger-channels,#international-bank-list,#manual-credit-list,#bill-admin-billers) article { background:#fff9fc; border:1px solid #efd6e3; border-radius:14px; padding:14px; margin:10px 0; overflow-wrap:anywhere; }
+#panel :is(#ledger-channels,#international-bank-list) article strong { display:block; color:#42152e; font-size:15px; }
+#panel :is(#ledger-channels,#international-bank-list) article p { color:#493444; }
+#panel :is(#ledger-channel-feedback,#international-bank-status,#manual-balance-result,#manual-credit-status) { min-height:1.4em; color:#8e0b45; font-weight:600; overflow-wrap:anywhere; }
+#panel :is(#ledger-channel-save,#manual-credit-form button[type=submit],#international-bank-form button[type=submit]) { background:#b70b57; color:#fff; font-weight:700; }
+#panel .channel-enable { display:flex; align-items:center; gap:8px; }
+@media (max-width:390px) { #panel section { padding:12px; } #panel button { max-width:100%; white-space:normal; } #panel .admin-nav-grid { min-width:0; } }
 @media (max-width: 540px) { #stats { grid-template-columns: 1fr 1fr; } .admin-main { padding: 10px; } }
 </style>
 
