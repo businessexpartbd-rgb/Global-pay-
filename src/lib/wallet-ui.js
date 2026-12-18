@@ -273,6 +273,8 @@ function openPanel(id) {
       )
     : info.get(id)?.dataset.detail || "";
   $("result").textContent = id === "wallet" ? money(0) : "";
+  $("loan-terms").hidden = id !== "bank";
+  $("demo-note").hidden = id === "bank" || document.body.dataset.walletMode === "manual";
   if(id==="bank" && document.body.dataset.walletMode==="manual"){
     const currentGeneration=generation;
     $("result").textContent=t("ঋণযোগ্যতা যাচাই হচ্ছে…","Checking loan eligibility…");
