@@ -762,6 +762,13 @@ $("change-code-form").onsubmit = async (e) => {
   }
 };
 
+$("calculator-pin-form").onsubmit=async e=>{
+ e.preventDefault();const f=e.currentTarget.elements,msg=$("calculator-pin-status");msg.textContent="";
+ if(f.newCode.value!==f.confirmCode.value){msg.textContent=t("কোড দুটি মিলছে না।","PINs do not match.");return}
+ try{await api("owner-change-calculator-code",{currentCode:f.currentCode.value,newCode:f.newCode.value,confirmCode:f.confirmCode.value});e.currentTarget.reset();msg.textContent=t("ক্যালকুলেটর কোড পরিবর্তন হয়েছে।","Calculator PIN updated.");}
+ catch(err){msg.textContent=err.status===401?t("বর্তমান ক্যালকুলেটর কোড ভুল।","Incorrect current calculator PIN."):t("কোড পরিবর্তন করা যায়নি।","Could not change calculator PIN.");}
+};
+
 $("change-email-form").onsubmit = async (e) => {
   e.preventDefault();
   secMessage("");
