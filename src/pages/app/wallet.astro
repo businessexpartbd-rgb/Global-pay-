@@ -86,11 +86,11 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <section class="dash-actions">
 <h2>{t('লেনদেন করুন','Make a transaction')}</h2>
 <div class="choices">
+<button id="open-international-transfer" type="button"><span class="service-symbol"><Icon name="globe"/></span><span>{t('আন্তর্জাতিক ট্রান্সফার','International Transfer')}</span></button>
 {[['internal','send',t('টাকা পাঠান','Send money')],['recharge','mobile',t('মোবাইল রিচার্জ','Mobile recharge')],['external','withdraw',t('বাহ্যিক ট্রান্সফার','External transfer')]].map(([mode,icon,label])=><button data-mode={mode} type="button"><span class="service-symbol"><Icon name={icon}/></span><span>{label}</span></button>)}
-<button id="open-international-transfer" type="button"><span class="service-symbol"><Icon name="globe"/></span><span>{t('বিদেশ থেকে টাকা','International Add Money')}</span></button>
-<button id="open-bill-pay" type="button"><span class="service-symbol"><Icon name="bill"/></span><span>{t('বিল পে','Bill Pay')}</span></button>
 <button data-mode="deposit" type="button"><span class="service-symbol"><Icon name="deposit"/></span><span>{t('অ্যাড মানি','Add money')}</span></button>
-{[['bank',t('ঋণ','Loans')]].map(([icon,label])=><button type="button" disabled><span class="service-symbol"><Icon name={icon}/></span><span>{label}</span><small>{t('চালু হয়নি','Unavailable')}</small></button>)}
+<button id="open-bill-pay" type="button"><span class="service-symbol"><Icon name="bill"/></span><span>{t('বিল পে','Bill Pay')}</span></button>
+<button id="dashboard-payment" type="button"><span class="service-symbol"><Icon name="qr"/></span><span>{t('পেমেন্ট','Payment')}</span></button>
 </div>
 <details class="dash-more"><summary>{t('আরও সেবা','More services')}</summary><div class="choices disabled-services">
 <div><span class="service-symbol"><Icon name="savings"/></span><span>{t('সঞ্চয়','Savings')}</span><small>{t('এখনো চালু হয়নি','Not available')}</small></div>
