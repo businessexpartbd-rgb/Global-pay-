@@ -158,7 +158,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  if(await limited('wallet-owner:'+hash,120,60000))return reply(429);
  const a=b.action;
  if(['ledger-bill-list','ledger-bill-biller','ledger-bill-review'].includes(a))return billAdmin({b,sql,now,reply,hash,limited});
- if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message'].includes(a))return manualAdmin({b,sql,now,reply,hash,limited});
+ if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message','ledger-manual-balance'].includes(a))return manualAdmin({b,sql,now,reply,hash,limited});
  if(['ledger-bank-rates','ledger-bank-rate-save','ledger-bank-receipts','ledger-bank-review'].includes(a))return adminBank({b,sql,now,reply,hash,limited});
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
  if(['ledger-banners','ledger-banner-save','ledger-banner-delete'].includes(a))return ownerBanners({b,sql,hash,now,reply});
