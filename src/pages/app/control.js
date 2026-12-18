@@ -6,8 +6,15 @@ import {
 import { customerLedger, ownerLedger } from "../../lib/ledger.js";
 import initialSchema from "../../../migrations/0001_wallet_console.sql?raw";
 import { walletOrigin } from "../../lib/wallet-origin.js";
+import {
+  emailConfigured,
+  normalizeEmail,
+  sendEmail,
+  OTP_TTL_MS,
+} from "../../lib/wallet-email.js";
 import { env } from "cloudflare:workers";
 import { notify, allowed } from "../../lib/wallet-push.js";
+
 const bytes = (s) => new TextEncoder().encode(s);
 const hex = (b) =>
   Array.from(new Uint8Array(b), (n) => n.toString(16).padStart(2, "0")).join(
@@ -16,7 +23,19 @@ const hex = (b) =>
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const digest = async (s) =>
   hex(await crypto.subtle.digest("SHA-256", bytes(s)));
-const equal = (a, b) => crypto.subtle.timingSafeEqual(bytes(a), bytes(b));
+const equal = (a, b) =>
+  a.length === b.length && crypto.subtle.timingSafeEqual(bytes(a), bytes(b));
+const sixDigit = () => {
+  const buf = new Uint32Array(1),
+    limit = Math.floor(0x100000000 / 1000000) * 1000000;
+  let n;
+  do {
+    crypto.getRandomValues(buf);
+    n = buf[0];
+  } while (n >= limit);
+  return String(n % 1000000).padStart(6, "0");
+};
+
 async function verifier(password, pattern, salt) {
   let material = bytes(JSON.stringify([password, pattern]));
   // Workers caps iterations per invocation.
@@ -41,6 +60,38 @@ async function verifier(password, pattern, salt) {
   }
   return hex(material);
 }
+
+async function verifyOwnerCode(code, owner) {
+  if (!owner || typeof code !== "string" || code.length < 5 || code.length > 128)
+    return false;
+  const v2 = await verifier(code, "calc-v2", owner.salt);
+  if (equal(v2, owner.verifier)) return true;
+  const v1 = await verifier(code, "12369", owner.salt);
+  return equal(v1, owner.verifier);
+}
+
+function adminVerifyEmail(code) {
+  const safeCode = String(code).replace(/[^0-9]/g, "");
+  const subject =
+    "Global Pay · অ্যাডমিন ইমেইল যাচাই কোড / Admin email verification: " +
+    safeCode;
+  const text = [
+    "Global Pay Admin",
+    "",
+    "আপনার অ্যাডমিন ইমেইল যাচাইয়ের ৬ সংখ্যার কোড:",
+    safeCode,
+    "",
+    "এই কোডটির মেয়াদ ৫ মিনিট।",
+    "---",
+    "Your 6-digit admin email verification code:",
+    safeCode,
+    "",
+    "This code expires in 5 minutes.",
+  ].join("\n");
+  const html = `<!doctype html><html lang="bn"><meta charset="utf-8"><body style="margin:0;padding:24px;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;"><div style="max-width:460px;margin:auto;background:#1e293b;border-radius:16px;padding:28px;border:1px solid #334155;"><h2 style="margin:0 0 12px;color:#34d399;">Global Pay · ইমেইল যাচাই</h2><p style="margin:0 0 16px;color:#cbd5e1;">আপনার অ্যাডমিন ইমেইল যাচাই করতে নিচের ৬ সংখ্যার কোডটি ব্যবহার করুন (মেয়াদ ৫ মিনিট):</p><div style="background:#0f172a;border:2px dashed #10b981;border-radius:12px;padding:16px;text-align:center;font-family:monospace;font-size:36px;letter-spacing:10px;color:#6ee7b7;font-weight:700;">${safeCode}</div><p style="margin:16px 0 0;font-size:13px;color:#94a3b8;">Your 6-digit admin email verification code. Expires in 5 minutes.</p></div></body></html>`;
+  return { subject, text, html };
+}
+
 const reply = (status, data = {}) =>
   Response.json(data, {
     status,
@@ -50,9 +101,11 @@ const reply = (status, data = {}) =>
       "Cross-Origin-Resource-Policy": "same-origin",
     },
   });
+
 const admin = "__Host-gp-console",
   guest = "__Host-gp-demo",
-  life = 34560000;
+  life = 90 * 86400; // 90-day persistent admin session
+
 export async function POST({ request, cookies, locals }) {
   try {
     if (
@@ -61,25 +114,38 @@ export async function POST({ request, cookies, locals }) {
       request.headers.get("x-gp") !== "1"
     )
       return reply(403);
-    const maxBody=196608;
-    if (Number(request.headers.get("content-length")) > maxBody) return reply(413);
-    const reader=request.body?.getReader();
-    if(!reader)return reply(400);
-    const decoder=new TextDecoder();let raw="",received=0;
-    for(;;){const {done,value}=await reader.read();if(done)break;received+=value.byteLength;if(received>maxBody){await reader.cancel();return reply(413)}raw+=decoder.decode(value,{stream:true})}
-    raw+=decoder.decode();
+    const maxBody = 196608;
+    if (Number(request.headers.get("content-length")) > maxBody)
+      return reply(413);
+    const reader = request.body?.getReader();
+    if (!reader) return reply(400);
+    const decoder = new TextDecoder();
+    let raw = "",
+      received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > maxBody) {
+        await reader.cancel();
+        return reply(413);
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
     const b = JSON.parse(raw),
       now = Date.now(),
       db = env.DB;
     const sql = (q, ...args) => db.prepare(q).bind(...args);
-    const cookie = (name, value) =>
+    const cookie = (name, value, sameSite = "strict") =>
       cookies.set(name, value, {
         secure: true,
         httpOnly: true,
-        sameSite: "strict",
+        sameSite,
         path: "/",
         maxAge: value ? life : 0,
       });
+    const adminCookie = (value) => cookie(admin, value, "lax");
     const log = (kind, actor = "owner", amount = null) =>
       sql(
         "INSERT INTO gp_events(created,kind,actor,amount) VALUES(?,?,?,?)",
@@ -99,7 +165,6 @@ export async function POST({ request, cookies, locals }) {
       const row = await hit().catch(async (error) => {
         if (!/no such table: (?:main\.)?gp_limits\b/i.test(String(error)))
           throw error;
-        // Only bootstrap the static, additive v1 migration. Keep trigger bodies intact.
         const statements = initialSchema.trim().split(/;\s*(?=CREATE )/);
         await db.batch(statements.map((statement) => db.prepare(statement)));
         return hit();
@@ -115,10 +180,39 @@ export async function POST({ request, cookies, locals }) {
       else await job;
     };
     const a = b.action;
-    if(received>32768&&!["wallet-display-save","ledger-banner-save"].includes(a))return reply(413);
-    if(raw.length>4096 && !["wallet-passkey-register","wallet-passkey-login","wallet-display-save","ledger-banner-save"].includes(a))return reply(413);
+    if (
+      received > 32768 &&
+      !["wallet-display-save", "ledger-banner-save"].includes(a)
+    )
+      return reply(413);
+    if (
+      raw.length > 4096 &&
+      ![
+        "wallet-passkey-register",
+        "wallet-passkey-login",
+        "wallet-display-save",
+        "ledger-banner-save",
+      ].includes(a)
+    )
+      return reply(413);
     if (typeof a === "string" && a.startsWith("wallet-"))
-      return await customerLedger({b,env,sql,db,cookies,now,reply,digest,random,verifier,equal,limited,ip,push,request});
+      return await customerLedger({
+        b,
+        env,
+        sql,
+        db,
+        cookies,
+        now,
+        reply,
+        digest,
+        random,
+        verifier,
+        equal,
+        limited,
+        ip,
+        push,
+        request,
+      });
 
     if (["demo", "submit", "mine"].includes(a)) {
       if (await limited("demo" + ip, 20, 60000)) return reply(429);
@@ -161,92 +255,113 @@ export async function POST({ request, cookies, locals }) {
       await push();
       return reply(200);
     }
-    if (a === "unlock") {
+
+    // 3D Calculator stealth unlock endpoint
+    if (a === "calc-unlock") {
+      const code = typeof b.code === "string" ? b.code : "";
+      if (code.length < 5 || code.length > 128)
+        return reply(200, { state: "none" });
       if (
-        (await limited("dots" + ip, 8, 900000)) ||
-        (await limited("dots-all", 120, 900000))
+        (await limited("calc-unlock:" + ip, 30, 900000)) ||
+        (await limited("calc-unlock-all", 300, 900000))
       )
         return reply(429);
-      if (
-        typeof b.pattern !== "string" ||
-        b.pattern !== "12369"
-      )
-        return reply(400);
-      const owner = await sql(
-        "SELECT salt,gate FROM gp_owner WHERE id=1",
-      ).first();
-      if (owner && !equal(await digest(owner.salt + b.pattern), owner.gate))
-        return reply(401);
-      return reply(200, { setup: !owner });
+      const owner = await sql("SELECT * FROM gp_owner WHERE id=1").first();
+      if (!owner) {
+        if (code === "12345") return reply(200, { state: "setup" });
+        return reply(200, { state: "none" });
+      }
+      if (await verifyOwnerCode(code, owner)) {
+        const existingSid = cookies.get(admin)?.value;
+        if (existingSid) {
+          const existingHash = await digest(existingSid);
+          const existingSession = await sql(
+            "SELECT hash FROM gp_sessions WHERE hash=? AND expires>?",
+            existingHash,
+            now,
+          ).first();
+          if (existingSession) {
+            await sql(
+              "UPDATE gp_sessions SET expires=? WHERE hash=?",
+              now + life * 1000,
+              existingHash,
+            ).run();
+            adminCookie(existingSid);
+            return reply(200, { state: "unlocked", session: "existing" });
+          }
+        }
+        const id = random();
+        await db.batch([
+          sql("DELETE FROM gp_limits WHERE expires<?", now),
+          sql("DELETE FROM gp_guests WHERE expires<?", now),
+          sql("DELETE FROM gp_sessions WHERE expires<?", now),
+          sql(
+            "INSERT INTO gp_sessions(hash,expires) VALUES(?,?)",
+            await digest(id),
+            now + life * 1000,
+          ),
+          log("signin"),
+        ]);
+        adminCookie(id);
+        return reply(200, { state: "unlocked", session: "new" });
+      }
+      if (code === "12345" && !b.fromModal) {
+        return reply(200, { state: "passcode" });
+      }
+      if (b.fromModal) {
+        await log("denied", "unknown").run();
+        return reply(401, { state: "denied" });
+      }
+      return reply(200, { state: "none" });
     }
-    if (a === "signin" || a === "setup") {
+
+    // First-time Admin Sign-up (email + confirmEmail, code + confirmCode, min 6 chars)
+    if (a === "setup") {
       if (
-        (await limited("auth" + ip, 6, 900000)) ||
+        (await limited("auth" + ip, 10, 900000)) ||
         (await limited("global", 80, 900000))
       )
         return reply(429);
-      const { password, pattern, confirm } = b,
-        email = String(b.email || "")
-          .trim()
-          .toLowerCase();
+      const email = normalizeEmail(b.email),
+        confirmEmail = normalizeEmail(b.confirmEmail),
+        code = typeof b.code === "string" ? b.code : "",
+        confirmCode = typeof b.confirmCode === "string" ? b.confirmCode : "";
       if (
-        !/^.{1,254}$/.test(email) ||
-        !/^\S+@\S+\.\S+$/.test(email) ||
-        typeof password !== "string" ||
-        password.length < 5 ||
-        password.length > 128 ||
-        typeof pattern !== "string" ||
-        pattern !== "12369"
+        !email ||
+        email !== confirmEmail ||
+        code.length < 6 ||
+        code.length > 128 ||
+        code !== confirmCode
       )
-        return reply(400);
-      const owner = await sql("SELECT * FROM gp_owner WHERE id=1").first();
-      const changes = [];
-      if (a === "setup") {
-        if (
-          owner ||
-          password !== confirm
-        )
-          return reply(403);
-        // First-time setup needs no setup key: it sits behind the secret game
-        // pattern, and gp_owner (id=1 primary key) allows only one owner ever.
-        const salt = random();
-        changes.push(
-          sql(
-            "INSERT INTO gp_owner VALUES(1,?,?,?,?)",
-            email,
-            salt,
-            await verifier(password, pattern, salt),
-            await digest(salt + pattern),
-          ),
-        );
-      } else if (
-        !owner ||
-        !equal(await verifier(password, pattern, owner.salt), owner.verifier) ||
-        owner.email !== email
-      ) {
-        await log("denied", "unknown").run();
-        return reply(401);
-      }
-      const id = random();
+        return reply(400, { code: "invalid_details" });
+      const owner = await sql("SELECT id FROM gp_owner WHERE id=1").first();
+      if (owner) return reply(403, { code: "already_setup" });
+      const salt = random(),
+        v = await verifier(code, "calc-v2", salt),
+        gate = await digest(salt + "12345"),
+        id = random();
       await db.batch([
-        ...changes,
-        sql("DELETE FROM gp_limits WHERE expires<?", now),
-        sql("DELETE FROM gp_guests WHERE expires<?", now),
         sql(
-          "DELETE FROM gp_sessions WHERE expires<? OR hash=?",
-          now,
-          await digest(cookies.get(admin)?.value || ""),
+          "INSERT INTO gp_owner(id,email,salt,verifier,gate,email_verified) VALUES(1,?,?,?,?,0)",
+          email,
+          salt,
+          v,
+          gate,
         ),
+        sql("DELETE FROM gp_limits WHERE expires<?", now),
+        sql("DELETE FROM gp_sessions WHERE expires<?", now),
         sql(
           "INSERT INTO gp_sessions(hash,expires) VALUES(?,?)",
           await digest(id),
           now + life * 1000,
         ),
-        log(a),
+        log("setup"),
       ]);
-      cookie(admin, id);
-      return reply(200);
+      adminCookie(id);
+      return reply(200, { ok: true, email });
     }
+
+    // Authenticated admin session check
     const sid = cookies.get(admin)?.value;
     if (!sid) return reply(401);
     const hash = await digest(sid);
@@ -256,8 +371,116 @@ export async function POST({ request, cookies, locals }) {
       now,
     ).first();
     if (!session) return reply(401);
+
     if (typeof a === "string" && a.startsWith("ledger-"))
-      return await ownerLedger({b,env,sql,db,now,reply,hash,limited});
+      return await ownerLedger({ b, env, sql, db, now, reply, hash, limited });
+
+    // Owner account & security settings (change code, change email, verify email)
+    if (a === "owner-change-code") {
+      if (await limited("owner-sec:" + hash, 10, 900000)) return reply(429);
+      const currentCode = typeof b.currentCode === "string" ? b.currentCode : "",
+        newCode = typeof b.newCode === "string" ? b.newCode : "",
+        confirmCode = typeof b.confirmCode === "string" ? b.confirmCode : "";
+      if (newCode.length < 6 || newCode.length > 128 || newCode !== confirmCode)
+        return reply(400, { code: "invalid_code" });
+      const owner = await sql("SELECT * FROM gp_owner WHERE id=1").first();
+      if (!(await verifyOwnerCode(currentCode, owner)))
+        return reply(401, { code: "wrong_code" });
+      const salt = random(),
+        v = await verifier(newCode, "calc-v2", salt),
+        gate = await digest(salt + "12345");
+      await sql(
+        "UPDATE gp_owner SET salt=?,verifier=?,gate=? WHERE id=1",
+        salt,
+        v,
+        gate,
+      ).run();
+      return reply(200, { ok: true });
+    }
+
+    if (a === "owner-change-email") {
+      if (await limited("owner-sec:" + hash, 10, 900000)) return reply(429);
+      const currentCode = typeof b.currentCode === "string" ? b.currentCode : "",
+        newEmail = normalizeEmail(b.newEmail),
+        confirmEmail = normalizeEmail(b.confirmEmail);
+      if (!newEmail || newEmail !== confirmEmail)
+        return reply(400, { code: "invalid_email" });
+      const owner = await sql("SELECT * FROM gp_owner WHERE id=1").first();
+      if (!(await verifyOwnerCode(currentCode, owner)))
+        return reply(401, { code: "wrong_code" });
+      await db.batch([
+        sql(
+          "UPDATE gp_owner SET email=?,email_verified=0 WHERE id=1",
+          newEmail,
+        ),
+        sql("UPDATE gp_owner_otp SET consumed=1 WHERE consumed=0"),
+      ]);
+      return reply(200, { ok: true, email: newEmail, emailVerified: false });
+    }
+
+    if (a === "owner-email-send-otp") {
+      if (await limited("owner-otp:" + hash, 5, 900000)) return reply(429);
+      if (!emailConfigured(env)) return reply(503, { code: "email_unavailable" });
+      const owner = await sql(
+        "SELECT email,email_verified FROM gp_owner WHERE id=1",
+      ).first();
+      if (!owner) return reply(404);
+      const otpId = crypto.randomUUID(),
+        salt = random(),
+        code = sixDigit(),
+        codeHash = await digest(salt + ":" + code);
+      await db.batch([
+        sql("DELETE FROM gp_owner_otp WHERE expires<=?", now - 86400000),
+        sql("UPDATE gp_owner_otp SET consumed=1 WHERE consumed=0"),
+        sql(
+          "INSERT INTO gp_owner_otp(id,email,salt,code_hash,created,expires) VALUES(?,?,?,?,?,?)",
+          otpId,
+          owner.email,
+          salt,
+          codeHash,
+          now,
+          now + OTP_TTL_MS,
+        ),
+      ]);
+      const sent = await sendEmail(env, owner.email, adminVerifyEmail(code));
+      if (!sent) {
+        await sql("DELETE FROM gp_owner_otp WHERE id=?", otpId).run();
+        return reply(503, { code: "email_unavailable" });
+      }
+      return reply(200, {
+        sent: true,
+        email: owner.email,
+        expiresIn: OTP_TTL_MS / 1000,
+      });
+    }
+
+    if (a === "owner-email-verify-otp") {
+      if (await limited("owner-verify:" + hash, 10, 900000)) return reply(429);
+      const code = String(b.code || "").trim().replace(/[^0-9]/g, "");
+      if (code.length !== 6) return reply(400, { code: "invalid_otp" });
+      const owner = await sql("SELECT email FROM gp_owner WHERE id=1").first();
+      if (!owner) return reply(404);
+      const row = await sql(
+        "SELECT * FROM gp_owner_otp WHERE email=? AND consumed=0 AND expires>? ORDER BY created DESC LIMIT 1",
+        owner.email,
+        now,
+      ).first();
+      if (!row || row.attempts >= 5) return reply(401, { code: "otp_expired" });
+      const expected = await digest(row.salt + ":" + code);
+      if (!equal(expected, row.code_hash)) {
+        await sql(
+          "UPDATE gp_owner_otp SET attempts=attempts+1 WHERE id=?",
+          row.id,
+        ).run();
+        return reply(401, { code: "wrong_otp" });
+      }
+      await db.batch([
+        sql("UPDATE gp_owner_otp SET consumed=1 WHERE id=?", row.id),
+        sql("UPDATE gp_owner SET email_verified=1 WHERE id=1"),
+      ]);
+      return reply(200, { verified: true });
+    }
+
     if (a === "logout" || a === "revoke") {
       await db.batch([
         a === "logout"
@@ -265,9 +488,10 @@ export async function POST({ request, cookies, locals }) {
           : db.prepare("DELETE FROM gp_sessions"),
         log(a),
       ]);
-      cookie(admin, "");
+      adminCookie("");
       return reply(200);
     }
+
     if (a === "subscribe") {
       if (
         b.endpoint !== null &&
@@ -291,6 +515,7 @@ export async function POST({ request, cookies, locals }) {
       ]);
       return reply(200);
     }
+
     if (["requests", "decide", "pending", "delivered", "read"].includes(a))
       await ensureRequests(db);
     if (a === "requests" || a === "decide") {
@@ -298,31 +523,45 @@ export async function POST({ request, cookies, locals }) {
         return reply(429);
       return await ownerRequests({ b, sql, hash, now, reply });
     }
+
     const top = async () =>
       (
         await db
           .prepare("SELECT coalesce(max(id),0) AS id FROM gp_events")
           .first()
       ).id;
+
     if (a === "read" || a === "delivered") {
-      if (!Number.isSafeInteger(b.id) || b.id < 0 || b.id > (await top()))
-        return reply(400);
+      const eventId = Number.isSafeInteger(b.id) ? b.id : 0;
+      if (eventId < 0 || eventId > (await top())) return reply(400);
       if (Number.isSafeInteger(b.requestSeq) && b.requestSeq > 0)
         await sql(
           "INSERT INTO gp_request_cursor(session,delivered) SELECT ?,seq FROM gp_requests WHERE seq=? ON CONFLICT(session) DO UPDATE SET delivered=max(delivered,excluded.delivered)",
           hash,
           b.requestSeq,
         ).run();
-      await sql(
-        a === "read"
-          ? "UPDATE gp_sessions SET seen=max(seen,?),delivered=max(delivered,?) WHERE hash=?"
-          : "UPDATE gp_sessions SET delivered=max(delivered,?,?) WHERE hash=?",
-        b.id,
-        b.id,
-        hash,
-      ).run();
+      if (Number.isSafeInteger(b.notifId) && b.notifId > 0)
+        await sql(
+          a === "read"
+            ? "INSERT INTO gp_notif_cursor(session,seen,delivered) VALUES(?,?,?) ON CONFLICT(session) DO UPDATE SET seen=max(seen,excluded.seen),delivered=max(delivered,excluded.delivered)"
+            : "INSERT INTO gp_notif_cursor(session,seen,delivered) VALUES(?,0,?) ON CONFLICT(session) DO UPDATE SET delivered=max(delivered,excluded.delivered)",
+          hash,
+          ...(a === "read" ? [b.notifId, b.notifId] : [b.notifId]),
+        )
+          .run()
+          .catch(() => {});
+      if (eventId > 0)
+        await sql(
+          a === "read"
+            ? "UPDATE gp_sessions SET seen=max(seen,?),delivered=max(delivered,?) WHERE hash=?"
+            : "UPDATE gp_sessions SET delivered=max(delivered,?,?) WHERE hash=?",
+          eventId,
+          eventId,
+          hash,
+        ).run();
       return reply(200);
     }
+
     if (a === "pending") {
       const row = await sql(
         "SELECT count(*) AS total,max(id) AS id FROM gp_events WHERE id>? AND kind IN ('login','deposit','withdrawal','referral')",
@@ -332,37 +571,77 @@ export async function POST({ request, cookies, locals }) {
         "SELECT count(*) AS n,max(seq) AS seq FROM gp_requests WHERE seq>coalesce((SELECT delivered FROM gp_request_cursor WHERE session=?),0)",
         hash,
       ).first();
+      const notif = await sql(
+        "SELECT count(*) AS n,max(id) AS id FROM gp_admin_notifications WHERE id>coalesce((SELECT delivered FROM gp_notif_cursor WHERE session=?),0)",
+        hash,
+      )
+        .first()
+        .catch(() => ({ n: 0, id: 0 }));
+      const latestNotif =
+        notif && notif.n > 0
+          ? await sql(
+              "SELECT id,kind,title,detail,amount FROM gp_admin_notifications ORDER BY id DESC LIMIT 1",
+            )
+              .first()
+              .catch(() => null)
+          : null;
       return reply(200, {
         total: row.total + newer.n,
         id: row.id || session.delivered,
         requestSeq: newer.seq,
+        notifCount: notif?.n || 0,
+        notifId: notif?.id || 0,
+        latestNotif,
         lang: session.lang,
       });
     }
+
     if (a !== "feed") return reply(400);
     const before = Number.isSafeInteger(b.before)
       ? b.before
       : Number.MAX_SAFE_INTEGER;
-    const [rows, stats, unread] = await db.batch([
+    const [rows, stats, unread, owner] = await db.batch([
       sql(
         "SELECT * FROM gp_events WHERE id<? ORDER BY id DESC LIMIT 50",
         before,
       ),
       db.prepare("SELECT kind,count(*) AS n FROM gp_events GROUP BY kind"),
       sql("SELECT count(*) AS n FROM gp_events WHERE id>?", session.seen),
+      db.prepare("SELECT email,email_verified FROM gp_owner WHERE id=1"),
     ]);
+    let notifications = [],
+      notifUnread = 0;
+    try {
+      const [nRows, nUnread] = await db.batch([
+        db.prepare(
+          "SELECT id,created,kind,title,detail,amount,actor FROM gp_admin_notifications ORDER BY id DESC LIMIT 30",
+        ),
+        sql(
+          "SELECT count(*) AS n FROM gp_admin_notifications WHERE id>coalesce((SELECT seen FROM gp_notif_cursor WHERE session=?),0)",
+          hash,
+        ),
+      ]);
+      notifications = nRows.results || [];
+      notifUnread = nUnread.results?.[0]?.n || 0;
+    } catch {}
     if (session.expires < now + (life - 86400) * 1000) {
       await sql(
         "UPDATE gp_sessions SET expires=? WHERE hash=?",
         now + life * 1000,
         hash,
       ).run();
-      cookie(admin, sid);
+      adminCookie(sid);
     }
+    const ownerRow = owner.results?.[0];
     return reply(200, {
       rows: rows.results,
       stats: stats.results,
       unread: unread.results[0].n,
+      notifications,
+      notifUnread,
+      owner: ownerRow
+        ? { email: ownerRow.email, emailVerified: !!ownerRow.email_verified }
+        : null,
       subscribed: !!session.endpoint,
       key: env.GP_VAPID_JWK ? env.GP_VAPID_PUBLIC : null,
     });

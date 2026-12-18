@@ -1,1 +1,24 @@
-{"name":"Tile Match","short_name":"Global Pay","start_url":"/app/console/","scope":"/app/console/","display":"standalone","theme_color":"#c20e5e","background_color":"#fff0f6","icons":[{"src":"/global-pay-favicon.png","sizes":"any","type":"image/png"}]}
+{
+  "name": "Calculator",
+  "short_name": "Calculator",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0b0f17",
+  "background_color": "#0b0f17",
+  "icons": [
+    {
+      "src": "/images/calc-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/calc-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

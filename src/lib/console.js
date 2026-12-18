@@ -1,8 +1,11 @@
+import { createLedgerAdmin } from "./ledger-admin.js";
+import { record, summary } from "./request-view.js";
+
 const en = document.documentElement.lang === "en";
 const t = (bn, english) => (en ? english : bn);
 const $ = (id) => document.getElementById(id);
-const form = $("access"),
-  fields = form.querySelector("fieldset");
+const number = (n) => Number(n || 0).toLocaleString(en ? "en" : "bn");
+
 const labels = {
   login: t("লগইন", "Logins"),
   deposit: t("ডিপোজিট", "Deposits"),
@@ -14,63 +17,82 @@ const labels = {
   logout: t("লগআউট", "Sign out"),
   revoke: t("সেশন বাতিল", "Sessions revoked"),
 };
-const SECRET = "12369";
-let setupMode = false,
-  moves = 0,
-  unlocking = false,
-  pattern = "",
-  last = 0,
-  topId = 0,
-  active = false,
-  key,
+
+const notifLabels = {
+  registration: t("নতুন রেজিস্ট্রেশন", "New Registration"),
+  deposit: t("ডিপোজিট", "Deposit"),
+  external: t("উত্তোলন", "Withdrawal"),
+  recharge: t("রিচার্জ", "Recharge"),
+  internal: t("সেন্ড মানি", "Internal Transfer"),
+  other: t("কার্যক্রম", "Activity"),
+};
+
+let active = false,
+  key = null,
   subscribed = false,
   busy = false,
-  version = 0;
-import { createLedgerAdmin } from "./ledger-admin.js";
-const ledgerAdmin=createLedgerAdmin({api,t,isActive:()=>active});
-const message = (text) => ($("status").textContent = text);
-function reset() {
-  pattern = "";
-  $("game").hidden = false;
-  form.hidden = true;
-  form.reset();
-  moves = 0;
-  unlocking = false;
-  $("move-count").textContent = number(0);
-  for (const dot of document.querySelectorAll("[data-dot]")) {
-    dot.disabled = false;
-    dot.classList.remove("tap");
-  }
+  version = 0,
+  last = 0,
+  topId = 0,
+  topNotifId = 0,
+  revision = 0,
+  before,
+  tail;
+
+const swUrl =
+  location.pathname.startsWith("/app/console") &&
+  location.hostname !== "admin.globalpay.agency"
+    ? "/app/console/sw.js"
+    : "/calc-sw.js";
+const swScope =
+  location.pathname.startsWith("/app/console") &&
+  location.hostname !== "admin.globalpay.agency"
+    ? "/app/console/"
+    : "/";
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register(swUrl, { scope: swScope }).catch(() => {});
 }
-function lock() {
-  version++;
-  active = false;
-  ledgerAdmin.lock();
-  $("queue").replaceChildren();
-  before = undefined;
-  $("panel").hidden = true;
-  $("stats").replaceChildren();
-  $("rows").replaceChildren();
-  reset();
-}
+
+const ledgerAdmin = createLedgerAdmin({ api, t, isActive: () => active });
+const message = (text) => {
+  const el = $("status");
+  if (el) el.textContent = text;
+};
+const secMessage = (text) => {
+  const el = $("sec-status");
+  if (el) el.textContent = text;
+};
+
 async function api(action, data = {}) {
   const r = await fetch("/app/control", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-GP": "1" },
     body: JSON.stringify({ ...data, action }),
   });
-  if (!r.ok) throw r.status;
+  if (!r.ok) {
+    let payload = {};
+    try {
+      payload = await r.json();
+    } catch {}
+    const err = new Error("HTTP " + r.status);
+    err.status = r.status;
+    err.code = payload.code;
+    throw err;
+  }
   return r.json();
 }
+
 function fail(e) {
-  if (e === 401 && active) lock();
+  const code = typeof e === "number" ? e : e?.status;
+  if (code === 401 && active) lock();
   message(
-    e === 429
+    code === 429
       ? t(
           "অনেকবার চেষ্টা হয়েছে। ১৫ মিনিট পরে চেষ্টা করুন।",
           "Try again in 15 minutes.",
         )
-      : e === 503
+      : code === 503
         ? t("সার্ভিস প্রস্তুত হয়নি।", "Service unavailable.")
         : !navigator.onLine
           ? t(
@@ -83,16 +105,352 @@ function fail(e) {
             ),
   );
 }
-function node(tag, text) {
+
+function node(tag, text, className) {
   const el = document.createElement(tag);
-  el.textContent = text;
+  if (text !== undefined) el.textContent = text;
+  if (className) el.className = className;
   return el;
 }
-const number = (n) => n.toLocaleString(en ? "en" : "bn");
-import { record, summary } from "./request-view.js";
-let revision = 0,
-  before,
-  tail;
+
+/* ====== 3D Professional Working Calculator ====== */
+const calcExprEl = $("calc-expr");
+const calcValEl = $("calc-val");
+let calcCur = "0",
+  calcStored = null,
+  calcOp = null,
+  calcFresh = false,
+  calcEvaluated = false,
+  calcChecking = false;
+
+const opSymbol = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+
+function formatDisplay(v) {
+  if (v === "Error") return "Error";
+  return v;
+}
+
+function renderCalc(exprText) {
+  calcValEl.textContent = formatDisplay(calcCur);
+  if (exprText !== undefined) {
+    calcExprEl.textContent = exprText || "\u00A0";
+  } else if (calcOp && calcStored !== null) {
+    calcExprEl.textContent = calcStored + " " + opSymbol[calcOp];
+  } else {
+    calcExprEl.textContent = "\u00A0";
+  }
+}
+
+function calcReset() {
+  calcCur = "0";
+  calcStored = null;
+  calcOp = null;
+  calcFresh = false;
+  calcEvaluated = false;
+  renderCalc("");
+}
+
+function compute(a, b, op) {
+  let r;
+  if (op === "+") r = a + b;
+  else if (op === "-") r = a - b;
+  else if (op === "*") r = a * b;
+  else if (op === "/") {
+    if (b === 0) return "Error";
+    r = a / b;
+  }
+  if (!Number.isFinite(r)) return "Error";
+  return String(Number(r.toPrecision(12)));
+}
+
+function inputDigit(d) {
+  if (calcCur === "Error") calcReset();
+  if (calcFresh || calcEvaluated) {
+    calcCur = d === "." ? "0." : d;
+    calcFresh = false;
+    calcEvaluated = false;
+    if (!calcOp) calcExprEl.textContent = "\u00A0";
+  } else {
+    if (d === "." && calcCur.includes(".")) return;
+    if (calcCur.length >= 18) return;
+    calcCur = calcCur === "0" && d !== "." ? d : calcCur + d;
+  }
+  renderCalc();
+}
+
+function inputOp(nextOp) {
+  if (calcCur === "Error") calcReset();
+  const val = parseFloat(calcCur);
+  if (calcOp && calcStored !== null && !calcFresh) {
+    const res = compute(calcStored, val, calcOp);
+    if (res === "Error") {
+      calcCur = "Error";
+      calcStored = null;
+      calcOp = null;
+      renderCalc("");
+      return;
+    }
+    calcCur = res;
+    calcStored = parseFloat(res);
+  } else {
+    calcStored = val;
+  }
+  calcOp = nextOp;
+  calcFresh = true;
+  calcEvaluated = false;
+  renderCalc();
+}
+
+async function handleEquals() {
+  if (calcCur === "Error") {
+    calcReset();
+    return;
+  }
+  // Secret code check when user enters a raw number (min 5 digits) with no operator and presses =
+  if (calcOp === null && calcStored === null && !calcEvaluated) {
+    const candidate = calcCur;
+    if (/^[0-9]{5,18}$/.test(candidate) && !calcChecking) {
+      calcChecking = true;
+      try {
+        const res = await api("calc-unlock", { code: candidate });
+        if (res.state === "setup") {
+          calcReset();
+          openSetupModal();
+          return;
+        }
+        if (res.state === "passcode") {
+          calcReset();
+          openPasscodeModal();
+          return;
+        }
+        if (res.state === "unlocked") {
+          calcReset();
+          await unlockPanel();
+          return;
+        }
+      } catch {
+        // Stay completely silent on the calculator cover
+      } finally {
+        calcChecking = false;
+      }
+    }
+    return;
+  }
+  if (calcOp && calcStored !== null) {
+    const b = parseFloat(calcCur);
+    const expr = calcStored + " " + opSymbol[calcOp] + " " + calcCur + " =";
+    const res = compute(calcStored, b, calcOp);
+    calcCur = res;
+    calcStored = null;
+    calcOp = null;
+    calcFresh = false;
+    calcEvaluated = true;
+    renderCalc(expr);
+  }
+}
+
+function handleAction(act) {
+  if (act === "ac") {
+    calcReset();
+  } else if (act === "bksp") {
+    if (calcCur === "Error" || calcEvaluated) {
+      calcReset();
+      return;
+    }
+    calcCur = calcCur.length > 1 ? calcCur.slice(0, -1) : "0";
+    if (calcCur === "-") calcCur = "0";
+    renderCalc();
+  } else if (act === "sign") {
+    if (calcCur === "Error" || calcCur === "0") return;
+    calcCur = calcCur.startsWith("-") ? calcCur.slice(1) : "-" + calcCur;
+    renderCalc();
+  } else if (act === "pct") {
+    if (calcCur === "Error") return;
+    const v = parseFloat(calcCur);
+    calcCur = String(Number((v / 100).toPrecision(12)));
+    renderCalc();
+  } else if (act === "eq") {
+    handleEquals();
+  }
+}
+
+$("calc-grid").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.num !== undefined) inputDigit(btn.dataset.num);
+  else if (btn.dataset.op) inputOp(btn.dataset.op);
+  else if (btn.dataset.act) handleAction(btn.dataset.act);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (active || !$("setup-modal").hidden || !$("passcode-modal").hidden)
+    return;
+  if (/^[0-9.]$/.test(e.key)) {
+    e.preventDefault();
+    inputDigit(e.key);
+  } else if (["+", "-", "*", "/"].includes(e.key)) {
+    e.preventDefault();
+    inputOp(e.key);
+  } else if (e.key === "Enter" || e.key === "=") {
+    e.preventDefault();
+    handleAction("eq");
+  } else if (e.key === "Backspace") {
+    e.preventDefault();
+    handleAction("bksp");
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    handleAction("ac");
+  } else if (e.key === "%") {
+    e.preventDefault();
+    handleAction("pct");
+  }
+});
+
+/* ====== Modals (First-Time Admin Sign-Up & Passcode) ====== */
+function openSetupModal() {
+  $("setup-msg").textContent = "";
+  $("setup-form").reset();
+  $("setup-modal").hidden = false;
+  $("setup-form").elements.email.focus();
+}
+
+function closeSetupModal() {
+  $("setup-modal").hidden = true;
+  $("setup-form").reset();
+  $("setup-msg").textContent = "";
+}
+
+function openPasscodeModal() {
+  $("passcode-msg").textContent = "";
+  $("passcode-form").reset();
+  $("passcode-modal").hidden = false;
+  $("passcode-form").elements.code.focus();
+}
+
+function closePasscodeModal() {
+  $("passcode-modal").hidden = true;
+  $("passcode-form").reset();
+  $("passcode-msg").textContent = "";
+}
+
+$("setup-cancel").onclick = closeSetupModal;
+$("passcode-cancel").onclick = closePasscodeModal;
+
+$("setup-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const email = f.elements.email.value.trim().toLowerCase();
+  const confirmEmail = f.elements.confirmEmail.value.trim().toLowerCase();
+  const code = f.elements.code.value;
+  const confirmCode = f.elements.confirmCode.value;
+  const msg = $("setup-msg");
+  msg.textContent = "";
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    msg.textContent = t("সঠিক ইমেইল লিখুন।", "Enter a valid email address.");
+    return;
+  }
+  if (email !== confirmEmail) {
+    msg.textContent = t("দুটি ইমেইল মিলছে না।", "Emails do not match.");
+    return;
+  }
+  if (code.length < 6) {
+    msg.textContent = t(
+      "সিক্রেট কোড কমপক্ষে ৬ অক্ষরের হতে হবে।",
+      "Secret code must be at least 6 characters.",
+    );
+    return;
+  }
+  if (code !== confirmCode) {
+    msg.textContent = t("দুটি সিক্রেট কোড মিলছে না।", "Secret codes do not match.");
+    return;
+  }
+  $("setup-submit").disabled = true;
+  try {
+    await api("setup", { email, confirmEmail, code, confirmCode });
+    closeSetupModal();
+    await unlockPanel();
+  } catch (err) {
+    msg.textContent =
+      err.status === 403
+        ? t(
+            "অ্যাডমিন অ্যাকাউন্ট ইতিমধ্যে তৈরি হয়ে গেছে।",
+            "Admin account already exists.",
+          )
+        : err.status === 429
+          ? t("অনেকবার চেষ্টা হয়েছে। পরে চেষ্টা করুন।", "Too many attempts.")
+          : t("সাইন-আপ সম্পন্ন হয়নি। তথ্য যাচাই করুন।", "Sign up failed. Check details.");
+  } finally {
+    $("setup-submit").disabled = false;
+  }
+};
+
+$("passcode-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const code = e.target.elements.code.value;
+  const msg = $("passcode-msg");
+  msg.textContent = "";
+  if (code.length < 5) {
+    msg.textContent = t("কোড লিখুন।", "Enter your code.");
+    return;
+  }
+  $("passcode-submit").disabled = true;
+  try {
+    const res = await api("calc-unlock", { code, fromModal: true });
+    if (res.state === "unlocked") {
+      closePasscodeModal();
+      await unlockPanel();
+    } else {
+      msg.textContent = t("ভুল কোড।", "Incorrect code.");
+    }
+  } catch (err) {
+    msg.textContent =
+      err.status === 429
+        ? t("অনেকবার চেষ্টা হয়েছে। ১৫ মিনিট পরে চেষ্টা করুন।", "Too many attempts.")
+        : t("ভুল কোড।", "Incorrect code.");
+  } finally {
+    $("passcode-submit").disabled = false;
+  }
+};
+
+/* ====== Panel Visibility (Cover vs Logout) ====== */
+async function unlockPanel() {
+  $("calc-shell").hidden = true;
+  $("panel").hidden = false;
+  document.body.className = "unlocked";
+  document.title = t("Global Pay · অ্যাডমিন", "Global Pay · Admin");
+  await feed();
+}
+
+function coverToCalculator() {
+  version++;
+  active = false;
+  $("panel").hidden = true;
+  $("calc-shell").hidden = false;
+  document.body.className = "locked";
+  document.title = "Calculator";
+  calcReset();
+}
+
+function lock() {
+  version++;
+  active = false;
+  ledgerAdmin.lock();
+  $("queue").replaceChildren();
+  before = undefined;
+  $("panel").hidden = true;
+  $("stats").replaceChildren();
+  $("rows").replaceChildren();
+  $("notif-list").replaceChildren();
+  $("calc-shell").hidden = false;
+  document.body.className = "locked";
+  document.title = "Calculator";
+  calcReset();
+}
+
+$("lock-btn").onclick = coverToCalculator;
+
+/* ====== Demo Requests ====== */
 async function loadRequests(cursor) {
   const n = ++revision,
     v = version;
@@ -139,6 +497,64 @@ async function loadRequests(cursor) {
 }
 $("waiting").onchange = $("latest").onclick = () => loadRequests();
 $("olderRequests").onclick = () => loadRequests(tail);
+
+/* ====== Main Feed, Live Notifications & Owner Security ====== */
+function renderNotifications(notifications = [], notifUnread = 0) {
+  topNotifId = notifications[0]?.id || topNotifId;
+  const badge = $("notif-badge");
+  badge.textContent = number(notifUnread);
+  badge.className = notifUnread > 0 ? "badge" : "badge badge-ok";
+  const list = $("notif-list");
+  list.replaceChildren();
+  if (!notifications.length) {
+    list.textContent = t(
+      "এখনো কোনো নতুন রেজিস্ট্রেশন বা লেনদেন নোটিফিকেশন নেই।",
+      "No registration or transaction notifications yet.",
+    );
+    return;
+  }
+  for (const item of notifications) {
+    const art = node("article");
+    const left = node("div");
+    left.append(
+      node(
+        "span",
+        notifLabels[item.kind] || item.kind,
+        "notif-tag notif-" + item.kind,
+      ),
+    );
+    const headline =
+      item.title + (item.amount ? " · ৳ " + number(item.amount) : "");
+    left.append(node("strong", headline));
+    if (item.detail) left.append(node("small", item.detail));
+    const when = node(
+      "small",
+      new Date(item.created).toLocaleString(en ? "en-GB" : "bn-BD", {
+        timeZone: "Asia/Dhaka",
+      }) + " BDT",
+    );
+    art.append(left, when);
+    list.append(art);
+  }
+}
+
+function renderOwner(owner) {
+  if (!owner) return;
+  const el = $("owner-email-line");
+  el.replaceChildren();
+  el.append(
+    node("strong", t("অ্যাডমিন ইমেইল: ", "Admin email: ") + owner.email + " "),
+    node(
+      "span",
+      owner.emailVerified
+        ? t("যাচাইকৃত", "Verified")
+        : t("যাচাই বাকি", "Unverified"),
+      owner.emailVerified ? "badge badge-ok" : "badge",
+    ),
+  );
+  $("email-verify-box").hidden = !!owner.emailVerified;
+}
+
 async function feed(older = false) {
   if (busy) return;
   busy = true;
@@ -147,14 +563,17 @@ async function feed(older = false) {
     const data = await api("feed", { before: older ? last : null });
     if (v !== version) return;
     active = true;
-    form.hidden = $("game").hidden = true;
-    $("panel").hidden = false;
     key = data.key;
     subscribed = data.subscribed;
     $("alerts").textContent = subscribed
-      ? t("নোটিফিকেশন বন্ধ করুন", "Disable alerts")
-      : t("নোটিফিকেশন চালু করুন", "Enable alerts");
-    $("unread").textContent = number(data.unread) + t("টি অপঠিত", " unread");
+      ? t("পুশ নোটিফিকেশন চালু আছে (বন্ধ করুন)", "Push alerts ON (Disable)")
+      : t("পুশ নোটিফিকেশন চালু করুন", "Enable Push Alerts");
+    $("unread").textContent =
+      number((data.unread || 0) + (data.notifUnread || 0)) +
+      t("টি অপঠিত", " unread");
+    renderNotifications(data.notifications, data.notifUnread);
+    renderOwner(data.owner);
+
     $("stats").replaceChildren();
     for (const kind of ["login", "deposit", "withdrawal", "referral"]) {
       const card = node("div", labels[kind]);
@@ -164,7 +583,7 @@ async function feed(older = false) {
       $("stats").append(card);
     }
     if (!older) {
-      ledgerAdmin.load(undefined,true);
+      ledgerAdmin.load(undefined, true);
       loadRequests(before);
       $("rows").replaceChildren();
       topId = data.rows[0]?.id || 0;
@@ -174,7 +593,8 @@ async function feed(older = false) {
       const entry = node("article", ""),
         title = node(
           "div",
-          labels[row.kind] + (row.amount ? " · ৳ " + number(row.amount) : ""),
+          (labels[row.kind] || row.kind) +
+            (row.amount ? " · ৳ " + number(row.amount) : ""),
         );
       title.append(
         node(
@@ -182,11 +602,13 @@ async function feed(older = false) {
           "#" +
             row.id +
             " · " +
-            (row.actor === "ledger" ? "Wallet ledger" : row.actor === "owner"
-              ? t("অ্যাডমিন", "Admin")
-              : row.actor === "unknown"
-                ? t("অজানা", "Unknown")
-                : "Demo " + row.actor),
+            (row.actor === "ledger"
+              ? "Wallet ledger"
+              : row.actor === "owner"
+                ? t("অ্যাডমিন", "Admin")
+                : row.actor === "unknown"
+                  ? t("অজানা", "Unknown")
+                  : "Demo " + row.actor),
         ),
       );
       entry.append(
@@ -201,101 +623,137 @@ async function feed(older = false) {
       $("rows").append(entry);
     }
     $("more").hidden = data.rows.length < 50;
-    if (subscribed && "serviceWorker" in navigator)
+    if (subscribed && "serviceWorker" in navigator) {
       navigator.serviceWorker
-        .getRegistration("/app/console/")
+        .getRegistration(swScope)
         .then((r) => r?.active?.postMessage("sync"));
+    }
   } catch (e) {
-    if (e !== 401 || active) fail(e);
+    if (e?.status !== 401 || active) fail(e);
   } finally {
     busy = false;
   }
 }
-for (const dot of document.querySelectorAll("[data-dot]"))
-  dot.onclick = async () => {
-    if (unlocking) return;
-    moves++;
-    $("move-count").textContent = number(moves);
-    dot.classList.add("tap");
-    setTimeout(() => dot.classList.remove("tap"), 160);
-    // Keep the most recent taps so ordinary play looks like a normal game.
-    pattern = (pattern + dot.dataset.dot).slice(-SECRET.length);
-    if (pattern !== SECRET) return;
-    unlocking = true;
-    const selected = pattern;
-    try {
-      const { setup } = await api("unlock", { pattern: selected });
-      message("");
-      setupMode = !!setup;
-      $("game").hidden = true;
-      form.hidden = false;
-      fields.hidden = fields.disabled = !setupMode;
-      form.querySelector("h1").textContent = setupMode
-        ? t("প্রথমবার সেটআপ", "First setup")
-        : t("অ্যাডমিন লগইন", "Admin sign in");
-      form.elements.password.autocomplete = setupMode
-        ? "new-password"
-        : "current-password";
-      form.elements.email.focus();
-    } catch (e) {
-      reset();
-      if (e !== 401) fail(e);
-    }
-  };
-$("reset").onclick = $("back").onclick = reset;
-form.onsubmit = async (e) => {
-  e.preventDefault();
-  $("submit").disabled = true;
-  message("");
-  try {
-    const data = Object.fromEntries(new FormData(form));
-    if (setupMode && data.password !== data.confirm) {
-      message(t("দুটি পাসওয়ার্ড মিলছে না।", "Passwords do not match."));
-      return;
-    }
-    if (typeof data.password !== "string" || data.password.length < 5) {
-      message(t("পাসওয়ার্ড কমপক্ষে ৫ অক্ষরের হতে হবে।", "Password must be at least 5 characters."));
-      return;
-    }
-    try {
-      await api(setupMode ? "setup" : "signin", { ...data, pattern: SECRET });
-    } catch (err) {
-      if (err === 403 && setupMode) {
-        message(t("সেটআপ আর উপলব্ধ নয়। লগইন করুন।", "Setup is no longer available. Please sign in."));
-        setupMode = false;
-        fields.hidden = fields.disabled = true;
-        form.querySelector("h1").textContent = t("অ্যাডমিন লগইন", "Admin sign in");
-        return;
-      }
-      if (err === 401 && !setupMode) {
-        message(t("ইমেইল বা পাসওয়ার্ড ভুল।", "Incorrect email or password."));
-        return;
-      }
-      throw err;
-    }
-    form.reset();
-    pattern = "";
-    await feed();
-  } catch (e) {
-    reset();
-    fail(e);
-  } finally {
-    $("submit").disabled = false;
-  }
-};
-$("refresh").onclick = () => {
+
+$("refresh").onclick = $("notif-refresh").onclick = () => {
   message("");
   feed();
 };
 $("more").onclick = () => feed(true);
-$("read").onclick = async () => {
+$("read").onclick = $("notif-read").onclick = async () => {
   try {
-    await api("read", { id: topId });
+    await api("read", { id: topId, notifId: topNotifId });
     await feed();
   } catch (e) {
     fail(e);
   }
 };
+
+/* ====== Owner Security Handlers ====== */
+$("send-email-otp").onclick = async () => {
+  secMessage("");
+  $("send-email-otp").disabled = true;
+  try {
+    const res = await api("owner-email-send-otp");
+    secMessage(
+      t(
+        res.email + "-এ ৬ সংখ্যার যাচাই কোড পাঠানো হয়েছে (মেয়াদ ৫ মিনিট)।",
+        "6-digit verification code sent to " + res.email + " (valid 5 min).",
+      ),
+    );
+  } catch (e) {
+    secMessage(
+      e.status === 503
+        ? t("ইমেইল সার্ভিস প্রস্তুত নয়।", "Email service unavailable.")
+        : t("কোড পাঠানো যায়নি। পরে চেষ্টা করুন।", "Could not send code."),
+    );
+  } finally {
+    $("send-email-otp").disabled = false;
+  }
+};
+
+$("verify-email-form").onsubmit = async (e) => {
+  e.preventDefault();
+  secMessage("");
+  const code = e.target.elements.code.value.trim();
+  try {
+    await api("owner-email-verify-otp", { code });
+    e.target.reset();
+    secMessage(t("ইমেইল সফলভাবে যাচাই হয়েছে।", "Email verified successfully."));
+    await feed();
+  } catch (err) {
+    secMessage(
+      t("কোডটি ভুল বা মেয়াদ শেষ হয়েছে।", "Code is incorrect or expired."),
+    );
+  }
+};
+
+$("change-code-form").onsubmit = async (e) => {
+  e.preventDefault();
+  secMessage("");
+  const f = e.target;
+  const currentCode = f.elements.currentCode.value;
+  const newCode = f.elements.newCode.value;
+  const confirmCode = f.elements.confirmCode.value;
+  if (newCode.length < 6) {
+    secMessage(
+      t(
+        "নতুন সিক্রেট কোড কমপক্ষে ৬ অক্ষরের হতে হবে।",
+        "New secret code must be at least 6 characters.",
+      ),
+    );
+    return;
+  }
+  if (newCode !== confirmCode) {
+    secMessage(t("নতুন কোড দুটি মিলছে না।", "New codes do not match."));
+    return;
+  }
+  try {
+    await api("owner-change-code", { currentCode, newCode, confirmCode });
+    f.reset();
+    secMessage(
+      t("সিক্রেট কোড সফলভাবে পরিবর্তন হয়েছে।", "Secret code updated successfully."),
+    );
+  } catch (err) {
+    secMessage(
+      err.status === 401
+        ? t("বর্তমান সিক্রেট কোড সঠিক নয়।", "Current secret code is incorrect.")
+        : t("কোড পরিবর্তন করা যায়নি।", "Could not update secret code."),
+    );
+  }
+};
+
+$("change-email-form").onsubmit = async (e) => {
+  e.preventDefault();
+  secMessage("");
+  const f = e.target;
+  const currentCode = f.elements.currentCode.value;
+  const newEmail = f.elements.newEmail.value.trim().toLowerCase();
+  const confirmEmail = f.elements.confirmEmail.value.trim().toLowerCase();
+  if (!newEmail || newEmail !== confirmEmail) {
+    secMessage(t("ইমেইল দুটি মিলছে না।", "Emails do not match."));
+    return;
+  }
+  try {
+    await api("owner-change-email", { currentCode, newEmail, confirmEmail });
+    f.reset();
+    secMessage(
+      t(
+        "ইমেইল আপডেট হয়েছে। এখন নতুন ইমেইলটি যাচাই করুন।",
+        "Email updated. Please verify the new email.",
+      ),
+    );
+    await feed();
+  } catch (err) {
+    secMessage(
+      err.status === 401
+        ? t("বর্তমান সিক্রেট কোড সঠিক নয়।", "Current secret code is incorrect.")
+        : t("ইমেইল পরিবর্তন করা যায়নি।", "Could not update email."),
+    );
+  }
+};
+
+/* ====== Logout & Push Subscription ====== */
 for (const action of ["logout", "revoke"])
   $(action).onclick = async () => {
     if (
@@ -306,17 +764,19 @@ for (const action of ["logout", "revoke"])
     try {
       await api(action);
       lock();
-      location.reload();
     } catch (e) {
       fail(e);
     }
   };
+
 $("alerts").onclick = async () => {
-  if (!(
-    "serviceWorker" in navigator &&
-    "PushManager" in window &&
-    "Notification" in window
-  ))
+  if (
+    !(
+      "serviceWorker" in navigator &&
+      "PushManager" in window &&
+      "Notification" in window
+    )
+  )
     return message(
       t(
         "এই ব্রাউজারে পুশ চালু করা যায় না।",
@@ -330,9 +790,7 @@ $("alerts").onclick = async () => {
       return message(
         t("নোটিফিকেশনের অনুমতি প্রয়োজন।", "Notification permission required."),
       );
-    await navigator.serviceWorker.register("/app/console/sw.js", {
-      scope: "/app/console/",
-    });
+    await navigator.serviceWorker.register(swUrl, { scope: swScope });
     const reg = await navigator.serviceWorker.ready;
     const old = await reg.pushManager.getSubscription();
     if (subscribed) {
@@ -353,22 +811,19 @@ $("alerts").onclick = async () => {
     fail(e);
   }
 };
+
 addEventListener("online", () => {
-  message("");
-  feed();
+  if (active) {
+    message("");
+    feed();
+  }
 });
 addEventListener("offline", () => {
-  fail(0);
+  if (active) fail(0);
   if (subscribed)
     navigator.serviceWorker.ready
       .then((r) => r.sync?.register("gp-sync"))
       .catch(() => {});
-});
-addEventListener("pageshow", (e) => {
-  if (e.persisted) {
-    lock();
-    feed();
-  }
 });
 document.addEventListener("visibilitychange", () => {
   if (active && !document.hidden) feed();
@@ -382,4 +837,3 @@ setInterval(() => {
   )
     feed();
 }, 15000);
-feed();

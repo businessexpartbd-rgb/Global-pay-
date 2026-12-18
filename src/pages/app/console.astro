@@ -1,127 +1,631 @@
 ---
-const en=Astro.url.searchParams.get('lang')==='en'
-const t=(bn:string,english:string)=>en?english:bn
-Astro.response.headers.set('Cache-Control','no-store')
-Astro.response.headers.set('X-Frame-Options','DENY')
-Astro.response.headers.set('Referrer-Policy','no-referrer')
-Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+const en = Astro.url.searchParams.get('lang') === 'en';
+const t = (bn: string, english: string) => (en ? english : bn);
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Frame-Options', 'DENY');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set(
+  'Content-Security-Policy',
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+);
 ---
 <!doctype html>
-<html lang={en?'en':'bn'}>
+<html lang={en ? 'en' : 'bn'}>
 <head>
-<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#c20e5e"/>
-<link rel="manifest" href="/app/console/app.webmanifest"/>
-<title>{t('টাইল ম্যাচ · প্যাটার্ন পাজল','Tile Match · Pattern Puzzle')}</title>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="robots" content="noindex,nofollow"/>
+<meta name="theme-color" content="#0b0f17"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Calculator"/>
+<link rel="manifest" href="/calculator.webmanifest"/>
+<link rel="icon" type="image/svg+xml" href="/images/calc-icon.svg"/>
+<link rel="icon" type="image/png" sizes="192x192" href="/images/calc-192.png"/>
+<link rel="apple-touch-icon" sizes="180x180" href="/images/calc-180.png"/>
+<title>Calculator</title>
 </head>
-<body>
-<header><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="44" height="36" alt=""/>Global Pay</a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'English'}</a></header>
-<main>
-<section id="game">
-<h1>{t('টাইল ম্যাচ','Tile Match')}</h1>
-<p>{t('প্যাটার্ন পাজল · টাইলগুলোতে ট্যাপ করে খেলুন।','Pattern Puzzle · Tap the tiles to play.')}</p>
-<p id="moves" class="moves">{t('চাল','Moves')}: <span id="move-count">0</span></p>
-<div id="dots">{Array.from({length:9},(_,i)=><button type="button" aria-label={String(i+1)} data-dot={i+1}>{i+1}</button>)}</div>
-<button type="button" id="reset">{t('আবার শুরু','Reset')}</button>
-</section>
-<form hidden id="access" method="post">
-<h1>{t('অ্যাডমিন লগইন','Admin sign in')}</h1>
-<label>{t('প্রাথমিক ইমেইল','Primary email')}<input type="email" name="email" autocomplete="username" required maxlength="254"/></label>
-<label>{t('পাসওয়ার্ড (কমপক্ষে ৫ অক্ষর)','Password (at least 5 characters)')}<input type="password" name="password" autocomplete="current-password" minlength="5" maxlength="128" required/></label>
-<fieldset hidden disabled>
-<label>{t('পাসওয়ার্ড আবার লিখুন','Retype password')}<input name="confirm" type="password" autocomplete="new-password" minlength="5" maxlength="128" required/></label>
-</fieldset>
-<button id="submit">{t('নিশ্চিত করুন','Confirm')}</button>
-<button type="button" id="back">{t('ফিরে যান','Back')}</button>
-</form>
-<p id="status" role="status"></p>
-<div id="panel" hidden>
-<div class="hero"><small>Global Pay · {t('অ্যাডমিন','Admin')}</small><h1>{t('ওয়ালেট কার্যক্রম','Wallet activity')}</h1>
-<span id="unread"></span></div>
-<div id="stats"></div>
-<section id="ledger-admin">
-<h2>{t('ওয়ালেট সেটেলমেন্ট','Wallet settlement')}</h2>
-<p id="ledger-status" role="status"></p>
-<form id="ledger-channel-form" method="post">
-<label>{t('পেমেন্ট মাধ্যম','Payment provider')}<select name="provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option></select></label>
-<label>{t('অনুমোদিত পেমেন্ট নম্বর','Authorized payment number')}<input name="destination" type="tel" maxlength="12" required/></label>
-<label>{t('অ্যাকাউন্টের ধরন ও গ্রাহকের করণীয়','Account type and customer action')}<select name="accountType" required><option value="" disabled selected>{t('ধরন নির্বাচন করুন','Choose type')}</option><option value="personal">{t('Personal — Send Money','Personal — Send Money')}</option><option value="agent">{t('Agent — Cash Out','Agent — Cash Out')}</option></select></label>
-<label><input name="enabled" type="checkbox"/> {t('চালু','Enabled')}</label>
-<button>{t('নম্বর সংরক্ষণ','Save number')}</button>
-</form>
-<p>{t('সংরক্ষিত ও চালু নম্বর গ্রাহকের অ্যাড মানি স্ক্রিনে মাধ্যম, নম্বর এবং Send Money/Cash Out নির্দেশনাসহ দেখাবে।','Saved and enabled numbers appear in customer Add Money with provider, number and Send Money/Cash Out instruction.')}</p><div id="ledger-channels"></div>
-<details id="international-bank-admin"><summary>{t('আন্তর্জাতিক ব্যাংক অ্যাকাউন্ট · ৬ দেশ','International bank accounts · 6 countries')}</summary>
-<p>{t('মালয়েশিয়া, সৌদি আরব, সংযুক্ত আরব আমিরাত, ওমান, কাতার ও কুয়েত। ব্যাংকের তথ্য ও লোগোর URL সংরক্ষণ করুন। অর্থপ্রাপ্তি যাচাই ছাড়া ওয়ালেট ব্যালেন্স বাড়বে না।','Malaysia, Saudi Arabia, UAE, Oman, Qatar and Kuwait. Save bank details and logo URL. Wallet balance is not credited without verified settlement.')}</p>
-<form id="international-bank-form" method="post">
-<label>{t('ব্যাংক রেকর্ড আইডি','Bank record ID')}<input name="id" pattern="[A-Za-z0-9_-]+" maxlength="64" placeholder="my-maybank-01" required/></label>
-<label>{t('দেশ','Country')}<select name="country" required><option value="MY">Malaysia · MYR</option><option value="SA">Saudi Arabia · SAR</option><option value="AE">UAE / Dubai · AED</option><option value="OM">Oman · OMR</option><option value="QA">Qatar · QAR</option><option value="KW">Kuwait · KWD</option></select></label>
-<label>{t('ব্যাংকের নাম','Bank name')}<input name="bankName" maxlength="100" required/></label>
-<label>{t('অ্যাকাউন্টধারীর নাম','Beneficiary name')}<input name="beneficiary" maxlength="150" required/></label>
-<label>{t('অ্যাকাউন্ট নম্বর','Account number')}<input name="accountNumber" maxlength="80" required/></label>
-<label>IBAN <input name="iban" maxlength="80"/></label>
-<label>SWIFT / BIC <input name="swift" minlength="8" maxlength="11" required/></label>
-<label>{t('শাখা','Branch')}<input name="branch" maxlength="250"/></label>
-<label>{t('ব্যাংকের অফিসিয়াল লোগো URL (HTTPS)','Official bank logo URL (HTTPS)')}<input name="logoUrl" type="url" maxlength="250" placeholder="https://..."/></label>
-<label>{t('অতিরিক্ত নির্দেশনা','Additional instructions')}<textarea name="instructions" maxlength="500" rows="3"></textarea></label>
-<label><input type="checkbox" name="enabled"/>{t('গ্রাহকদের দেখান','Visible to customers')}</label>
-<button>{t('ব্যাংক সংরক্ষণ','Save bank')}</button>
-</form><p id="international-bank-status" role="status"></p><div id="international-bank-list"></div>
-</details>
-<details id="banner-admin"><summary>{t('ওয়ালেট ব্যানার স্লাইডার','Wallet banner slider')}</summary>
-<p>{t('সর্বোচ্চ ১০টি ছবি। JPG, PNG বা WebP, ৮ MB পর্যন্ত। স্বয়ংক্রিয়ভাবে ছোট করা হবে।','Up to 10 images, JPG, PNG or WebP, up to 8 MB. Automatically compressed.')}</p>
-<form id="banner-admin-form" method="post"><label>{t('স্লট','Slot')}<select name="slot">{Array.from({length:10},(_,i)=>i+1).map(v=><option value={v}>{v}</option>)}</select></label><label>{t('ব্যানার নাম / বিকল্প টেক্সট','Banner title / alt text')}<input name="title" maxlength="100" required/></label><label>{t('ছবি','Image')}<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label><button>{t('ব্যানার সংরক্ষণ','Save banner')}</button></form>
-<p id="banner-admin-status" role="status"></p><div id="banner-admin-list"></div>
-</details>
-<button id="ledger-refresh">{t('হালনাগাদ','Refresh')}</button><button id="ledger-older" hidden>{t('আগের অনুরোধ','Older orders')}</button>
-<div id="ledger-orders"></div>
-<details><summary>{t('অডিট লগ','Audit log')}</summary><div id="ledger-audit"></div></details>
-</section>
-<section>
-<h2>{t('ডেমো অনুরোধ','Demo requests')}</h2>
-<label><input type="checkbox" id="waiting" checked/>{t('শুধু অপেক্ষমাণ','Pending only')}</label>
-<button id="latest">{t('সর্বশেষ','Latest')}</button>
-<div id="queue" aria-live="polite"></div>
-<button id="olderRequests" hidden>{t('আগের অনুরোধ','Older requests')}</button>
-</section>
-<section>
-<h2>{t('ইভেন্ট লগ','Event log')}</h2>
-<p>{t('ওয়ালেটের সংখ্যাগুলো ডেমো কার্যক্রমের হিসাব।','Wallet counts show demo activity.')}</p>
-<button id="refresh">{t('সর্বশেষ দেখুন','Latest')}</button>
-<button id="read">{t('সব পড়েছি','Mark all read')}</button>
-<div id="rows"></div>
-<button id="more">{t('আগের ইভেন্ট','Older events')}</button>
-</section>
-<section>
-<h2>{t('ডিভাইস ও সেশন','Devices and sessions')}</h2>
-<button id="alerts"></button>
-<button id="logout">{t('লগআউট','Log out')}</button>
-<button id="revoke">{t('সব সেশন বাতিল','Revoke all sessions')}</button>
-</section>
+<body class="locked">
+
+<!-- Full-screen 3D Professional Calculator Cover -->
+<div id="calc-shell" aria-label="Calculator">
+  <div class="calc-chassis">
+    <div class="calc-display" role="region" aria-live="polite">
+      <div id="calc-expr" class="calc-expr">&nbsp;</div>
+      <div id="calc-val" class="calc-val">0</div>
+    </div>
+    <div class="calc-grid" id="calc-grid">
+      <button type="button" class="k k-fn k-ac" data-act="ac">AC</button>
+      <button type="button" class="k k-fn" data-act="bksp" aria-label="Backspace">⌫</button>
+      <button type="button" class="k k-fn" data-act="pct">%</button>
+      <button type="button" class="k k-op" data-op="/">÷</button>
+
+      <button type="button" class="k" data-num="7">7</button>
+      <button type="button" class="k" data-num="8">8</button>
+      <button type="button" class="k" data-num="9">9</button>
+      <button type="button" class="k k-op" data-op="*">×</button>
+
+      <button type="button" class="k" data-num="4">4</button>
+      <button type="button" class="k" data-num="5">5</button>
+      <button type="button" class="k" data-num="6">6</button>
+      <button type="button" class="k k-op" data-op="-">−</button>
+
+      <button type="button" class="k" data-num="1">1</button>
+      <button type="button" class="k" data-num="2">2</button>
+      <button type="button" class="k" data-num="3">3</button>
+      <button type="button" class="k k-op" data-op="+">+</button>
+
+      <button type="button" class="k k-fn" data-act="sign">±</button>
+      <button type="button" class="k" data-num="0">0</button>
+      <button type="button" class="k" data-num=".">.</button>
+      <button type="button" class="k k-eq" data-act="eq">=</button>
+    </div>
+  </div>
 </div>
-</main>
+
+<!-- First-Time Admin Sign-Up Overlay -->
+<div id="setup-modal" class="modal-backdrop" hidden>
+  <form id="setup-form" class="modal-card" method="post" novalidate>
+    <h2>{t('অ্যাডমিন সাইন-আপ', 'Admin Sign Up')}</h2>
+    <p class="modal-sub">{t('প্রথমবার ইমেইল ও সিক্রেট কোড সেট করুন (কমপক্ষে ৬ অক্ষর, যেকোনো অক্ষর/সংখ্যা)।', 'Set your email and secret code (minimum 6 characters, any letters, digits or symbols).')}</p>
+    <label>{t('ইমেইল', 'Email')}
+      <input type="email" name="email" autocomplete="email" required maxlength="254" placeholder="name@example.com"/>
+    </label>
+    <label>{t('ইমেইল আবার লিখুন', 'Confirm email')}
+      <input type="email" name="confirmEmail" autocomplete="email" required maxlength="254" placeholder="name@example.com"/>
+    </label>
+    <label>{t('সিক্রেট কোড (কমপক্ষে ৬ অক্ষর)', 'Secret code (min 6 characters)')}
+      <input type="password" name="code" autocomplete="new-password" required minlength="6" maxlength="128"/>
+    </label>
+    <label>{t('কোড আবার লিখুন', 'Confirm secret code')}
+      <input type="password" name="confirmCode" autocomplete="new-password" required minlength="6" maxlength="128"/>
+    </label>
+    <p id="setup-msg" class="modal-msg" role="status"></p>
+    <div class="modal-actions">
+      <button type="submit" id="setup-submit" class="btn-primary">{t('সাইন-আপ সম্পন্ন করুন', 'Complete sign up')}</button>
+      <button type="button" id="setup-cancel" class="btn-ghost">{t('বাতিল', 'Cancel')}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Discreet Passcode Modal (for alphanumeric/symbol secret codes) -->
+<div id="passcode-modal" class="modal-backdrop" hidden>
+  <form id="passcode-form" class="modal-card modal-compact" method="post" novalidate>
+    <h2>{t('কোড লিখুন', 'Enter Code')}</h2>
+    <label>
+      <input type="password" name="code" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="••••••"/>
+    </label>
+    <p id="passcode-msg" class="modal-msg" role="status"></p>
+    <div class="modal-actions">
+      <button type="submit" id="passcode-submit" class="btn-primary">{t('খুলুন', 'Unlock')}</button>
+      <button type="button" id="passcode-cancel" class="btn-ghost">{t('ফিরে যান', 'Back')}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Admin Dashboard (Hidden until unlocked with secret code) -->
+<div id="panel" hidden>
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <div class="admin-brand">
+        <span class="admin-dot"></span>
+        <span>Global Pay · {t('অ্যাডমিন', 'Admin')}</span>
+      </div>
+      <div class="admin-top-actions">
+        <button type="button" id="lock-btn" class="btn-chip">{t('ক্যালকুলেটর', 'Calculator')}</button>
+        <a class="btn-chip" href={en ? '?lang=bn' : '?lang=en'}>{en ? 'বাংলা' : 'English'}</a>
+      </div>
+    </div>
+
+    <p id="status" role="status"></p>
+
+    <div class="hero">
+      <small>Global Pay · {t('লাইভ অ্যাডমিন প্যানেল', 'Live Admin Panel')}</small>
+      <h1>{t('ওয়ালেট কার্যক্রম ও নোটিফিকেশন', 'Wallet Activity & Notifications')}</h1>
+      <div class="hero-row">
+        <span id="unread"></span>
+        <button type="button" id="alerts" class="btn-hero"></button>
+      </div>
+    </div>
+
+    <!-- Live Notifications Feed (Registrations & All Transactions) -->
+    <section id="live-notifs">
+      <div class="sec-head">
+        <h2>{t('লাইভ নোটিফিকেশন (রেজিস্ট্রেশন ও লেনদেন)', 'Live notifications (registrations & transactions)')}</h2>
+        <span id="notif-badge" class="badge">0</span>
+      </div>
+      <div class="sec-actions">
+        <button type="button" id="notif-refresh">{t('রিফ্রেশ', 'Refresh')}</button>
+        <button type="button" id="notif-read">{t('সব পড়েছি', 'Mark all read')}</button>
+      </div>
+      <div id="notif-list" aria-live="polite"></div>
+    </section>
+
+    <div id="stats"></div>
+
+    <!-- Wallet Settlement & Channels & Banks & Banners (preserved 100%) -->
+    <section id="ledger-admin">
+      <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
+      <p id="ledger-status" role="status"></p>
+      <form id="ledger-channel-form" method="post">
+        <label>{t('পেমেন্ট মাধ্যম', 'Payment provider')}
+          <select name="provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option></select>
+        </label>
+        <label>{t('অনুমোদিত পেমেন্ট নম্বর', 'Authorized payment number')}
+          <input name="destination" type="tel" maxlength="12" required/>
+        </label>
+        <label>{t('অ্যাকাউন্টের ধরন ও গ্রাহকের করণীয়', 'Account type and customer action')}
+          <select name="accountType" required>
+            <option value="" disabled selected>{t('ধরন নির্বাচন করুন', 'Choose type')}</option>
+            <option value="personal">{t('Personal — Send Money', 'Personal — Send Money')}</option>
+            <option value="agent">{t('Agent — Cash Out', 'Agent — Cash Out')}</option>
+          </select>
+        </label>
+        <label><input name="enabled" type="checkbox"/> {t('চালু', 'Enabled')}</label>
+        <button>{t('নম্বর সংরক্ষণ', 'Save number')}</button>
+      </form>
+      <p>{t('সংরক্ষিত ও চালু নম্বর গ্রাহকের অ্যাড মানি স্ক্রিনে মাধ্যম, নম্বর এবং Send Money/Cash Out নির্দেশনাসহ দেখাবে।', 'Saved and enabled numbers appear in customer Add Money with provider, number and Send Money/Cash Out instruction.')}</p>
+      <div id="ledger-channels"></div>
+
+      <details id="international-bank-admin">
+        <summary>{t('আন্তর্জাতিক ব্যাংক অ্যাকাউন্ট · ৬ দেশ', 'International bank accounts · 6 countries')}</summary>
+        <p>{t('মালয়েশিয়া, সৌদি আরব, সংযুক্ত আরব আমিরাত, ওমান, কাতার ও কুয়েত। ব্যাংকের তথ্য ও লোগোর URL সংরক্ষণ করুন। অর্থপ্রাপ্তি যাচাই ছাড়া ওয়ালেট ব্যালেন্স বাড়বে না।', 'Malaysia, Saudi Arabia, UAE, Oman, Qatar and Kuwait. Save bank details and logo URL. Wallet balance is not credited without verified settlement.')}</p>
+        <form id="international-bank-form" method="post">
+          <label>{t('ব্যাংক রেকর্ড আইডি', 'Bank record ID')}<input name="id" pattern="[A-Za-z0-9_-]+" maxlength="64" placeholder="my-maybank-01" required/></label>
+          <label>{t('দেশ', 'Country')}<select name="country" required><option value="MY">Malaysia · MYR</option><option value="SA">Saudi Arabia · SAR</option><option value="AE">UAE / Dubai · AED</option><option value="OM">Oman · OMR</option><option value="QA">Qatar · QAR</option><option value="KW">Kuwait · KWD</option></select></label>
+          <label>{t('ব্যাংকের নাম', 'Bank name')}<input name="bankName" maxlength="100" required/></label>
+          <label>{t('অ্যাকাউন্টধারীর নাম', 'Beneficiary name')}<input name="beneficiary" maxlength="150" required/></label>
+          <label>{t('অ্যাকাউন্ট নম্বর', 'Account number')}<input name="accountNumber" maxlength="80" required/></label>
+          <label>IBAN <input name="iban" maxlength="80"/></label>
+          <label>SWIFT / BIC <input name="swift" minlength="8" maxlength="11" required/></label>
+          <label>{t('শাখা', 'Branch')}<input name="branch" maxlength="250"/></label>
+          <label>{t('ব্যাংকের অফিসিয়াল লোগো URL (HTTPS)', 'Official bank logo URL (HTTPS)')}<input name="logoUrl" type="url" maxlength="250" placeholder="https://..."/></label>
+          <label>{t('অতিরিক্ত নির্দেশনা', 'Additional instructions')}<textarea name="instructions" maxlength="500" rows="3"></textarea></label>
+          <label><input type="checkbox" name="enabled"/> {t('গ্রাহকদের দেখান', 'Visible to customers')}</label>
+          <button>{t('ব্যাংক সংরক্ষণ', 'Save bank')}</button>
+        </form>
+        <p id="international-bank-status" role="status"></p>
+        <div id="international-bank-list"></div>
+      </details>
+
+      <details id="banner-admin">
+        <summary>{t('ওয়ালেট ব্যানার স্লাইডার', 'Wallet banner slider')}</summary>
+        <p>{t('সর্বোচ্চ ১০টি ছবি। JPG, PNG বা WebP, ৮ MB পর্যন্ত। স্বয়ংক্রিয়ভাবে ছোট করা হবে।', 'Up to 10 images, JPG, PNG or WebP, up to 8 MB. Automatically compressed.')}</p>
+        <form id="banner-admin-form" method="post">
+          <label>{t('স্লট', 'Slot')}<select name="slot">{Array.from({length:10},(_,i)=>i+1).map(v=><option value={v}>{v}</option>)}</select></label>
+          <label>{t('ব্যানার নাম / বিকল্প টেক্সট', 'Banner title / alt text')}<input name="title" maxlength="100" required/></label>
+          <label>{t('ছবি', 'Image')}<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label>
+          <button>{t('ব্যানার সংরক্ষণ', 'Save banner')}</button>
+        </form>
+        <p id="banner-admin-status" role="status"></p>
+        <div id="banner-admin-list"></div>
+      </details>
+
+      <button id="ledger-refresh">{t('হালনাগাদ', 'Refresh')}</button>
+      <button id="ledger-older" hidden>{t('আগের অনুরোধ', 'Older orders')}</button>
+      <div id="ledger-orders"></div>
+      <details><summary>{t('অডিট লগ', 'Audit log')}</summary><div id="ledger-audit"></div></details>
+    </section>
+
+    <section>
+      <h2>{t('ডেমো অনুরোধ', 'Demo requests')}</h2>
+      <label><input type="checkbox" id="waiting" checked/> {t('শুধু অপেক্ষমাণ', 'Pending only')}</label>
+      <button id="latest">{t('সর্বশেষ', 'Latest')}</button>
+      <div id="queue" aria-live="polite"></div>
+      <button id="olderRequests" hidden>{t('আগের অনুরোধ', 'Older requests')}</button>
+    </section>
+
+    <section>
+      <h2>{t('ইভেন্ট লগ', 'Event log')}</h2>
+      <button id="refresh">{t('সর্বশেষ দেখুন', 'Latest')}</button>
+      <button id="read">{t('সব পড়েছি', 'Mark all read')}</button>
+      <div id="rows"></div>
+      <button id="more">{t('আগের ইভেন্ট', 'Older events')}</button>
+    </section>
+
+    <!-- Admin Account & Security Settings: Verify Email, Change Email, Change Secret Code -->
+    <section id="owner-security">
+      <h2>{t('অ্যাডমিন অ্যাকাউন্ট ও নিরাপত্তা', 'Admin Account & Security')}</h2>
+      <p id="owner-email-line"></p>
+      <p id="sec-status" role="status"></p>
+
+      <div id="email-verify-box" class="sec-card">
+        <h3>{t('ইমেইল যাচাইকরণ', 'Email verification')}</h3>
+        <button type="button" id="send-email-otp">{t('৬ সংখ্যার যাচাই কোড পাঠান', 'Send 6-digit verification code')}</button>
+        <form id="verify-email-form" method="post" class="inline-form">
+          <label>{t('ইমেইলে পাওয়া ৬ সংখ্যার কোড', '6-digit code from email')}
+            <input type="text" name="code" inputmode="numeric" maxlength="6" placeholder="123456" required/>
+          </label>
+          <button type="submit">{t('ইমেইল যাচাই করুন', 'Verify email')}</button>
+        </form>
+      </div>
+
+      <details class="sec-card">
+        <summary>{t('সিক্রেট কোড পরিবর্তন করুন', 'Change secret code')}</summary>
+        <form id="change-code-form" method="post">
+          <label>{t('বর্তমান সিক্রেট কোড', 'Current secret code')}<input type="password" name="currentCode" required minlength="5" maxlength="128"/></label>
+          <label>{t('নতুন সিক্রেট কোড (কমপক্ষে ৬ অক্ষর)', 'New secret code (min 6 chars)')}<input type="password" name="newCode" required minlength="6" maxlength="128"/></label>
+          <label>{t('নতুন কোড আবার লিখুন', 'Confirm new code')}<input type="password" name="confirmCode" required minlength="6" maxlength="128"/></label>
+          <button type="submit">{t('কোড আপডেট করুন', 'Update secret code')}</button>
+        </form>
+      </details>
+
+      <details class="sec-card">
+        <summary>{t('অ্যাডমিন ইমেইল পরিবর্তন করুন', 'Change admin email')}</summary>
+        <form id="change-email-form" method="post">
+          <label>{t('বর্তমান সিক্রেট কোড', 'Current secret code')}<input type="password" name="currentCode" required minlength="5" maxlength="128"/></label>
+          <label>{t('নতুন ইমেইল', 'New email')}<input type="email" name="newEmail" required maxlength="254"/></label>
+          <label>{t('নতুন ইমেইল আবার লিখুন', 'Confirm new email')}<input type="email" name="confirmEmail" required maxlength="254"/></label>
+          <button type="submit">{t('ইমেইল আপডেট করুন', 'Update email')}</button>
+        </form>
+      </details>
+    </section>
+
+    <section>
+      <h2>{t('ডিভাইস ও সেশন', 'Devices and sessions')}</h2>
+      <p class="muted">{t('অ্যাপ বন্ধ করলেও সেশন লগআউট হবে না। শুধু নিচের লগআউট বাটনে ক্লিক করলে সেশন বন্ধ হবে।', 'Closing the app will not log you out. Only clicking Log out below ends the session.')}</p>
+      <button id="logout">{t('লগআউট', 'Log out')}</button>
+      <button id="revoke">{t('সব সেশন বাতিল', 'Revoke all sessions')}</button>
+    </section>
+  </main>
+</div>
+
 <script src="../../lib/console.js"></script>
-</body></html>
+</body>
+</html>
+
 <style is:global>
-*{box-sizing:border-box}body{margin:0;background:#fff6fa;color:#272134;font:14px/1.6 system-ui,sans-serif}html:lang(en) body{font-family:Arial,sans-serif}
-header,main{max-width:780px;margin:auto;padding:16px}header,a,article{display:flex;align-items:center;justify-content:space-between;gap:10px}a{color:#bd105d;text-decoration:none}a:first-child{font-size:19px}
-section,form,.hero,#stats div{background:white;border:1px solid #f4dce8;border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 6px 30px #63134207}
-.hero{background:linear-gradient(120deg,#ac094e,#e2136e);color:white}
-h1,h2,p{margin:0 0 12px;font-weight:400}h1{font-size:24px}h2{font-size:19px}button,input{font:inherit;border:0;border-radius:12px;padding:10px 14px;min-height:44px}
-button{cursor:pointer;background:#fff0f6;color:#a3094b;margin:4px 2px}button:disabled{opacity:.55;cursor:default}
-#submit,#refresh,#alerts,#dots button:disabled{background:#bf0d5a;color:white;opacity:1}#next:disabled{opacity:.5}
-#game,form{max-width:400px;margin:auto;text-align:center}fieldset{border:none;padding:0;margin:0}
-label{display:block;text-align:left}input{width:100%;border:1px solid #d7cbd3;margin:6px 0 16px;font-size:16px}
-#dots{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:240px;margin:22px auto}
-#dots button{border-radius:18px;aspect-ratio:1;font-size:26px;padding:0;background:#fff0f6;color:#a3094b;box-shadow:0 3px 0 #f3c6da;transition:transform .08s}#dots button:active,#dots button.tap{transform:scale(.94);background:#e2136e;color:#fff}.moves{font-size:13px;color:#7a4a60}
-#status{color:#9c1445;text-align:center;overflow-wrap:anywhere}
-#waiting{width:20px;height:20px;vertical-align:middle;margin-right:8px}
-#queue article{display:grid;justify-content:stretch;grid-template-columns:minmax(0,1fr);gap:6px;overflow-wrap:anywhere;font-size:14px}
-#queue article div:nth-child(2){font-size:12px;color:#685766}
-#queue article div:nth-child(3){color:#a50950}
-#queue button{color:white;background:#bd105d}#queue button:last-child{background:#fff0f6;color:#a50950}
-#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}#stats div{padding:14px}strong{display:block;font-size:23px;font-weight:400;color:#b00d53}
-article{padding:14px 0;border-bottom:1px solid #f6e6ed;flex-wrap:wrap}small{display:block;font-size:12px}article small{color:#685c69}
-@media(max-width:540px){#stats{grid-template-columns:1fr 1fr}main{padding:10px}section,form{padding:14px}}
-#ledger-channel-form{max-width:none;text-align:left;padding:12px;margin:0 0 12px}#international-bank-form{max-width:none;text-align:left;padding:12px;margin:12px 0}#international-bank-form select,#international-bank-form textarea{width:100%;padding:10px;font:inherit;border:1px solid #d7cbd3;border-radius:12px}#international-bank-form input[type=checkbox]{width:20px;min-height:20px;vertical-align:middle}#international-bank-list article{display:block;overflow-wrap:anywhere}#ledger-channel-form select{font:inherit;padding:10px;width:100%;border:1px solid #d7cbd3;border-radius:12px;background:#fff}#ledger-channel-form input[type=checkbox]{width:20px;min-height:20px;vertical-align:middle}#ledger-orders article{display:block;padding:12px 0;border-top:1px solid #f4dce8;overflow-wrap:anywhere}#ledger-audit p{overflow-wrap:anywhere;font-size:12px}#ledger-channels p{margin:4px 0}#ledger-status{color:#9c1445}
-#banner-admin{margin:14px 0}#banner-admin-form{padding:10px;max-width:none;text-align:left}#banner-admin-form select{width:100%;padding:10px;font:inherit}#banner-admin-list article{padding:10px 0;border-bottom:1px solid #eedce5}#banner-admin-list img{display:block;max-width:100%;max-height:180px;object-fit:contain;border-radius:8px}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body { font: 14px/1.55 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0b0f17; color: #f8fafc; }
+body.locked { overflow: hidden; height: 100dvh; }
+body.unlocked { background: #fff6fa; color: #272134; overflow: auto; height: auto; }
+
+/* ====== 3D Professional Calculator Cover ====== */
+#calc-shell {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  width: 100vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top, 12px) 12px env(safe-area-inset-bottom, 12px);
+  background:
+    radial-gradient(circle at 20% 10%, rgba(16, 185, 129, 0.14), transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(245, 158, 11, 0.12), transparent 45%),
+    linear-gradient(160deg, #0f172a 0%, #070b12 100%);
+  user-select: none;
+  touch-action: manipulation;
+}
+#calc-shell[hidden] { display: none; }
+
+.calc-chassis {
+  width: min(100%, 420px);
+  height: min(100%, 740px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 18px 22px;
+  border-radius: 32px;
+  background: linear-gradient(165deg, #1e293b 0%, #0f172a 55%, #090e1a 100%);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    0 28px 60px rgba(0, 0, 0, 0.72),
+    0 8px 20px rgba(0, 0, 0, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.calc-display {
+  flex: 0 0 auto;
+  min-height: 128px;
+  padding: 18px 20px 16px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #091a1b 0%, #0f2928 100%);
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  box-shadow:
+    inset 0 6px 16px rgba(0, 0, 0, 0.65),
+    inset 0 -1px 0 rgba(110, 231, 183, 0.16),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.calc-expr {
+  font-size: 16px;
+  line-height: 1.3;
+  color: rgba(110, 231, 183, 0.65);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 6px;
+}
+
+.calc-val {
+  font-size: clamp(36px, 9.5vw, 52px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #ecfdf5;
+  text-shadow: 0 0 18px rgba(52, 211, 153, 0.35);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calc-grid {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  gap: 12px;
+}
+
+.k {
+  position: relative;
+  border: none;
+  border-radius: 20px;
+  font-family: inherit;
+  font-size: clamp(22px, 5.5vw, 28px);
+  font-weight: 600;
+  color: #f1f5f9;
+  cursor: pointer;
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  box-shadow:
+    0 6px 0 #0a101d,
+    0 10px 16px rgba(0, 0, 0, 0.48),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform 65ms ease, box-shadow 65ms ease, filter 80ms ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  min-height: 0;
+  margin: 0;
+}
+.k:hover { filter: brightness(1.08); }
+.k:active, .k.pressed {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 #0a101d,
+    0 3px 6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.k-fn {
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+  color: #e2e8f0;
+  font-size: clamp(19px, 4.8vw, 23px);
+  box-shadow:
+    0 6px 0 #151e2e,
+    0 10px 16px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+.k-ac {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  color: #fff;
+  box-shadow:
+    0 6px 0 #691010,
+    0 10px 18px rgba(185, 28, 28, 0.35),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+.k-ac:active, .k-ac.pressed { box-shadow: 0 2px 0 #691010, 0 3px 8px rgba(185, 28, 28, 0.3); }
+
+.k-op {
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  color: #0b0f17;
+  font-size: clamp(25px, 6vw, 31px);
+  font-weight: 700;
+  box-shadow:
+    0 6px 0 #78350f,
+    0 10px 18px rgba(217, 119, 6, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
+.k-op:active, .k-op.pressed { box-shadow: 0 2px 0 #78350f, 0 3px 8px rgba(217, 119, 6, 0.28); }
+
+.k-eq {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  color: #042f2e;
+  font-size: clamp(26px, 6.2vw, 32px);
+  font-weight: 800;
+  box-shadow:
+    0 6px 0 #064e3b,
+    0 10px 22px rgba(16, 185, 129, 0.4),
+    inset 0 1px 1px rgba(255, 255, 255, 0.48);
+}
+.k-eq:active, .k-eq.pressed { box-shadow: 0 2px 0 #064e3b, 0 3px 10px rgba(16, 185, 129, 0.3); }
+
+@media (max-width: 460px) {
+  #calc-shell { padding: 0; }
+  .calc-chassis {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+    padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ====== Modals (First-Time Sign-Up & Passcode) ====== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(8px);
+}
+.modal-backdrop[hidden] { display: none; }
+
+.modal-card {
+  width: min(100%, 410px);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+.modal-compact { width: min(100%, 340px); }
+.modal-card h2 { margin: 0 0 8px; font-size: 20px; font-weight: 700; color: #f8fafc; }
+.modal-sub { margin: 0 0 16px; font-size: 13px; color: #94a3b8; }
+.modal-card label { display: block; text-align: left; font-size: 13px; color: #cbd5e1; margin-bottom: 12px; }
+.modal-card input {
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #334155;
+  background: #0b1220;
+  color: #f8fafc;
+  font-size: 16px;
+}
+.modal-card input:focus { outline: 2px solid #10b981; border-color: #10b981; }
+.modal-msg { min-height: 18px; margin: 4px 0 12px; font-size: 13px; color: #fb7185; }
+.modal-actions { display: flex; gap: 10px; }
+.btn-primary {
+  flex: 1;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: linear-gradient(180deg, #10b981, #059669);
+  color: #fff;
+}
+.btn-ghost {
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  color: #cbd5e1;
+}
+
+/* ====== Unlocked Admin Dashboard ====== */
+.admin-main { max-width: 820px; margin: auto; padding: 14px 16px 40px; }
+.admin-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid #f4dce8;
+  border-radius: 16px;
+}
+.admin-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #a3094b; }
+.admin-dot { width: 10px; height: 10px; border-radius: 99px; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.2); }
+.admin-top-actions { display: flex; gap: 8px; align-items: center; }
+.btn-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid #f0c9dc;
+  background: #fff0f6;
+  color: #a3094b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+#panel section, #panel .hero, #panel #stats div {
+  background: #fff;
+  border: 1px solid #f4dce8;
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 6px 24px rgba(99, 19, 66, 0.05);
+}
+#panel .hero { background: linear-gradient(120deg, #ac094e, #e2136e); color: #fff; border: none; }
+.hero-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.btn-hero {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: #fff;
+  color: #a3094b;
+}
+
+#panel h1, #panel h2, #panel h3, #panel p { margin: 0 0 10px; }
+#panel h1 { font-size: 22px; }
+#panel h2 { font-size: 18px; color: #272134; }
+#panel h3 { font-size: 15px; color: #4c1d3d; }
+#panel button {
+  font: inherit;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-height: 42px;
+  cursor: pointer;
+  background: #fff0f6;
+  color: #a3094b;
+  margin: 4px 4px 4px 0;
+}
+#panel button:disabled { opacity: 0.55; cursor: default; }
+#panel #refresh, #panel #notif-refresh, #panel #send-email-otp { background: #bf0d5a; color: #fff; }
+#panel label { display: block; text-align: left; margin-bottom: 8px; }
+#panel input, #panel select, #panel textarea {
+  width: 100%;
+  border: 1px solid #d7cbd3;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 5px;
+  font: inherit;
+  font-size: 15px;
+  background: #fff;
+  color: #272134;
+}
+#panel input[type=checkbox] { width: 20px; min-height: 20px; vertical-align: middle; margin: 0 6px 0 0; }
+#status, #ledger-status, #sec-status { color: #9c1445; font-weight: 500; }
+.muted { font-size: 13px; color: #685c69; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 99px; background: #e2136e; color: #fff; font-size: 12px; font-weight: 700; }
+.badge-ok { background: #059669; }
+.sec-card { border: 1px solid #f4dce8; border-radius: 14px; padding: 14px; margin-top: 12px; background: #fffbfd; }
+.sec-card summary { cursor: pointer; font-weight: 600; color: #a3094b; }
+.inline-form { margin-top: 10px; }
+
+#notif-list article { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f6e6ed; }
+.notif-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 8px; margin-right: 6px; text-transform: uppercase; }
+.notif-registration { background: #d1fae5; color: #065f46; }
+.notif-deposit { background: #dbeafe; color: #1e40af; }
+.notif-external, .notif-recharge { background: #fef3c7; color: #92400e; }
+.notif-internal { background: #f3e8ff; color: #6b21a8; }
+
+#stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+#stats div { padding: 14px; margin-bottom: 0; }
+#stats strong { display: block; font-size: 22px; color: #b00d53; }
+#panel article { padding: 12px 0; border-bottom: 1px solid #f6e6ed; }
+#panel small { display: block; font-size: 12px; color: #685c69; }
+#queue article { display: grid; gap: 6px; overflow-wrap: anywhere; }
+#queue button { color: #fff; background: #bd105d; }
+#queue button:last-child { background: #fff0f6; color: #a50950; }
+#ledger-orders article { padding: 12px 0; border-top: 1px solid #f4dce8; overflow-wrap: anywhere; }
+#ledger-audit p { overflow-wrap: anywhere; font-size: 12px; }
+#banner-admin-list img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; border-radius: 8px; }
+@media (max-width: 540px) { #stats { grid-template-columns: 1fr 1fr; } .admin-main { padding: 10px; } }
 </style>

@@ -88,7 +88,7 @@ export async function walletAuth(c){
    stmts.push(sql(`INSERT INTO gp_wallet_profiles(uid,phone,name,phone_verified,terms_version,accepted)
      VALUES(?,(SELECT phone FROM gp_wallet_enrollment WHERE ${guard}),(SELECT name FROM gp_wallet_enrollment WHERE ${guard}),?,?,?)`,uid,...args,...args,now,TERMS,now));
    try{await createSession(c,uid,stmts)}catch(e){if(/UNIQUE|verification_required|NOT NULL/.test(String(e)))return reply(409);throw e}
-   set(cookies,ENROLL,'',0);return reply(200,{id:uid});
+   set(cookies,ENROLL,'',0);if(c.push)await c.push();return reply(200,{id:uid});
  }
  if(a==='wallet-easy-signup'){
    // One-step registration: no SMS OTP. The phone is stored unverified; recovery uses the email.
@@ -111,7 +111,7 @@ export async function walletAuth(c){
    ];
    if(email)stmts.push(sql('INSERT INTO gp_wallet_recovery_emails(uid,email,updated) VALUES(?,?,?)',uid,email,now));
    try{await createSession(c,uid,stmts)}catch(e){if(/UNIQUE|verification_required|NOT NULL/.test(String(e)))return reply(409,{code:'account_exists'});throw e}
-   return reply(200,{id:uid,recoveryEmail:!!email});
+   if(c.push)await c.push();return reply(200,{id:uid,recoveryEmail:!!email});
  }
  if(a==='wallet-recovery-email'){
    if(!user)return reply(401);

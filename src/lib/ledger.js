@@ -112,7 +112,7 @@ export async function customerLedger(c) {
     ON CONFLICT(uid,nonce) DO NOTHING RETURNING id`,id,uid,nonce,now,kind,provider,destination,sender,trx,plan,amount,destination_type,token,uid,now).first();
    const row=await sql('SELECT * FROM gp_wallet_order_state WHERE uid=? AND nonce=?',uid,nonce).first();
    if(!sameOrder(row))return reply(409,{code:'conflict'});
-   if(inserted&&kind!=='internal')await push();
+   if(inserted)await push();
    return result(row);
  }catch(e){return ledgerError(e,reply)}
 }
