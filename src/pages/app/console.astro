@@ -197,6 +197,8 @@ Astro.response.headers.set(
         <label>{t('ক্যাটাগরি','Category')}<select name="category" id="bill-admin-category"></select></label>
         <label>{t('বিলার নাম','Biller name')}<input name="name" required maxlength="100"/></label>
         <label>{t('যাচাইকৃত অফিসিয়াল লোগো URL','Verified official logo URL')}<input name="logoUrl" type="url" maxlength="500" placeholder="https://"/></label>
+         <label>{t('বিলারের অনুমোদিত পেমেন্ট নম্বর (ঐচ্ছিক)','Authorized biller payment number (optional)')}<input name="paymentNumber" type="tel" inputmode="tel" maxlength="25" placeholder="+8801XXXXXXXXX"/></label>
+         <p class="muted">{t('শুধু বিল প্রদানকারীর যাচাইকৃত নম্বর দিন। এই নম্বর দেখানো মানেই স্বয়ংক্রিয় বিল পরিশোধ নয়।','Enter only a verified biller recipient number. Displaying it does not automatically pay a bill.')}</p>
         <label><input name="enabled" type="checkbox"/>{t('চালু','Enabled')}</label>
         <button type="submit">{t('বিলার সংরক্ষণ','Save biller')}</button>
       </form>
