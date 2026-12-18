@@ -464,3 +464,34 @@ async function loadManualMessages(){
   panel.hidden=!list.childElementCount;
  }catch{/* Do not interrupt wallet operation if optional notices are unavailable. */}
 }
+
+const billSection=$('bill-pay-section'),billStatus=$('bill-pay-status');
+let billCatalog=null,billNonce=null;
+const billPaisa=v=>{const m=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(v);return m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):NaN};
+async function refreshBillPay(){
+ try{const data=await api('wallet-bill-catalog');billCatalog=data;
+  const category=$('bill-category'),previous=category.value;
+  category.replaceChildren(...data.categories.map(([id,bn,en])=>new Option(t(bn,en),id)));
+  if(data.categories.some(x=>x[0]===previous))category.value=previous;
+  renderBillers();
+  const list=$('bill-pay-history');list.replaceChildren();
+  for(const order of data.orders){const p=document.createElement('p');p.textContent=order.biller+' · '+order.account+' · ৳'+(order.amount/100).toFixed(2)+' · '+order.status+(order.admin_note?' · '+order.admin_note:'')+(order.reference?' · '+order.reference:'');list.append(p)}
+  billStatus.textContent=data.billers.length?'':t('এখনো কোনো বিল প্রদানকারী সক্রিয় করা হয়নি।','No billers are enabled yet.');
+ }catch{billStatus.textContent=t('বিল পে তালিকা পাওয়া যায়নি।','Bill Pay is not available.')}
+}
+function renderBillers(){
+ const selected=$('bill-category').value,biller=$('bill-biller'),logo=$('bill-biller-logo');
+ biller.replaceChildren(...(billCatalog?.billers||[]).filter(x=>x.category===selected).map(x=>new Option(x.name,x.id)));
+ logo.replaceChildren();const active=billCatalog?.billers.find(x=>x.id===biller.value);
+ if(active?.logo_url){const img=document.createElement('img');img.src=active.logo_url;img.alt=active.name;img.width=64;img.height=64;img.onerror=()=>img.remove();logo.append(img)}
+}
+$('open-bill-pay').onclick=()=>{billSection.hidden=false;void refreshBillPay();billSection.scrollIntoView({behavior:'smooth',block:'start'})};
+$('bill-pay-close').onclick=()=>{billSection.hidden=true};
+$('bill-category').onchange=renderBillers;$('bill-biller').onchange=renderBillers;
+$('bill-pay-form').onsubmit=async e=>{
+ e.preventDefault();const f=e.currentTarget,amount=billPaisa(f.elements.amount.value);
+ if(!Number.isSafeInteger(amount)||amount<100||amount>10000000){billStatus.textContent=t('পরিমাণ সঠিক নয়।','Invalid amount.');return}
+ if(!billNonce)billNonce=crypto.randomUUID();
+ try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce});billStatus.textContent=t('অনুরোধ জমা হয়েছে। বিল এখনো পরিশোধিত নয়।','Request submitted. Bill is not yet paid.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
+ catch(e){billStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করুন।','Submission uncertain. Check history before retrying.');}
+};
