@@ -280,7 +280,7 @@ export async function POST({ request, cookies, locals }) {
       if (!owner) return reply(200, { state: "none" });
       if (!b.fromModal && /^[0-9]{5,18}$/.test(code)) {
         const sid=cookies.get(admin)?.value;
-        if(sid){const h=await digest(sid);const saved=await sql("SELECT expires FROM gp_sessions WHERE hash=? AND expires>?",h,now).first();
+        if(sid){const h=await digest(sid);const saved=await sql("SELECT expires,team_admin_id FROM gp_sessions WHERE hash=? AND expires>?",h,now).first();
           if(saved){
             const member=saved.team_admin_id==null?null:await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1",saved.team_admin_id).first();
             const pinOwner=saved.team_admin_id==null?owner:member;
