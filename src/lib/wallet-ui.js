@@ -313,7 +313,20 @@ if (travelMenu) {
     if (event.target === travelMenu) travelMenu.close();
   });
 }
+const billDirectory = $("bill-directory");
+if (billDirectory) {
+  $("bill-directory-close").addEventListener("click", () => billDirectory.close());
+  billDirectory.addEventListener("click", event => {
+    if (event.target === billDirectory) billDirectory.close();
+  });
+}
 function openPanel(id) {
+  if (id === "bill" && billDirectory) {
+    if (sheet.open) sheet.close();
+    if (!billDirectory.open) billDirectory.showModal();
+    $("bill-directory-close").focus();
+    return;
+  }
   if (id === "plane" && travelMenu) {
     if (sheet.open) sheet.close();
     if (!travelMenu.open) travelMenu.showModal();
