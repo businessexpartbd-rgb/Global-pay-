@@ -50,7 +50,7 @@ const slides=[
 <header class="landscape-header">
 <div class="drifting-cloud cloud-one" aria-hidden="true"></div><div class="drifting-cloud cloud-two" aria-hidden="true"></div>
 <div class="brand"><img src="/images/global-pay-nav.svg" alt="" width="48" height="48"/>
-<div><h1>Global Pay {env.GP_WALLET_MODE!=='manual'&&<small>{t('ডেমো','Demo')}</small>}</h1>
+<div class="wallet-home-person"><h1 id="home-customer-name" title={t('অ্যাকাউন্টের নাম','Account name')}>{t('অতিথি','Guest')}</h1>
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
 <a class="lang" href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a>
 <button class="shortcut" data-open="gift" aria-label={t('অফার','Offers')}><Icon name="gift"/></button>
