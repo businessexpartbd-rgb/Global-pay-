@@ -91,7 +91,7 @@ async function refresh(){
  try{
  const data=await api('wallet-state');if(rev!==revision)return;
  const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
- $('wallet-id').value=data.id;renderBalance();void loadManualMessages();
+ $('wallet-id').value=data.id;renderBalance();void loadManualMessages();void loadReferral();
  if(first||view==='home')void updateCount();
  if(['home','history','profile','offers','payment','recharge','send'].includes(initialMode)){switchView(initialMode);initialMode=null}
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
@@ -370,17 +370,42 @@ function editProfile(){
  return form.elements;
 }
 $('edit-profile').onclick=()=>editProfile().name.focus();
-$('edit-avatar').onclick=()=>editProfile().avatar.click();
-$('profile-edit-form').elements.avatar.onchange=e=>{if(e.target.files.length)e.target.form.elements.remove.checked=false};
+$('edit-avatar').onclick=()=>{$('profile-avatar-file').click()};
 $('cancel-edit').onclick=()=>{$('profile-edit-form').reset();$('profile-edit-form').hidden=true};
+$('profile-avatar-file').onchange=async e=>{
+ const file=e.target.files?.[0],progress=$('avatar-upload-progress'),uid=state?.id;
+ if(!file||!uid)return;
+ progress.hidden=false;progress.textContent=t('ছবি প্রসেসিং হচ্ছে…','Processing photo…');
+ $('edit-avatar').disabled=true;
+ try{
+  const avatar=await walletImage(file,256,256,90000);
+  if(state?.id!==uid)return;
+  progress.textContent=t('ছবি আপলোড ও সংরক্ষণ হচ্ছে…','Uploading and saving photo…');
+  const name=custom?.display_name||identity?.name||'Wallet user';
+  await api('wallet-display-save',{name,avatar});
+  await loadCustomization();
+  if(custom?.avatar!==avatar)throw new Error('photo_not_confirmed');
+  progress.textContent=t('প্রোফাইল ছবি স্থায়ীভাবে সংরক্ষিত হয়েছে।','Profile photo saved successfully.');
+ }catch{
+  progress.textContent=t('ছবি সংরক্ষণ হয়নি। আবার চেষ্টা করুন।','Photo was not saved. Please try again.');
+ }finally{e.target.value='';$('edit-avatar').disabled=false}
+};
 $('profile-edit-form').onsubmit=e=>submitForm(e,async(body,form)=>{
  const uid=state?.id;if(!uid)return;
- const payload={name:body.name};
- if(body.remove==='on')payload.avatar=null;
- else if(body.avatar?.size){try{payload.avatar=await walletImage(body.avatar,256,256,90000)}catch{msg(t('৮ MB পর্যন্ত JPG, PNG বা WebP ছবি দিন।','Choose a JPG, PNG or WebP image up to 8 MB.'));return}}
- if(state?.id!==uid)return;
- await api('wallet-display-save',payload);form.reset();form.hidden=true;await loadCustomization();msg(t('প্রোফাইল সংরক্ষিত।','Profile saved.'));
+ await api('wallet-display-save',{name:body.name});
+ form.reset();form.hidden=true;await loadCustomization();msg(t('প্রোফাইল সংরক্ষিত।','Profile saved.'));
 });
+async function loadReferral(){
+ const uid=state?.id;if(!uid)return;
+ try{
+  const data=await api('wallet-referral-code');if(state?.id!==uid)return;
+  $('referral-code').value=data.code;
+  const url=new URL('/app/wallet',location.origin);url.searchParams.set('ref',data.code);
+  $('referral-link').value=url.href;
+ }catch{$('referral-code').value='';$('referral-link').value=''}
+}
+$('copy-referral-code').onclick=()=>{if($('referral-code').value)void navigator.clipboard.writeText($('referral-code').value)};
+$('copy-referral-link').onclick=()=>{if($('referral-link').value)void navigator.clipboard.writeText($('referral-link').value)};
 async function loadCustomization(){const uid=state?.id;try{const data=await api('wallet-customization');if(state?.id===uid&&uid){custom=data.display;renderIdentity()}}catch{}}
 async function loadDashboard(){const uid=state?.id;await loadCustomization();try{const data=await api('wallet-banners');if(state?.id===uid&&uid){banners=data.banners;bannerIndex=0;renderBanner()}}catch{}}
 function scheduleBanner(){
