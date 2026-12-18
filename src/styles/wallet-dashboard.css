@@ -130,3 +130,14 @@ body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-loading .b
 .referral-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .referral-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}
 .referral-row small{color:var(--sub)}
+
+/* International transfer country cards: explicit dark text (global button colour is white). */
+#international-country-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#international-country-grid .intl-country-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-width:0;min-height:128px;margin:0;padding:16px 8px 14px;border:1px solid #e8dbe2;border-radius:16px;background:#fff;color:#251c36;box-shadow:0 2px 8px #36234f0a;text-align:center;white-space:normal}
+#international-country-grid .intl-country-card:hover{background:#fff7fb;border-color:#d98bb3}
+#international-country-grid .intl-country-flag{font-size:36px;line-height:1.15}
+#international-country-grid .intl-country-name{display:block;color:#251c36;font-size:15px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+#international-country-grid .intl-country-rate{display:block;color:#a50d59;font-size:12.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+#international-country-grid .intl-country-rate.is-unset{color:#726477;font-weight:500}
+#international-bank-grid .intl-bank-card{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0;padding:12px;text-align:left;border:1px solid #e8dbe2;border-radius:12px;background:#fff;color:#251c36}
+@media(max-width:360px){#international-country-grid .intl-country-name{font-size:14px}#international-country-grid .intl-country-rate{font-size:12px}}

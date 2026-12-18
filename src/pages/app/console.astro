@@ -237,7 +237,51 @@ Astro.response.headers.set(
           <button>{t('ব্যাংক সংরক্ষণ', 'Save bank')}</button>
         </form>
         <h3>{t('মুদ্রার রেট (১ ইউনিট = BDT)','Exchange rate (1 unit = BDT)')}</h3>
-        <form id="bank-rate-form"><label>{t('দেশ','Country')}<select name="country"><option value="MY">Malaysia · MYR</option><option value="SA">Saudi Arabia · SAR</option><option value="AE">UAE · AED</option><option value="OM">Oman · OMR</option><option value="QA">Qatar · QAR</option><option value="KW">Kuwait · KWD</option></select></label><label>{t('১ ইউনিট বিদেশি মুদ্রার বিপরীতে বাংলাদেশি টাকা','BDT per 1 unit of foreign currency')}<input name="rate" type="number" min="0.01" max="100000" step="0.01" required/></label><p id="bank-rate-preview" aria-live="polite">{t('দেশ নির্বাচন করে রেট লিখুন; পতাকা ও মুদ্রা স্বয়ংক্রিয়ভাবে দেখাবে।','Select a country and enter a rate; flag and currency are automatic.')}</p><button>{t('রেট সংরক্ষণ','Save rate')}</button></form>
+        <p>{t('প্রতিটি দেশের ১ ইউনিট বিদেশি মুদ্রার বিপরীতে কোম্পানির বাংলাদেশি টাকার রেট লিখে “রেট সংরক্ষণ” চাপুন। সংরক্ষিত রেট সঙ্গে সঙ্গে ওয়ালেটের আন্তর্জাতিক লেনদেন কার্ডে ও রূপান্তরের হিসাবে দেখাবে।','Enter the company BDT rate for 1 unit of each country\'s currency and press “Save rate”. The saved rate appears immediately on the wallet international transfer cards and in conversion quotes.')}</p>
+        <div id="bank-rate-countries">
+          <form class="bank-rate-row" data-country="MY" data-currency="MYR" method="post" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px;margin:8px 0;border:1px solid #e8dbe2;border-radius:12px;background:#fff">
+            <strong><span aria-hidden="true">🇲🇾</span> {t('মালয়েশিয়া · রিঙ্গিত (MYR)','Malaysia · MYR')}</strong>
+            <small class="bank-rate-current" data-rate-current>{t('বর্তমান রেট: লোড হচ্ছে…','Current rate: loading…')}</small>
+            <label>{t('১ রিঙ্গিত = কত টাকা','BDT for 1 MYR')}<input name="rate" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="0.00" required/></label>
+            <button type="submit">{t('রেট সংরক্ষণ','Save rate')}</button>
+            <p class="bank-rate-row-status" role="status" aria-live="polite"></p>
+          </form>
+          <form class="bank-rate-row" data-country="SA" data-currency="SAR" method="post" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px;margin:8px 0;border:1px solid #e8dbe2;border-radius:12px;background:#fff">
+            <strong><span aria-hidden="true">🇸🇦</span> {t('সৌদি আরব · সৌদি রিয়াল (SAR)','Saudi Arabia · SAR')}</strong>
+            <small class="bank-rate-current" data-rate-current>{t('বর্তমান রেট: লোড হচ্ছে…','Current rate: loading…')}</small>
+            <label>{t('১ সৌদি রিয়াল = কত টাকা','BDT for 1 SAR')}<input name="rate" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="0.00" required/></label>
+            <button type="submit">{t('রেট সংরক্ষণ','Save rate')}</button>
+            <p class="bank-rate-row-status" role="status" aria-live="polite"></p>
+          </form>
+          <form class="bank-rate-row" data-country="AE" data-currency="AED" method="post" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px;margin:8px 0;border:1px solid #e8dbe2;border-radius:12px;background:#fff">
+            <strong><span aria-hidden="true">🇦🇪</span> {t('সংযুক্ত আরব আমিরাত · দিরহাম (AED)','UAE · AED')}</strong>
+            <small class="bank-rate-current" data-rate-current>{t('বর্তমান রেট: লোড হচ্ছে…','Current rate: loading…')}</small>
+            <label>{t('১ দিরহাম = কত টাকা','BDT for 1 AED')}<input name="rate" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="0.00" required/></label>
+            <button type="submit">{t('রেট সংরক্ষণ','Save rate')}</button>
+            <p class="bank-rate-row-status" role="status" aria-live="polite"></p>
+          </form>
+          <form class="bank-rate-row" data-country="OM" data-currency="OMR" method="post" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px;margin:8px 0;border:1px solid #e8dbe2;border-radius:12px;background:#fff">
+            <strong><span aria-hidden="true">🇴🇲</span> {t('ওমান · ওমানি রিয়াল (OMR)','Oman · OMR')}</strong>
+            <small class="bank-rate-current" data-rate-current>{t('বর্তমান রেট: লোড হচ্ছে…','Current rate: loading…')}</small>
+            <label>{t('১ ওমানি রিয়াল = কত টাকা','BDT for 1 OMR')}<input name="rate" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="0.00" required/></label>
+            <button type="submit">{t('রেট সংরক্ষণ','Save rate')}</button>
+            <p class="bank-rate-row-status" role="status" aria-live="polite"></p>
+          </form>
+          <form class="bank-rate-row" data-country="QA" data-currency="QAR" method="post" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px;margin:8px 0;border:1px solid #e8dbe2;border-radius:12px;background:#fff">
+            <strong><span aria-hidden="true">🇶🇦</span> {t('কাতার · কাতারি রিয়াল (QAR)','Qatar · QAR')}</strong>
+            <small class="bank-rate-current" data-rate-current>{t('বর্তমান রেট: লোড হচ্ছে…','Current rate: loading…')}</small>
+            <label>{t('১ কাতারি রিয়াল = কত টাকা','BDT for 1 QAR')}<input name="rate" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="0.00" required/></label>
+            <button type="submit">{t('রেট সংরক্ষণ','Save rate')}</button>
+            <p class="bank-rate-row-status" role="status" aria-live="polite"></p>
+          </form>
+          <form class="bank-rate-row" data-country="KW" data-currency="KWD" method="post" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px;margin:8px 0;border:1px solid #e8dbe2;border-radius:12px;background:#fff">
+            <strong><span aria-hidden="true">🇰🇼</span> {t('কুয়েত · কুয়েতি দিনার (KWD)','Kuwait · KWD')}</strong>
+            <small class="bank-rate-current" data-rate-current>{t('বর্তমান রেট: লোড হচ্ছে…','Current rate: loading…')}</small>
+            <label>{t('১ কুয়েতি দিনার = কত টাকা','BDT for 1 KWD')}<input name="rate" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="0.00" required/></label>
+            <button type="submit">{t('রেট সংরক্ষণ','Save rate')}</button>
+            <p class="bank-rate-row-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
         <p id="bank-rate-status" role="status"></p><div id="bank-rate-list"></div>
         <h3>{t('ব্যাংক ট্রান্সফার অনুমোদন ও সেটেলমেন্ট','Bank transfer approvals and settlement')}</h3>
         <button type="button" id="bank-review-refresh">{t('লেনদেন হালনাগাদ','Refresh transfers')}</button><p id="bank-review-status" role="status"></p><div id="bank-review-list"></div>

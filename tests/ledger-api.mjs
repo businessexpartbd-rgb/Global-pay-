@@ -145,6 +145,19 @@ const recharge=await call('wallet-order',{kind:'recharge',provider:'gp',destinat
 await call('ledger-action',{id:recharge.id,decision:'claim',reference:'MANUAL CLAIM',amount:1000,confirmed:true},owner);
 await call('ledger-action',{id:recharge.id,decision:'settle',reference:'LOCAL RECHARGE 001',amount:1000,confirmed:true},owner);
 assert.equal((await call('wallet-state',{},bb)).balance,8000);
+// Per-country international exchange rates: admin save (validated, owner-only) and customer read.
+assert.deepEqual((await call('wallet-bank-rates',{},bb,200,base,'203.0.113.77')).rates,[]);
+await call('ledger-bank-rate-save',{country:'MY',currency:'MYR',ratePaisa:3050},bb,401);
+await call('ledger-bank-rate-save',{country:'MY',currency:'MYR',ratePaisa:3050},'',401);
+await call('ledger-bank-rate-save',{country:'MY',currency:'MYR',ratePaisa:3050},owner,403,'https://evil.example');
+for(const bad of [{country:'MY',currency:'SAR',ratePaisa:3050},{country:'XX',currency:'MYR',ratePaisa:3050},{country:'MY',currency:'MYR',ratePaisa:0},{country:'MY',currency:'MYR',ratePaisa:-5},{country:'MY',currency:'MYR',ratePaisa:30.5},{country:'MY',currency:'MYR',ratePaisa:10000001},{country:'MY',currency:'MYR',ratePaisa:'3050'}])await call('ledger-bank-rate-save',bad,owner,400);
+for(const [country,currency,ratePaisa] of [['MY','MYR',3050],['SA','SAR',3200],['AE','AED',3315],['OM','OMR',31650],['QA','QAR',3340],['KW','KWD',39525]])await call('ledger-bank-rate-save',{country,currency,ratePaisa},owner);
+await call('ledger-bank-rate-save',{country:'MY',currency:'MYR',ratePaisa:3075},owner);
+const adminRates=(await call('ledger-bank-rates',{},owner)).rates,customerRates=(await call('wallet-bank-rates',{},bb,200,base,'203.0.113.77')).rates;
+assert.equal(adminRates.length,6);assert.deepEqual(customerRates.map(r=>[r.country,r.currency,r.rate_paisa]).sort(),adminRates.map(r=>[r.country,r.currency,r.rate_paisa]).sort());
+assert.deepEqual(customerRates.map(r=>[r.country,r.rate_paisa]).sort(),[['AE',3315],['KW',39525],['MY',3075],['OM',31650],['QA',3340],['SA',3200]]);
+await call('ledger-bank-rates',{},bb,401);
+console.log('Per-country international exchange rate save/read, validation and authorization passed');
 await call('wallet-revoke',{},bb);await call('wallet-state',{},bb,401);
 await call('revoke',{},owner);await call('ledger-list',{},owner,401);
 console.log('Local Worker API authorization, origin, concurrent approvals/transfers, reserves/refunds, manual settlement and revocation passed');

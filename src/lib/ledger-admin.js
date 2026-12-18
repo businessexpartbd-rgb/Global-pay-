@@ -75,21 +75,29 @@ export function createLedgerAdmin({api,t,isActive}){
   try{const data=await api('ledger-bank-list');bankList.replaceChildren();for(const b of data.banks){const row=el('article','');row.append(el('strong',b.country+' · '+b.bank_name),el('p',b.beneficiary+' · '+b.account_number+' · '+b.swift+' · '+(b.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled'))));const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const x=bankForm.elements;for(const [k,v] of Object.entries({id:b.id,country:b.country,bankName:b.bank_name,beneficiary:b.beneficiary,accountNumber:b.account_number,iban:b.iban,swift:b.swift,branch:b.branch,instructions:b.instructions,logoUrl:b.logo_url})){x.namedItem(k).value=v||''}x.enabled.checked=!!b.enabled;bankForm.scrollIntoView({behavior:'smooth'})};row.append(edit);bankList.append(row)}}catch{bankStatus.textContent=t('ব্যাংকের তালিকা পাওয়া যায়নি; মাইগ্রেশন যাচাই করুন।','Bank list unavailable; check migration.')}}
  $('international-bank-admin').addEventListener('toggle',()=>{if($('international-bank-admin').open)void loadBanks()});
  bankForm.onsubmit=async e=>{e.preventDefault();if(!isActive())return;const x=bankForm.elements,button=bankForm.querySelector('button');button.disabled=true;try{await api('ledger-bank-save',{id:x.id.value.trim(),country:x.country.value,currency:bankCurrencies[x.country.value],bankName:x.bankName.value,beneficiary:x.beneficiary.value,accountNumber:x.accountNumber.value,iban:x.iban.value,swift:x.swift.value,branch:x.branch.value,instructions:x.instructions.value,logoUrl:x.logoUrl.value,enabled:x.enabled.checked});bankStatus.textContent=t('ব্যাংকের তথ্য সংরক্ষিত।','Bank saved.');await loadBanks()}catch{bankStatus.textContent=t('সংরক্ষণ হয়নি। তথ্য ও ডেটাবেস যাচাই করুন।','Save failed. Check details and database.')}finally{button.disabled=false}};
- const rateForm=$('bank-rate-form'),rateList=$('bank-rate-list'),reviewList=$('bank-review-list');
+ const rateRows=[...document.querySelectorAll('#bank-rate-countries .bank-rate-row')],en=document.documentElement.lang==='en',rateList=$('bank-rate-list'),reviewList=$('bank-review-list');
  const showMoney=n=>(Number(n)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
- const rateCountries={MY:['🇲🇾','MYR'],SA:['🇸🇦','SAR'],AE:['🇦🇪','AED'],OM:['🇴🇲','OMR'],QA:['🇶🇦','QAR'],KW:['🇰🇼','KWD']};
- function updateBankRatePreview(){
-  const country=rateForm.elements.country.value,[flag,currency]=rateCountries[country]||['',''];
-  const raw=rateForm.elements.rate.value,rate=Number(raw);
-  const preview=$('bank-rate-preview');
-  preview.textContent=flag+' 1 '+currency+' = '+(raw!==''&&Number.isFinite(rate)&&rate>=0.01&&rate<=100000?'৳'+rate.toFixed(2):'৳—')+' · '+(raw!==''&&Number.isFinite(rate)&&rate>0?'100 '+currency+' = ৳'+(rate*100).toFixed(2):t('রেট লিখুন','Enter rate'));
+ const rateUnits={MYR:'রিঙ্গিত',SAR:'সৌদি রিয়াল',AED:'দিরহাম',OMR:'ওমানি রিয়াল',QAR:'কাতারি রিয়াল',KWD:'কুয়েতি দিনার'};
+ const bnDigits=v=>String(v).replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]);
+ const rateText=(currency,paisa)=>en?'1 '+currency+' = '+showMoney(paisa)+' BDT':'১ '+(rateUnits[currency]||currency)+' = '+bnDigits(showMoney(paisa))+' টাকা';
+ const savedRates=new Map();
+ function renderRateRow(row){
+  const current=row.querySelector('[data-rate-current]'),paisa=savedRates.get(row.dataset.country);
+  current.textContent=paisa?t('বর্তমান রেট: ','Current rate: ')+rateText(row.dataset.currency,paisa):t('বর্তমান রেট: নির্ধারিত হয়নি','Current rate: not set');
  }
- rateForm.elements.country.addEventListener('change',updateBankRatePreview);
- rateForm.elements.rate.addEventListener('input',updateBankRatePreview);
- updateBankRatePreview();
 
- async function loadRates(){try{const d=await api('ledger-bank-rates');rateList.replaceChildren(...d.rates.map(r=>el('p',r.country+' · 1 '+r.currency+' = ৳'+showMoney(r.rate_paisa))))}catch{$('bank-rate-status').textContent=t('রেট পাওয়া যায়নি।','Rates unavailable.')}}
- rateForm.onsubmit=async e=>{e.preventDefault();const f=rateForm.elements,raw=f.rate.value,ratePaisa=Math.round(Number(raw)*100);if(!/^(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]{1,2})?$/.test(raw)||ratePaisa<1||ratePaisa>10000000){$('bank-rate-status').textContent=t('সঠিক রেট লিখুন (সর্বোচ্চ দুই দশমিক স্থান)।','Enter a valid rate with up to two decimals.');return}try{await api('ledger-bank-rate-save',{country:f.country.value,currency:bankCurrencies[f.country.value],ratePaisa});$('bank-rate-status').textContent=t('রেট সংরক্ষিত।','Rate saved.');await loadRates()}catch{$('bank-rate-status').textContent=t('রেট সংরক্ষণ হয়নি।','Rate save failed.')}};
+ async function loadRates(){try{const d=await api('ledger-bank-rates');savedRates.clear();for(const r of d.rates||[]){const paisa=Number(r.rate_paisa);if(Number.isSafeInteger(paisa)&&paisa>0)savedRates.set(r.country,paisa)}for(const row of rateRows){renderRateRow(row);const input=row.elements.rate,paisa=savedRates.get(row.dataset.country);if(paisa&&!input.value)input.value=(paisa/100).toFixed(2)}rateList.replaceChildren()}catch{$('bank-rate-status').textContent=t('রেট পাওয়া যায়নি।','Rates unavailable.')}}
+ for(const row of rateRows)row.onsubmit=async e=>{
+  e.preventDefault();if(!isActive())return;
+  const country=row.dataset.country,currency=row.dataset.currency,input=row.elements.rate,status=row.querySelector('.bank-rate-row-status'),button=row.querySelector('button');
+  const raw=input.value.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  const ratePaisa=/^(?:0|[1-9][0-9]{0,5})(?:\.[0-9]{1,2})?$/.test(raw)?Math.round(Number(raw)*100):0;
+  if(ratePaisa<1||ratePaisa>10000000){status.textContent=t('সঠিক রেট লিখুন (০-এর বেশি, সর্বোচ্চ দুই দশমিক স্থান)।','Enter a valid rate above 0 with up to two decimals.');return}
+  button.disabled=true;
+  try{await api('ledger-bank-rate-save',{country,currency,ratePaisa});savedRates.set(country,ratePaisa);input.value=(ratePaisa/100).toFixed(2);renderRateRow(row);status.textContent=t('রেট সংরক্ষিত: ','Rate saved: ')+rateText(currency,ratePaisa);$('bank-rate-status').textContent=''}
+  catch{status.textContent=t('রেট সংরক্ষণ হয়নি। আবার চেষ্টা করুন।','Rate save failed. Please try again.')}
+  finally{button.disabled=false}
+ };
  async function loadBankReceipts(){try{const d=await api('ledger-bank-receipts');reviewList.replaceChildren();for(const r of d.receipts){const card=el('article','');card.append(el('strong',r.bank_name+' · '+r.currency+' '+showMoney(r.amount_minor)+' → ৳'+showMoney(r.bdt_paisa)),el('p',r.transfer_ref+' · '+r.status+' · '+r.uid));if(r.status==='pending'||r.status==='approved'){const choices=r.status==='pending'?['approve','reject']:['settle'];for(const decision of choices){const button=el('button',decision==='approve'?t('ব্যাংকে টাকা পেয়েছি · অনুমোদন','Received in bank · Approve'):decision==='reject'?t('বাতিল','Reject'):t('মূল মালিকের কাছে হস্তান্তর নিশ্চিত · ব্যালেন্স কাটুন','Confirm owner settlement · Debit wallet'));button.type='button';button.onclick=async()=>{const reference=prompt(t('যাচাইকৃত ব্যাংক/সেটেলমেন্ট রেফারেন্স দিন','Enter verified bank/settlement reference'));if(!reference)return;button.disabled=true;try{await api('ledger-bank-review',{id:r.id,decision,reference});$('bank-review-status').textContent=t('লেনদেন আপডেট হয়েছে।','Transaction updated.');await loadBankReceipts()}catch{$('bank-review-status').textContent=t('আপডেট হয়নি। পর্যাপ্ত ব্যালেন্স ও রেফারেন্স যাচাই করুন।','Update failed. Check balance and reference.')}finally{button.disabled=false}};card.append(button)}}reviewList.append(card)}}catch{$('bank-review-status').textContent=t('লেনদেন পাওয়া যায়নি।','Transfers unavailable.')}}
  $('bank-review-refresh').onclick=loadBankReceipts;
  $('international-bank-admin').addEventListener('toggle',()=>{if($('international-bank-admin').open){void loadRates();void loadBankReceipts()}});

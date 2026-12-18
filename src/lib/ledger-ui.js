@@ -652,7 +652,7 @@ $('bill-pay-form').onsubmit=async e=>{
 const internationalCountries=[
  {code:'MY',name:'Malaysia',bn:'মালয়েশিয়া',flag:'🇲🇾',currency:'MYR'},
  {code:'SA',name:'Saudi Arabia',bn:'সৌদি আরব',flag:'🇸🇦',currency:'SAR'},
- {code:'AE',name:'United Arab Emirates',bn:'সংযুক্ত আরব আমিরাত',flag:'🇦🇪',currency:'AED'},
+ {code:'AE',name:'UAE',bn:'সংযুক্ত আরব আমিরাত',flag:'🇦🇪',currency:'AED'},
  {code:'OM',name:'Oman',bn:'ওমান',flag:'🇴🇲',currency:'OMR'},
  {code:'QA',name:'Qatar',bn:'কাতার',flag:'🇶🇦',currency:'QAR'},
  {code:'KW',name:'Kuwait',bn:'কুয়েত',flag:'🇰🇼',currency:'KWD'}
@@ -667,7 +667,9 @@ function internationalReset(){
  $('international-transfer-form').reset();internationalStatus.textContent='';
 }
 function internationalRate(country){return internationalRates.find(r=>r.country===country.code&&r.currency===country.currency)}
-function internationalRateLabel(country){const rate=internationalRate(country);return rate?'1 '+country.currency+' = '+money(rate.rate_paisa):t('রেট নির্ধারিত হয়নি','Rate not set')}
+const internationalUnits={MYR:'রিঙ্গিত',SAR:'সৌদি রিয়াল',AED:'দিরহাম',OMR:'ওমানি রিয়াল',QAR:'কাতারি রিয়াল',KWD:'কুয়েতি দিনার'};
+function internationalRatePaisa(rate){const n=Number(rate?.rate_paisa);return rate&&Number.isSafeInteger(n)&&n>0?n:null}
+function internationalRateLabel(country){const paisa=internationalRatePaisa(internationalRate(country));if(paisa===null)return t('রেট নির্ধারিত হয়নি','Rate not set');return en?'1 '+country.currency+' = '+amountText(paisa)+' BDT':'১ '+(internationalUnits[country.currency]||country.currency)+' = '+amountText(paisa)+' টাকা'}
 function internationalCountry(code){
  selectedInternationalCountry=code;selectedInternationalBank=null;
  const country=internationalCountries.find(c=>c.code===code);if(!country)return;
@@ -675,7 +677,7 @@ function internationalCountry(code){
  intlText($('international-country-heading'),country.flag+' '+t(country.bn,country.name)+' · '+internationalRateLabel(country));
  const grid=$('international-bank-grid');grid.replaceChildren();
  for(const bank of internationalBanks.filter(b=>b.country===code)){
-  const btn=document.createElement('button');btn.type='button';btn.style.cssText='display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;width:100%;text-align:left;border:1px solid #e8dbe2;border-radius:12px;background:white';
+  const btn=document.createElement('button');btn.type='button';btn.className='intl-bank-card';
   if(bank.logo_url){const img=document.createElement('img');img.src=bank.logo_url;img.alt='';img.width=42;img.height=42;img.onerror=()=>img.remove();btn.append(img)}
   const label=document.createElement('span');label.textContent=bank.bank_name;btn.append(label);btn.onclick=()=>internationalSelectBank(bank);grid.append(btn);
  }
@@ -703,12 +705,13 @@ function internationalQuote(){
  const country=internationalCountries.find(c=>c.code===bank?.country);
  $('international-origin-label').textContent=(country?.flag||'')+' '+(country?.currency||'');
  $('international-origin-value').textContent=minor!==null?(minor/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
- const converted=rate&&minor!==null?Math.round(minor*rate.rate_paisa/100):null;
+ const ratePaisa=internationalRatePaisa(rate);
+ const converted=ratePaisa!==null&&minor!==null?Math.round(minor*ratePaisa/100):null;
  $('international-bdt-value').textContent=converted!==null&&Number.isSafeInteger(converted)?money(converted):'—';
- if(!rate){quote.textContent=t('এই দেশের রেট অ্যাডমিন এখনো নির্ধারণ করেননি।','No exchange rate is configured for this country.');return}
+ if(ratePaisa===null){quote.textContent=t('এই দেশের রেট অ্যাডমিন এখনো নির্ধারণ করেননি।','No exchange rate is configured for this country.');return}
  if(minor===null||minor<1){quote.textContent=t('পরিমাণ দিলে আনুমানিক টাকা দেখা যাবে।','Enter an amount for an estimated BDT quote.');return}
- const bdt=Math.round(minor*rate.rate_paisa/100);
- quote.textContent=Number.isSafeInteger(bdt)?t('আনুমানিক ওয়ালেট ক্রেডিট: ','Estimated wallet credit: ')+money(bdt)+' · 1 '+bank.currency+' = '+money(rate.rate_paisa):t('পরিমাণ সীমার বাইরে।','Amount exceeds limit.');
+ const bdt=Math.round(minor*ratePaisa/100);
+ quote.textContent=Number.isSafeInteger(bdt)?t('আনুমানিক ওয়ালেট ক্রেডিট: ','Estimated wallet credit: ')+money(bdt)+' · '+(country?internationalRateLabel(country):'1 '+bank.currency+' = '+money(ratePaisa)):t('পরিমাণ সীমার বাইরে।','Amount exceeds limit.');
 }
 async function internationalRefresh(){
  try{
@@ -716,9 +719,11 @@ async function internationalRefresh(){
   internationalBanks=bankData.banks||[];internationalRates=rateData.rates||[];
   const grid=$('international-country-grid');grid.replaceChildren();
   for(const country of internationalCountries){
-   const button=document.createElement('button');button.type='button';button.style.cssText='display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border:1px solid #e8dbe2;border-radius:14px;background:white';
-   const flag=document.createElement('span');flag.style.fontSize='28px';flag.textContent=country.flag;
-   const label=document.createElement('span');label.textContent=t(country.bn,country.name);const cur=document.createElement('small');cur.style.cssText='font-size:12px;text-align:center;line-height:1.4';cur.textContent=internationalRateLabel(country);
+   const button=document.createElement('button');button.type='button';button.className='intl-country-card';button.dataset.country=country.code;
+   const flag=document.createElement('span');flag.className='intl-country-flag';flag.setAttribute('aria-hidden','true');flag.textContent=country.flag;
+   const label=document.createElement('span');label.className='intl-country-name';label.textContent=t(country.bn,country.name);
+   const cur=document.createElement('small');cur.className='intl-country-rate';const paisa=internationalRatePaisa(internationalRate(country));if(paisa===null)cur.classList.add('is-unset');cur.textContent=internationalRateLabel(country);
+   button.setAttribute('aria-label',label.textContent+' · '+cur.textContent);
    button.append(flag,label,cur);button.onclick=()=>internationalCountry(country.code);grid.append(button);
   }
   const list=$('international-transfer-history');list.replaceChildren();
