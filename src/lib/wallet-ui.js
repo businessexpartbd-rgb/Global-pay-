@@ -271,6 +271,16 @@ function openPanel(id) {
       )
     : info.get(id)?.dataset.detail || "";
   $("result").textContent = id === "wallet" ? money(0) : "";
+  if(id==="bank" && document.body.dataset.walletMode==="manual"){
+    const currentGeneration=generation;
+    $("result").textContent=t("ঋণযোগ্যতা যাচাই হচ্ছে…","Checking loan eligibility…");
+    request("wallet-loan-eligibility").then(data=>{
+      if(currentGeneration!==generation||current!=="bank")return;
+      const format=n=>"৳ "+(n/100).toLocaleString(en?"en-BD":"bn-BD",{minimumFractionDigits:2,maximumFractionDigits:2});
+      $("detail").textContent=t("৩টি সফল লেনদেন ও মোট ৳১০,০০০ লেনদেনের পরে ২০% পর্যন্ত সম্ভাব্য ঋণসীমা; মেয়াদ ৩ মাস।","After 3 completed transactions totalling ৳10,000, indicative eligibility is 20% of transaction volume, for 3 months.");
+      $("result").textContent=(data.eligible?t("সম্ভাব্য ঋণসীমা: ","Indicative limit: ")+format(data.limit):t("এখনো যোগ্য নন।","Not yet eligible."))+" · "+t("সফল লেনদেন: ","Completed transactions: ")+data.count+" · "+t("মোট: ","Volume: ")+format(data.volume);
+    }).catch(()=>{if(currentGeneration===generation)$("result").textContent=t("ঋণযোগ্যতা পাওয়া যায়নি।","Eligibility unavailable.")});
+  }
   $("gp-channel").hidden = !["send", "deposit", "withdraw"].includes(id);
   $("gp-operator").hidden = id !== "mobile";
   $("gp-recipient").hidden = !["send", "mobile"].includes(id);
