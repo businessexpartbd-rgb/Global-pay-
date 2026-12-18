@@ -647,3 +647,9 @@ header.landscape-header{position:relative;isolation:isolate;overflow:hidden;min-
 .landscape-header .cloud-two{top:49%;animation-duration:62s;animation-delay:-28s;transform:scale(.7);opacity:.18}
 @keyframes wallet-cloud-drift{from{left:-20%}to{left:110%}}
 @media(prefers-reduced-motion:reduce){.landscape-header .drifting-cloud{animation:none;left:55%}.landscape-header .cloud-two{left:15%}}
+
+/* Account name replaces fixed brand/domain text above the balance. */
+.landscape-header .wallet-home-person{min-width:0;max-width:min(58vw,330px);flex:1}
+.landscape-header .brand{min-width:0;max-width:calc(100% - 104px)}
+#home-customer-name{display:block;max-width:100%;overflow-wrap:anywhere;word-break:normal;line-height:1.28;font-size:clamp(14px,3.8vw,18px);font-weight:500;margin-bottom:7px}
+@media(max-width:355px){.landscape-header .wallet-home-person{max-width:50vw}#home-customer-name{font-size:13px}}
