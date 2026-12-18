@@ -640,7 +640,7 @@ function renderBillers(){
  if(!$('bill-pay-form').hidden&&!available.length)billStatus.textContent=t('এই ক্যাটাগরিতে কোনো বিল প্রদানকারী সক্রিয় নেই। অ্যাডমিন প্যানেল থেকে অফিসিয়াল বিলার যুক্ত করতে হবে।','No biller is enabled for this category. Add a verified provider from the admin panel.');
 }
 
-$('open-bill-pay').onclick=()=>{if(!state||busy)return;switchView('home');$('order').hidden=true;billSection.hidden=false;showBillCategories();void refreshBillPay();billSection.scrollIntoView({behavior:'smooth',block:'start'})};
+$('open-bill-pay').onclick=()=>{location.assign('/app/?lang='+(document.documentElement.lang==='en'?'en':'bn')+'#bill-pay')};
 $('bill-pay-close').onclick=()=>{showBillCategories();billSection.hidden=true};
 $('bill-back-to-categories').onclick=showBillCategories;
 $('bill-category').onchange=renderBillers;$('bill-biller').onchange=renderBillers;
