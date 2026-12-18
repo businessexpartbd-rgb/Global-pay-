@@ -314,6 +314,10 @@ if (travelMenu) {
   });
 }
 const billDirectory = $("bill-directory");
+if (billDirectory && location.hash === "#bill-pay") {
+  if (!billDirectory.open) billDirectory.showModal();
+  history.replaceState(null, "", location.pathname + location.search);
+}
 if (billDirectory) {
   $("bill-directory-close").addEventListener("click", () => billDirectory.close());
   billDirectory.addEventListener("click", event => {
