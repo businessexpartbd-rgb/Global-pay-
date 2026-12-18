@@ -460,6 +460,7 @@ async function unlockPanel() {
   document.title = t("Global Pay · অ্যাডমিন", "Global Pay · Admin");
   await feed();
   void refreshManual();
+  void refreshBillAdmin();
 }
 
 function coverToCalculator() {
