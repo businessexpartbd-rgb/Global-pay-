@@ -179,6 +179,22 @@ Astro.response.headers.set(
       <button type="button" id="manual-credit-refresh">{t('ক্রেডিট ও বার্তা রিফ্রেশ','Refresh credits and messages')}</button>
       <div id="manual-credit-list"></div>
     </section>
+    <section id="bill-pay-admin">
+      <h2>{t('বিল পে ম্যানেজমেন্ট','Bill Pay management')}</h2>
+      <p>{t('বিলার চালু করুন, অনুরোধ যাচাই করুন, প্রকৃত বিল পরিশোধের পরে রেফারেন্স দিয়ে সম্পন্ন করুন।','Enable billers, review requests and settle only after verified external payment.')}</p>
+      <form id="bill-admin-biller-form">
+        <label>{t('বিলার আইডি (ইংরেজি)','Biller ID')}<input name="id" required pattern="[a-z0-9_-]{2,60}"/></label>
+        <label>{t('ক্যাটাগরি','Category')}<select name="category" id="bill-admin-category"></select></label>
+        <label>{t('বিলার নাম','Biller name')}<input name="name" required maxlength="100"/></label>
+        <label>{t('যাচাইকৃত অফিসিয়াল লোগো URL','Verified official logo URL')}<input name="logoUrl" type="url" maxlength="500" placeholder="https://"/></label>
+        <label><input name="enabled" type="checkbox"/>{t('চালু','Enabled')}</label>
+        <button type="submit">{t('বিলার সংরক্ষণ','Save biller')}</button>
+      </form>
+      <p id="bill-admin-status" role="status"></p>
+      <button id="bill-admin-refresh" type="button">{t('অনুরোধ রিফ্রেশ','Refresh requests')}</button>
+      <div id="bill-admin-billers"></div>
+      <h3>{t('বিল পরিশোধের অনুরোধ','Bill payment requests')}</h3><div id="bill-admin-orders"></div>
+    </section>
     <!-- Wallet Settlement & Channels & Banks & Banners (preserved 100%) -->
     <section id="ledger-admin">
       <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
