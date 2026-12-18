@@ -55,7 +55,6 @@ const slides=[
 <button class="shortcut" data-open="gift" aria-label={t('অফার','Offers')}><Icon name="gift"/></button>
 </header>
 <main>
-<a class="card" href={en?'/app/wallet/?lang=en':'/app/wallet/'} style="display:block;padding:14px;color:#a3094b;font-weight:600">{t('আমার ওয়ালেট · অ্যাড মানি ও ট্রান্সফার','My wallet · Add money & transfers')} →</a>
 <section class="card" id="services" aria-label={t('সেবা','Services')}>
 <div class="grid">{services.slice(0,12).map(({id,name,icon},i)=>
 <button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>
