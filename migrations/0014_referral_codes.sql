@@ -1,2 +1,4 @@
 CREATE TABLE gp_wallet_referrals(uid TEXT PRIMARY KEY REFERENCES gp_wallet_users(id),code TEXT NOT NULL UNIQUE CHECK(length(code)=12),created INTEGER NOT NULL);
 CREATE TABLE gp_referral_rewards(id TEXT PRIMARY KEY,referrer_uid TEXT NOT NULL REFERENCES gp_wallet_users(id),referred_uid TEXT NOT NULL REFERENCES gp_wallet_users(id),amount INTEGER NOT NULL CHECK(amount>0),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),note TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,reviewed INTEGER,UNIQUE(referrer_uid,referred_uid));
+CREATE TABLE gp_referral_signups(referred_uid TEXT PRIMARY KEY REFERENCES gp_wallet_users(id),referrer_uid TEXT NOT NULL REFERENCES gp_wallet_users(id),referral_code TEXT NOT NULL,created INTEGER NOT NULL,CHECK(referred_uid<>referrer_uid));
+CREATE INDEX gp_referral_signups_referrer ON gp_referral_signups(referrer_uid,created DESC);
