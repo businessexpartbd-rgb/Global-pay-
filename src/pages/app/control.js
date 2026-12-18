@@ -419,15 +419,9 @@ export async function POST({ request, cookies, locals }) {
       const owner = await sql("SELECT * FROM gp_owner WHERE id=1").first();
       if (!(await verifyOwnerCode(currentCode, owner)))
         return reply(401, { code: "wrong_code" });
-      const salt = random(),
-        v = await verifier(newCode, "calc-v2", salt),
-        gate = await digest(salt + "12345");
-      await sql(
-        "UPDATE gp_owner SET salt=?,verifier=?,gate=? WHERE id=1",
-        salt,
-        v,
-        gate,
-      ).run();
+      // Preserve the independent calculator PIN when changing the login password.
+      const v = await verifier(newCode, "calc-v2", owner.salt);
+      await sql("UPDATE gp_owner SET verifier=? WHERE id=1",v).run();
       return reply(200, { ok: true });
     }
 
