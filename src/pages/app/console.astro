@@ -762,6 +762,21 @@ body.unlocked { background: #fff6fa; color: #272134; overflow: auto; height: aut
 #ledger-orders article { padding: 12px 0; border-top: 1px solid #f4dce8; overflow-wrap: anywhere; }
 #ledger-audit p { overflow-wrap: anywhere; font-size: 12px; }
 #banner-admin-list img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; border-radius: 8px; }
+/* Admin control center: responsive wallet-matched navigation cards. */
+#panel .admin-quicknav{margin:16px 0 20px;padding:16px;border:1px solid #f0d9e5;border-radius:20px;background:#fff;box-shadow:0 8px 28px rgba(84,19,51,.06)}
+#panel .admin-quicknav-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+#panel .admin-quicknav-head strong{font-size:17px;color:#331c30}
+#panel .admin-quicknav-head span{font-size:12px;color:#665663}
+#panel .admin-nav-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
+#panel .admin-nav-grid a{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding:14px 12px;border:1px solid #f1dbe6;border-radius:15px;background:#fff6fa;color:#851045;text-decoration:none;overflow-wrap:anywhere;transition:background .15s,border-color .15s,transform .15s}
+#panel .admin-nav-grid a:hover,#panel .admin-nav-grid a:focus-visible{background:#ffe7f1;border-color:#ce4788;transform:translateY(-1px)}
+#panel .admin-nav-grid a>span{font-size:23px;line-height:1.2}
+#panel .admin-nav-grid a strong{font-size:14px;line-height:1.4;color:#68133b}
+#panel .admin-nav-grid a small{font-size:12px;line-height:1.45;color:#654e5b}
+#panel .admin-nav-grid a:active{transform:translateY(0)}
+@media(max-width:680px){#panel .admin-nav-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#panel .admin-quicknav{padding:12px}#panel .admin-nav-grid a{padding:12px 10px}}
+@media(max-width:360px){#panel .admin-nav-grid{gap:8px}#panel .admin-nav-grid a strong{font-size:13px}#panel .admin-nav-grid a small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#panel .admin-nav-grid a{transition:none}}
 /* Wallet management: readable forms, durable saved-account cards, and no mobile overflow. */
 #panel, #panel section, #panel details, #panel form, #panel article { min-width:0; max-width:100%; box-sizing:border-box; }
 #panel form { display:grid; gap:12px; margin:12px 0 18px; }
