@@ -559,3 +559,55 @@ menuOpen?.addEventListener("click",()=>setWalletMenu(true));
 menuClose?.addEventListener("click",()=>setWalletMenu(false));
 menuBackdrop?.addEventListener("click",()=>setWalletMenu(false));
 document.addEventListener("keydown",event=>{if(!menu?.classList.contains("is-open"))return;if(event.key==="Escape"){event.preventDefault();setWalletMenu(false);}else if(event.key==="Tab"){const controls=[...menu.querySelectorAll('button:not([disabled]),a[href]')];if(!controls.length)return;const first=controls[0],last=controls[controls.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+
+
+// Wallet-host-only PWA installation: the install event belongs to this origin,
+// not the public marketing website on a different hostname.
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (params.get("install") !== "1") return;
+  const en = document.documentElement.lang === "en";
+  const t = (bn, english) => en ? english : bn;
+  const banner = document.createElement("section");
+  banner.setAttribute("role", "region");
+  banner.setAttribute("aria-label", t("ওয়ালেট ইনস্টল", "Install wallet"));
+  banner.style.cssText = "position:fixed;z-index:9999;left:12px;right:12px;bottom:16px;max-width:440px;margin:auto;background:#fff;color:#182435;border:2px solid #e2136e;border-radius:16px;padding:16px;box-shadow:0 8px 32px #0003;font:15px system-ui,sans-serif";
+  const label = document.createElement("p");
+  label.style.cssText = "margin:0 0 12px;line-height:1.5";
+  const install = document.createElement("button");
+  install.type = "button";
+  install.textContent = t("ওয়ালেট অ্যাপ ইনস্টল করুন", "Install wallet app");
+  install.style.cssText = "background:#b90d59;color:white;border:0;border-radius:10px;padding:12px;font:700 15px system-ui;min-height:44px";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = t("বন্ধ করুন", "Close");
+  close.style.cssText = "background:white;color:#182435;border:1px solid #8d9aaa;border-radius:10px;padding:12px;margin-left:8px;min-height:44px";
+  close.onclick = () => banner.remove();
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let deferred = null;
+  function update() {
+    if (standalone) { banner.remove(); return; }
+    label.textContent = ios
+      ? t("Safari-তে Share → Add to Home Screen → Add চাপুন।", "In Safari, tap Share → Add to Home Screen → Add.")
+      : deferred
+        ? t("নিচের বাটনে চাপলে ব্রাউজারের অ্যাপ ইনস্টল নিশ্চিতকরণ দেখাবে।", "Tap below to open the browser's app installation confirmation.")
+        : t("ব্রাউজারের মেনু থেকে Install app অথবা Add to Home screen বেছে নিন।", "Choose Install app or Add to Home screen from your browser menu.");
+    install.hidden = ios || !deferred;
+  }
+  install.onclick = async () => {
+    if (!deferred) return;
+    const prompt = deferred; deferred = null;
+    try { await prompt.prompt(); await prompt.userChoice; } catch {}
+    update();
+  };
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    deferred = event;
+    update();
+  });
+  window.addEventListener("appinstalled", () => banner.remove());
+  banner.append(label, install, close);
+  document.body.append(banner);
+  update();
+})();
