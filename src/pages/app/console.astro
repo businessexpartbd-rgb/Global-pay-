@@ -93,6 +93,8 @@ Astro.response.headers.set(
 <!-- Discreet Passcode Modal (for alphanumeric/symbol secret codes) -->
 <div id="passcode-modal" class="modal-backdrop" hidden>
   <form id="passcode-form" class="modal-card modal-compact" method="post" novalidate>
+    <p class="modal-sub">{t('নিজস্ব ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।','Sign in with your individual email and password.')}</p>
+    <label>{t('ইমেইল','Email')}<input type="email" name="email" autocomplete="username" required maxlength="254"/></label>
     <h2>{t('কোড লিখুন', 'Enter Code')}</h2>
     <label>
       <input type="password" name="code" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="••••••"/>
@@ -130,6 +132,19 @@ Astro.response.headers.set(
         <button type="button" id="alerts" class="btn-hero"></button>
       </div>
     </div>
+
+    <details class="sec-card" id="team-section">
+      <summary>{t('অ্যাডমিন গ্রুপ (সর্বোচ্চ ৫ জন)','Admin team (maximum 5)')}</summary>
+      <p>{t('মূল অ্যাডমিনসহ মোট পাঁচজন। প্রত্যেকের আলাদা ইমেইল ও পাসওয়ার্ড।','Five accounts including the primary owner. Each has an individual email and password.')}</p>
+      <p id="team-msg" role="status"></p>
+      <div id="team-list"></div>
+      <form id="team-add-form" method="post">
+        <label>{t('নতুন অ্যাডমিনের ইমেইল','New admin email')}<input type="email" name="email" required maxlength="254"/></label>
+        <label>{t('নতুন অ্যাডমিনের পাসওয়ার্ড','New admin password')}<input type="password" name="code" required minlength="6" maxlength="128" autocomplete="new-password"/></label>
+        <label>{t('মূল অ্যাডমিনের বর্তমান পাসওয়ার্ড','Primary owner password')}<input type="password" name="ownerCode" required autocomplete="current-password"/></label>
+        <button type="submit">{t('অ্যাডমিন যোগ করুন','Add administrator')}</button>
+      </form>
+    </details>
 
     <!-- Live Notifications Feed (Registrations & All Transactions) -->
     <section id="live-notifs">
