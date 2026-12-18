@@ -76,6 +76,15 @@ export async function customerLedger(c) {
    return reply(200,{banks:rows.results,automaticCredit:false});
  }
  if(['wallet-bill-catalog','wallet-bill-submit'].includes(a))return billCustomer({b,sql,uid,now,reply});
+ if(a==='wallet-referral-code'){
+  let row=await sql('SELECT code FROM gp_wallet_referrals WHERE uid=?',uid).first();
+  if(!row){
+   const code=Array.from(crypto.getRandomValues(new Uint8Array(9)),x=>x.toString(16).padStart(2,'0')).join('').slice(0,12).toUpperCase();
+   await sql('INSERT INTO gp_wallet_referrals(uid,code,created) VALUES(?,?,?) ON CONFLICT(uid) DO NOTHING',uid,code,now).run();
+   row=await sql('SELECT code FROM gp_wallet_referrals WHERE uid=?',uid).first();
+  }
+  return reply(200,{code:row.code});
+ }
  if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply});
  if(a==='wallet-state'){
    const [balance,reserved,orders,incoming,providers]=await db.batch([
