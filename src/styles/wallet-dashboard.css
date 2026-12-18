@@ -25,9 +25,6 @@ body.wallet-signed-in #wallet-message:empty{display:none}
 .dash-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,780px);padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:var(--surface);border:1px solid var(--line);border-radius:18px 18px 0 0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);box-shadow:0 -6px 24px #36234f12}.dash-nav button{background:transparent;color:var(--sub);display:grid;justify-items:center;gap:3px;font-size:12px;line-height:1.5;margin:0;padding:8px 3px}.dash-nav button[aria-current=page]{color:var(--accent);background:#fceaf4;border-radius:12px;font-weight:600}
 .profile-top{display:flex;gap:12px;align-items:center}.profile-top img{background:#f9e9f2;flex:none}.profile-top div{flex:1;min-width:0;overflow-wrap:anywhere}.profile-top h2{margin:0;font-size:18px}.profile-top p{margin:0;color:var(--sub);font-size:13px}.profile-top button{flex:none}.settings-row{display:flex;align-items:center;gap:12px;padding:11px 0;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}.settings-row span{flex:1}.settings-row select{width:auto;max-width:55%;margin:0}.settings-row svg{flex:none}.profile-settings details summary{cursor:pointer;padding:10px 0}.history-entry-meta{color:var(--sub);font-size:13px}
 #history-view #wallet-history article{display:grid;gap:4px}
-body.wallet-signed-in[data-wallet-theme=dark]{background:#181525;color:#eee}body.wallet-signed-in[data-wallet-theme=dark] #wallet-panel{--ink:#f2e9f4;--sub:#c2b3ca;--surface:#282238;--line:#40364b;--accent:#ffaddb}
-body.wallet-signed-in[data-wallet-theme=dark] #wallet-panel input,body.wallet-signed-in[data-wallet-theme=dark] #wallet-panel select{background:#292335;color:#fff;border-color:#55445d}
-body.wallet-signed-in[data-wallet-theme=dark] #wallet-panel .small{color:var(--sub)}body.wallet-signed-in[data-wallet-theme=dark] .password-wrap{background:#292335;border-color:#55445d}
 @media(max-width:360px){.service-symbol{width:45px;height:45px}.dash-actions .choices button{font-size:11px}.profile-top{gap:7px}.profile-top img{width:50px;height:50px}.profile-top button{padding:7px}}
 @media(prefers-reduced-motion:reduce){#wallet-panel *{scroll-behavior:auto!important;transition:none!important}}
 
@@ -65,5 +62,15 @@ body.wallet-signed-in #wallet-message:not(:empty){padding:5px 4px;font-size:14px
 .dash-balance #balance-toggle:disabled{opacity:1;cursor:progress;}
 @keyframes gp-balance-pulse{from{opacity:.55;transform:scale(.93)}to{opacity:1;transform:scale(1.03)}}
 @keyframes gp-balance-slide{from{opacity:0;transform:translateX(-9px)}to{opacity:1;transform:translateX(0)}}
-body.wallet-signed-in[data-wallet-theme=dark] .dash-balance #balance-toggle{background:var(--surface);color:var(--ink);border-color:var(--line)}
 @media(prefers-reduced-motion:reduce){.dash-balance #balance-toggle,.dash-balance #balance-toggle strong,.dash-balance #balance-toggle .balance-eye{animation:none!important;transition:none!important}}
+
+/* Light-only wallet: fixed Global Pay pink header and compact in-header balance. */
+body.wallet-signed-in{background:#fff6fa;color:#291c32;color-scheme:light}
+body.wallet-signed-in #wallet-panel{--ink:#251c36;--sub:#726477;--surface:#fff;--line:#eedde6;--accent:#a50d59;color-scheme:light}
+body.wallet-signed-in .wallet-topbar{background:#e2136e;color:#fff;border-bottom-color:#c20e5e}
+body.wallet-signed-in .wallet-topbar .dash-name{color:#fff}
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle{background:#c20e5e;color:#fff;border:1px solid #ffffff60;box-shadow:none}
+body.wallet-signed-in .wallet-topbar .dash-balance .balance-eye{background:#fff;color:#c20e5e}
+body.wallet-signed-in .wallet-topbar .dash-language,body.wallet-signed-in .wallet-topbar .dash-refresh{background:#ffffff20;color:#fff;border-color:#ffffff60}
+body.wallet-signed-in .wallet-topbar #reserved-wrap{color:#fff}
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle:active{background:#b40c56}
