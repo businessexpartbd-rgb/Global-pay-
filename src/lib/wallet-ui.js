@@ -13,7 +13,7 @@ async function loadHomeCustomerName(){
   let displayName="";
   try{
    const customResponse=await fetch("/app/control",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-GP":"1"},body:JSON.stringify({action:"wallet-customization"})});
-   if(customResponse.ok){const custom=await customResponse.json();displayName=typeof custom?.display?.display_name==="string"?custom.display.display_name.trim():"";}
+   if(customResponse.ok){const custom=await customResponse.json();displayName=typeof custom?.display?.display_name==="string"?custom.display.display_name.trim():"";const avatar=custom?.display?.avatar;if(typeof avatar==="string" && (avatar.startsWith("/")&&!avatar.startsWith("//")||avatar.startsWith("data:image/"))){const img=$("home-customer-avatar");if(img)img.src=avatar;}}
   }catch{}
   heading.textContent=(displayName||profileName||fallback).slice(0,100);
  }catch{heading.textContent=fallback;}
