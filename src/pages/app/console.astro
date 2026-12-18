@@ -202,6 +202,11 @@ Astro.response.headers.set(
           <label><input type="checkbox" name="enabled"/> {t('গ্রাহকদের দেখান', 'Visible to customers')}</label>
           <button>{t('ব্যাংক সংরক্ষণ', 'Save bank')}</button>
         </form>
+        <h3>{t('মুদ্রার রেট (১ ইউনিট = BDT)','Exchange rate (1 unit = BDT)')}</h3>
+        <form id="bank-rate-form"><label>{t('দেশ','Country')}<select name="country"><option value="MY">Malaysia · MYR</option><option value="SA">Saudi Arabia · SAR</option><option value="AE">UAE · AED</option><option value="OM">Oman · OMR</option><option value="QA">Qatar · QAR</option><option value="KW">Kuwait · KWD</option></select></label><label>{t('কোম্পানির রেট (BDT)','Company rate (BDT)')}<input name="rate" type="number" min="0.01" step="0.01" required/></label><button>{t('রেট সংরক্ষণ','Save rate')}</button></form>
+        <p id="bank-rate-status" role="status"></p><div id="bank-rate-list"></div>
+        <h3>{t('ব্যাংক ট্রান্সফার অনুমোদন ও সেটেলমেন্ট','Bank transfer approvals and settlement')}</h3>
+        <button type="button" id="bank-review-refresh">{t('লেনদেন হালনাগাদ','Refresh transfers')}</button><p id="bank-review-status" role="status"></p><div id="bank-review-list"></div>
         <p id="international-bank-status" role="status"></p>
         <div id="international-bank-list"></div>
       </details>
