@@ -24,6 +24,19 @@ with tempfile.TemporaryDirectory() as d:
         try: fn()
         except sqlite3.IntegrityError: return
         raise AssertionError('expected rejection')
+    # Admin-approved gifts are spendable in the same ledger as wallet-to-wallet transfers.
+    gift=str(uuid.uuid4())
+    c.execute("INSERT INTO gp_manual_credits(id,uid,amount,note,created) VALUES(?, 'c', 150000, 'Admin gift', 0)",(gift,))
+    assert bal('user:c')==0, 'Pending admin gift must not be spendable'
+    c.execute("UPDATE gp_manual_credits SET status='approved',reviewed=1,reviewer='owner' WHERE id=? AND status='pending'",(gift,))
+    assert bal('user:c')==150000, 'Approved admin gift must reach main wallet balance'
+    gift_transfer=order(c,'c','internal','globalpay','b',50000)
+    assert bal('user:c')==100000 and bal('user:b')==50000, 'Gift balance must be transferable'
+    denied(lambda:order(c,'c','internal','globalpay','b',100001))
+    assert bal('user:c')==100000, 'Insufficient-balance transfer must not debit sender'
+    denied(lambda:c.execute("UPDATE gp_manual_credits SET status='approved' WHERE id=?",(gift,)))
+    assert bal('user:c')==100000, 'Admin gift must not be posted twice'
+    print('Admin gift -> main wallet -> internal transfer and overdraft protection passed')
     dep=order(c,'a','deposit','bkash','01700000001',10000,'TX0001')
     assert bal('user:a')==0
     denied(lambda:order(c,'b','deposit','bkash','01700000001',10000,'TX0001'))
