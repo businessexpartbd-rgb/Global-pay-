@@ -50,6 +50,23 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button>{t('নম্বর সংরক্ষণ','Save number')}</button>
 </form>
 <p>{t('সংরক্ষিত ও চালু নম্বর গ্রাহকের অ্যাড মানি স্ক্রিনে মাধ্যম, নম্বর এবং Send Money/Cash Out নির্দেশনাসহ দেখাবে।','Saved and enabled numbers appear in customer Add Money with provider, number and Send Money/Cash Out instruction.')}</p><div id="ledger-channels"></div>
+<details id="international-bank-admin"><summary>{t('আন্তর্জাতিক ব্যাংক অ্যাকাউন্ট · ৬ দেশ','International bank accounts · 6 countries')}</summary>
+<p>{t('মালয়েশিয়া, সৌদি আরব, সংযুক্ত আরব আমিরাত, ওমান, কাতার ও কুয়েত। ব্যাংকের তথ্য ও লোগোর URL সংরক্ষণ করুন। অর্থপ্রাপ্তি যাচাই ছাড়া ওয়ালেট ব্যালেন্স বাড়বে না।','Malaysia, Saudi Arabia, UAE, Oman, Qatar and Kuwait. Save bank details and logo URL. Wallet balance is not credited without verified settlement.')}</p>
+<form id="international-bank-form" method="post">
+<label>{t('ব্যাংক রেকর্ড আইডি','Bank record ID')}<input name="id" pattern="[A-Za-z0-9_-]+" maxlength="64" placeholder="my-maybank-01" required/></label>
+<label>{t('দেশ','Country')}<select name="country" required><option value="MY">Malaysia · MYR</option><option value="SA">Saudi Arabia · SAR</option><option value="AE">UAE / Dubai · AED</option><option value="OM">Oman · OMR</option><option value="QA">Qatar · QAR</option><option value="KW">Kuwait · KWD</option></select></label>
+<label>{t('ব্যাংকের নাম','Bank name')}<input name="bankName" maxlength="100" required/></label>
+<label>{t('অ্যাকাউন্টধারীর নাম','Beneficiary name')}<input name="beneficiary" maxlength="150" required/></label>
+<label>{t('অ্যাকাউন্ট নম্বর','Account number')}<input name="accountNumber" maxlength="80" required/></label>
+<label>IBAN <input name="iban" maxlength="80"/></label>
+<label>SWIFT / BIC <input name="swift" minlength="8" maxlength="11" required/></label>
+<label>{t('শাখা','Branch')}<input name="branch" maxlength="250"/></label>
+<label>{t('ব্যাংকের অফিসিয়াল লোগো URL (HTTPS)','Official bank logo URL (HTTPS)')}<input name="logoUrl" type="url" maxlength="250" placeholder="https://..."/></label>
+<label>{t('অতিরিক্ত নির্দেশনা','Additional instructions')}<textarea name="instructions" maxlength="500" rows="3"></textarea></label>
+<label><input type="checkbox" name="enabled"/>{t('গ্রাহকদের দেখান','Visible to customers')}</label>
+<button>{t('ব্যাংক সংরক্ষণ','Save bank')}</button>
+</form><p id="international-bank-status" role="status"></p><div id="international-bank-list"></div>
+</details>
 <details id="banner-admin"><summary>{t('ওয়ালেট ব্যানার স্লাইডার','Wallet banner slider')}</summary>
 <p>{t('সর্বোচ্চ ১০টি ছবি। JPG, PNG বা WebP, ৮ MB পর্যন্ত। স্বয়ংক্রিয়ভাবে ছোট করা হবে।','Up to 10 images, JPG, PNG or WebP, up to 8 MB. Automatically compressed.')}</p>
 <form id="banner-admin-form" method="post"><label>{t('স্লট','Slot')}<select name="slot">{Array.from({length:10},(_,i)=>i+1).map(v=><option value={v}>{v}</option>)}</select></label><label>{t('ব্যানার নাম / বিকল্প টেক্সট','Banner title / alt text')}<input name="title" maxlength="100" required/></label><label>{t('ছবি','Image')}<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label><button>{t('ব্যানার সংরক্ষণ','Save banner')}</button></form>
@@ -105,6 +122,6 @@ label{display:block;text-align:left}input{width:100%;border:1px solid #d7cbd3;ma
 #stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}#stats div{padding:14px}strong{display:block;font-size:23px;font-weight:400;color:#b00d53}
 article{padding:14px 0;border-bottom:1px solid #f6e6ed;flex-wrap:wrap}small{display:block;font-size:12px}article small{color:#685c69}
 @media(max-width:540px){#stats{grid-template-columns:1fr 1fr}main{padding:10px}section,form{padding:14px}}
-#ledger-channel-form{max-width:none;text-align:left;padding:12px;margin:0 0 12px}#ledger-channel-form select{font:inherit;padding:10px;width:100%;border:1px solid #d7cbd3;border-radius:12px;background:#fff}#ledger-channel-form input[type=checkbox]{width:20px;min-height:20px;vertical-align:middle}#ledger-orders article{display:block;padding:12px 0;border-top:1px solid #f4dce8;overflow-wrap:anywhere}#ledger-audit p{overflow-wrap:anywhere;font-size:12px}#ledger-channels p{margin:4px 0}#ledger-status{color:#9c1445}
+#ledger-channel-form{max-width:none;text-align:left;padding:12px;margin:0 0 12px}#international-bank-form{max-width:none;text-align:left;padding:12px;margin:12px 0}#international-bank-form select,#international-bank-form textarea{width:100%;padding:10px;font:inherit;border:1px solid #d7cbd3;border-radius:12px}#international-bank-form input[type=checkbox]{width:20px;min-height:20px;vertical-align:middle}#international-bank-list article{display:block;overflow-wrap:anywhere}#ledger-channel-form select{font:inherit;padding:10px;width:100%;border:1px solid #d7cbd3;border-radius:12px;background:#fff}#ledger-channel-form input[type=checkbox]{width:20px;min-height:20px;vertical-align:middle}#ledger-orders article{display:block;padding:12px 0;border-top:1px solid #f4dce8;overflow-wrap:anywhere}#ledger-audit p{overflow-wrap:anywhere;font-size:12px}#ledger-channels p{margin:4px 0}#ledger-status{color:#9c1445}
 #banner-admin{margin:14px 0}#banner-admin-form{padding:10px;max-width:none;text-align:left}#banner-admin-form select{width:100%;padding:10px;font:inherit}#banner-admin-list article{padding:10px 0;border-bottom:1px solid #eedce5}#banner-admin-list img{display:block;max-width:100%;max-height:180px;object-fit:contain;border-radius:8px}
 </style>
