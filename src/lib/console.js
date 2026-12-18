@@ -333,6 +333,14 @@ function closePasscodeModal() {
   $("passcode-msg").textContent = "";
 }
 
+function bindSecretVisibility(buttonId, formId, fieldName){
+ const button=$(buttonId),field=$(formId).elements.namedItem(fieldName);
+ button.addEventListener('click',()=>{const reveal=field.type==='password';field.type=reveal?'text':'password';button.setAttribute('aria-pressed',String(reveal));button.textContent=reveal?t('লুকান','Hide'):t('দেখুন','Show')});
+}
+bindSecretVisibility('setup-toggle-code','setup-form','code');
+bindSecretVisibility('setup-toggle-confirm','setup-form','confirmCode');
+bindSecretVisibility('passcode-toggle','passcode-form','code');
+$('setup-copy-code').addEventListener('click',()=>{const f=$('setup-form').elements;f.confirmCode.value=f.code.value;$('setup-msg').textContent=t('নিশ্চিতকরণ বক্সে কোড বসানো হয়েছে।','Code copied into confirmation field.')});
 $("setup-cancel").onclick = closeSetupModal;
 $("passcode-cancel").onclick = closePasscodeModal;
 
