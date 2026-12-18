@@ -202,7 +202,7 @@ function providerChange(){
  if(logos[p]||icons[p]){const img=document.createElement('img');img.src=logos[p]||icons[p];img.alt=names[p];img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();logo.append(img);}
  const channel=kind==='deposit'?state?.providers.find(x=>x.provider===p):null;
  $('provider-type').hidden=!channel;
- $('provider-type').textContent=channel?(channel.account_type==='agent'?'Agent':'Personal'):'';
+ $('provider-type').textContent=channel?(channel.account_type==='agent'?t('Agent · Cash Out করে পাঠান','Agent · Use Cash Out'):t('Personal · Send Money করে পাঠান','Personal · Use Send Money')):'';
  if(kind==='deposit')$('payment-number').value=channel?.destination||'';
 }
 $('provider').onchange=providerChange;
