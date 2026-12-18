@@ -47,7 +47,8 @@ const slides=[
 <body data-wallet-mode={env.GP_WALLET_MODE==='manual'?'manual':'demo'}>
 <a class="skip" href="#services">{t('সেবায় যান','Skip to services')}</a>
 <div class="shell" id="top">
-<header>
+<header class="landscape-header">
+<div class="drifting-cloud cloud-one" aria-hidden="true"></div><div class="drifting-cloud cloud-two" aria-hidden="true"></div>
 <div class="brand"><img src="/images/global-pay-nav.svg" alt="" width="48" height="48"/>
 <div><h1>Global Pay {env.GP_WALLET_MODE!=='manual'&&<small>{t('ডেমো','Demo')}</small>}</h1>
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
