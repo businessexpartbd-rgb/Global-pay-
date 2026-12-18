@@ -172,7 +172,7 @@ function clearStoredReferral(){
 }
 const savedRef=readStoredReferral();
 if(savedRef.code){
- if(savedRef.fromUrl)authTab(true);
+ if(savedRef.fromUrl)authTab(false);
  $('signup-referral').value=savedRef.code;
 }
 $('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
@@ -314,7 +314,7 @@ function applyTheme(){
  try{localStorage.removeItem('gp-wallet-theme')}catch{}
 }
 function renderIdentity(){
- const name=custom?.display_name||identity?.name||t('আমার ওয়ালেট','My wallet');
+ const name=state?(custom?.display_name?.trim()||identity?.name?.trim()||identity?.phone||t('ব্যবহারকারী','User')):t('অতিথি','Guest');
  $('header-name').textContent=$('profile-name').textContent=name;
  const nameInput=$('profile-name-input');
  if(nameInput&&document.activeElement!==nameInput)nameInput.value=custom?.display_name||identity?.name||'';
