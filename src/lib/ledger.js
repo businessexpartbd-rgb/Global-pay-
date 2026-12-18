@@ -1,3 +1,4 @@
+import {billCustomer,billAdmin} from './bill-pay.js';
 import {manualCustomer,manualAdmin} from './manual-credit.js';
 import {customerBank,adminBank} from "./bank-wallet.js";
 import {customerDashboard,ownerBanners} from "./wallet-dashboard.js";
@@ -74,6 +75,7 @@ export async function customerLedger(c) {
    const rows=await sql("SELECT id,country,bank_name,beneficiary,account_number,iban,swift,branch,instructions,logo_url,currency FROM gp_wallet_international_banks WHERE enabled=1 ORDER BY country,bank_name").all();
    return reply(200,{banks:rows.results,automaticCredit:false});
  }
+ if(['wallet-bill-catalog','wallet-bill-submit'].includes(a))return billCustomer({b,sql,uid,now,reply});
  if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply});
  if(a==='wallet-state'){
    const [balance,reserved,orders,incoming,providers]=await db.batch([
@@ -130,6 +132,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  if(!mode(env))return reply(503,{code:'not_enabled'});
  if(await limited('wallet-owner:'+hash,120,60000))return reply(429);
  const a=b.action;
+ if(['ledger-bill-list','ledger-bill-biller','ledger-bill-review'].includes(a))return billAdmin({b,sql,now,reply,hash,limited});
  if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message'].includes(a))return manualAdmin({b,sql,now,reply,hash,limited});
  if(['ledger-bank-rates','ledger-bank-rate-save','ledger-bank-receipts','ledger-bank-review'].includes(a))return adminBank({b,sql,now,reply,hash,limited});
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
