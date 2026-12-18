@@ -90,11 +90,11 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button id="open-international-transfer" type="button"><span class="service-symbol"><Icon name="internationalTransfer"/></span><span>{t('আন্তর্জাতিক ট্রান্সফার','International Transfer')}</span></button>
 <button data-mode="deposit" type="button"><span class="service-symbol"><Icon name="deposit"/></span><span>{t('অ্যাড মানি','Add money')}</span></button>
 <button id="open-bill-pay" type="button"><span class="service-symbol"><Icon name="bill"/></span><span>{t('বিল পে','Bill Pay')}</span></button>
+<button id="dashboard-payment" type="button"><span class="service-symbol"><Icon name="qr"/></span><span>{t('পেমেন্ট','Payment')}</span></button>
 </div>
 <details class="dash-more"><summary>{t('আরও সেবা','More services')}</summary><div class="choices disabled-services">
-<button id="dashboard-payment" type="button"><span class="service-symbol"><Icon name="qr"/></span><span>{t('পেমেন্ট','Payment')}</span></button>
-<div><span class="service-symbol"><Icon name="savings"/></span><span>{t('সঞ্চয়','Savings')}</span><small>{t('এখনো চালু হয়নি','Not available')}</small></div>
 {[['withdraw',t('ক্যাশ আউট','Cash out')],['shield',t('বীমা','Insurance')],['bank',t('পে লেটার','Pay later')]].map(([icon,label])=><div><span class="service-symbol"><Icon name={icon}/></span><span>{label}</span><small>{t('এখনো চালু হয়নি','Not available')}</small></div>)}
+<div><span class="service-symbol"><Icon name="savings"/></span><span>{t('সঞ্চয়','Savings')}</span><small>{t('এখনো চালু হয়নি','Not available')}</small></div>
 </div></details>
 <section id="international-transfer-section" hidden style="padding:16px;border:1px solid #e8dbe2;border-radius:14px;margin:12px 0">
 <h2>{t('বিদেশ থেকে টাকা যোগ করুন','Add money from abroad')}</h2>
