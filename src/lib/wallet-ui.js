@@ -1,27 +1,61 @@
 const $ = (id) => document.getElementById(id);
 const en = document.documentElement.lang === "en";
 const t = (bn, english) => (en ? english : bn);
-const money = (n) =>
-  "৳ " + n.toLocaleString(en ? "en" : "bn", { minimumFractionDigits: 2 });
-const balance = $("balance"),
-  sheet = $("sheet"),
-  list = $("list"),
-  amount = $("value");
-let timer;
-function reveal(show) {
+const money = (cents) => "৳ " + (cents / 100).toLocaleString(en ? "en-BD" : "bn-BD", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const balance = $("balance"), sheet = $("sheet"), list = $("list"), amount = $("value");
+let timer, balanceRequest = 0;
+function concealBalance() {
   clearTimeout(timer);
-  balance.setAttribute("aria-pressed", String(show));
-  balance.lastElementChild.textContent = show
-    ? money(0)
-    : t("ব্যালেন্স দেখুন", "Tap for balance");
-  if (show) timer = setTimeout(() => reveal(false), 5000);
+  balanceRequest++;
+  balance.setAttribute("aria-pressed", "false");
+  balance.setAttribute("aria-busy", "false");
+  balance.disabled = false;
+  balance.lastElementChild.textContent = t("ব্যালেন্স দেখুন", "Tap for balance");
 }
-balance.onclick = () => {
-  if(document.body.dataset.walletMode==="manual") location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn"));
-  else reveal(balance.getAttribute("aria-pressed") === "false");
+balance.onclick = async () => {
+  if (balance.getAttribute("aria-pressed") === "true") { concealBalance(); return; }
+  if (balance.getAttribute("aria-busy") === "true") return;
+  if (document.body.dataset.walletMode !== "manual") {
+    balance.setAttribute("aria-pressed", "true");
+    balance.lastElementChild.textContent = money(0);
+    timer = setTimeout(concealBalance, 5000);
+    return;
+  }
+  const requestId = ++balanceRequest;
+  balance.setAttribute("aria-busy", "true");
+  balance.lastElementChild.textContent = t("লোড হচ্ছে…", "Loading…");
+  try {
+    const response = await fetch("/app/control", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: {"Content-Type": "application/json", "X-GP": "1"},
+      body: JSON.stringify({action: "wallet-state"})
+    });
+    if (requestId !== balanceRequest) return;
+    if (!response.ok) {
+      balance.lastElementChild.textContent = response.status === 401
+        ? t("ব্যালেন্স দেখতে লগইন করুন", "Sign in to view balance")
+        : t("ব্যালেন্স পাওয়া যাচ্ছে না", "Balance unavailable");
+      timer = setTimeout(concealBalance, 5000);
+      return;
+    }
+    const data = await response.json();
+    if (requestId !== balanceRequest) return;
+    if (!Number.isSafeInteger(data.balance)) throw new Error("Invalid balance");
+    balance.setAttribute("aria-pressed", "true");
+    balance.classList.add("balance-revealed");
+    balance.lastElementChild.textContent = money(data.balance);
+    timer = setTimeout(() => {balance.classList.remove("balance-revealed"); concealBalance();}, 5000);
+  } catch {
+    if (requestId === balanceRequest) {
+      balance.lastElementChild.textContent = t("ব্যালেন্স পাওয়া যাচ্ছে না", "Balance unavailable");
+      timer = setTimeout(concealBalance, 5000);
+    }
+  } finally {
+    if (requestId === balanceRequest) balance.setAttribute("aria-busy", "false");
+  }
 };
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) reveal(false);
+  if (document.hidden) {balance.classList.remove("balance-revealed"); concealBalance();}
 });
 $("more").onclick = () => {
   const expand = $("more").getAttribute("aria-expanded") === "false";
