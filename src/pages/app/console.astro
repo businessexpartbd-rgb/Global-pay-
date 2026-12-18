@@ -192,13 +192,14 @@ Astro.response.headers.set(
     <!-- Wallet Settlement & Channels & Banks & Banners (preserved 100%) -->
     <section id="ledger-admin">
       <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
+       <p class="small">{t('অ্যাড মানিতে যে নম্বর দেখাতে চান, সেটি সঠিক মাধ্যম ও অ্যাকাউন্টের ধরনসহ সংরক্ষণ করুন। চালু থাকলেই গ্রাহক দেখতে পাবেন।','Save the recipient number with the correct provider and account type. Only enabled numbers appear in customer Add Money.')}</p>
       <p id="ledger-status" role="status"></p>
       <form id="ledger-channel-form" method="post">
         <label>{t('পেমেন্ট মাধ্যম', 'Payment provider')}
           <select name="provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option></select>
         </label>
         <label>{t('অনুমোদিত পেমেন্ট নম্বর', 'Authorized payment number')}
-          <input name="destination" type="tel" maxlength="12" required/>
+          <input name="destination" type="tel" inputmode="numeric" pattern="01[3-9][0-9]{8,9}" maxlength="12" autocomplete="off" required placeholder="01XXXXXXXXX"/>
         </label>
         <label>{t('অ্যাকাউন্টের ধরন ও গ্রাহকের করণীয়', 'Account type and customer action')}
           <select name="accountType" required>
@@ -207,8 +208,9 @@ Astro.response.headers.set(
             <option value="agent">{t('Agent — Cash Out', 'Agent — Cash Out')}</option>
           </select>
         </label>
-        <label><input name="enabled" type="checkbox"/> {t('চালু', 'Enabled')}</label>
-        <button>{t('নম্বর সংরক্ষণ', 'Save number')}</button>
+        <label class="channel-enable"><input name="enabled" type="checkbox" checked/> {t('গ্রাহকের অ্যাড মানিতে নম্বরটি চালু রাখুন', 'Show this number in customer Add Money')}</label>
+        <button type="submit" id="ledger-channel-save">{t('নম্বর সংরক্ষণ ও প্রকাশ', 'Save and publish number')}</button>
+         <p id="ledger-channel-feedback" role="status" aria-live="polite"></p>
       </form>
       <p>{t('সংরক্ষিত ও চালু নম্বর গ্রাহকের অ্যাড মানি স্ক্রিনে মাধ্যম, নম্বর এবং Send Money/Cash Out নির্দেশনাসহ দেখাবে।', 'Saved and enabled numbers appear in customer Add Money with provider, number and Send Money/Cash Out instruction.')}</p>
       <div id="ledger-channels"></div>
