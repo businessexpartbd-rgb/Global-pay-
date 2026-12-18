@@ -261,3 +261,16 @@ html[lang="en"] body,html[lang="en"] h1,html[lang="en"] h2,html[lang="en"] h3,ht
 html[lang="en"] body,html[lang="en"] button,html[lang="en"] input,html[lang="en"] textarea,html[lang="en"] select{font-family:Arial,sans-serif}
 html[lang^="bn"] button,html[lang^="bn"] input,html[lang^="bn"] textarea,html[lang^="bn"] select{font-family:system-ui,sans-serif}
 @media(max-width:780px){h1{font-size:clamp(23px,6vw,31px)}h2{font-size:clamp(19px,5vw,26px)}h3{font-size:17px}p{font-size:14px}html[lang^="bn"] p{font-size:14px}.hero-copy>p{font-size:14px}.quick-item{font-size:12px}.service-card h3{font-size:16px}.service-card p,html[lang^="bn"] .service-card p{font-size:13px}.footer-grid p{font-size:13px}.button{font-size:13px}}
+
+/* Public marketing wallet-install cards only; wallet/admin styling is untouched. */
+#download .store-row{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch}
+#download .wallet-install-link{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;width:168px;min-height:100px;padding:9px;border:1px solid #e6cad6;border-radius:12px;background:#fff;color:#263244;text-decoration:none;text-align:center}
+#download .wallet-install-link img{display:block;width:150px;height:48px;object-fit:contain}
+#download .wallet-install-link small{font-size:13px;color:#354254}
+#download .wallet-install-link:focus-visible,#download .qr-card:focus-visible{outline:3px solid #a90e50;outline-offset:3px}
+#download .wallet-install-guide{margin-top:14px;max-width:600px;color:#293448}
+#download .wallet-install-guide summary{cursor:pointer;font-weight:700;color:#a90e50}
+#download .wallet-install-guide p{font-size:14px;line-height:1.6}
+#download a.qr-card{text-decoration:none;color:#243044}
+#download a.qr-card img{display:block;width:150px;height:150px;object-fit:contain;background:white}
+@media(max-width:390px){#download .store-row{gap:8px}#download .wallet-install-link{width:calc(50% - 4px);min-width:0;padding:7px}#download .wallet-install-link img{width:100%;max-width:150px}}
