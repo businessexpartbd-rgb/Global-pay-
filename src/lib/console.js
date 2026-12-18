@@ -343,6 +343,7 @@ bindSecretVisibility('passcode-toggle','passcode-form','code');
 $('setup-copy-code').addEventListener('click',()=>{const f=$('setup-form').elements;f.confirmCode.value=f.code.value;$('setup-msg').textContent=t('নিশ্চিতকরণ বক্সে কোড বসানো হয়েছে।','Code copied into confirmation field.')});
 $("setup-cancel").onclick = closeSetupModal;
 $("passcode-cancel").onclick = closePasscodeModal;
+$("open-signup").onclick = ()=>{closePasscodeModal();openSetupModal();};
 
 $("setup-form").onsubmit = async (e) => {
   e.preventDefault();
@@ -380,7 +381,7 @@ $("setup-form").onsubmit = async (e) => {
     await unlockPanel();
   } catch (err) {
     msg.textContent =
-      err.status === 403
+      (err.status === 403 || err.status === 409)
         ? t(
             "অ্যাডমিন অ্যাকাউন্ট ইতিমধ্যে তৈরি হয়ে গেছে।",
             "Admin account already exists.",
@@ -424,33 +425,16 @@ $("passcode-form").onsubmit = async (e) => {
 
 /* ====== Up to five independent administrator accounts ====== */
 async function refreshTeam(){
- const list=$("team-list"),form=$("team-add-form"),msg=$("team-msg");
+ const list=$("team-list"),msg=$("team-msg");
  try{
   const data=await api("team-list");
-  list.replaceChildren();form.hidden=false;
-  const heading=node("p",t("মোট অ্যাডমিন: ","Total admins: ")+(data.members.length+1)+" / 5");list.append(heading);
-  for(const member of data.members){
-   const row=node("div",undefined,"team-row");
-   row.append(node("span",member.email));
-   const remove=node("button",t("সরান","Remove"));
-   remove.type="button";remove.onclick=async()=>{
-    const ownerCode=prompt(t("মূল অ্যাডমিনের পাসওয়ার্ড দিন","Enter primary owner password"));
-    if(!ownerCode)return;
-    try{await api("team-remove",{id:member.id,ownerCode});msg.textContent=t("অ্যাডমিন সরানো হয়েছে।","Administrator removed.");await refreshTeam();}
-    catch{msg.textContent=t("সরানো যায়নি।","Could not remove administrator.");}
-   };
-   row.append(remove);list.append(row);
-  }
-  form.hidden=data.members.length>=4;
- }catch{form.hidden=true;list.textContent=t("শুধু মূল অ্যাডমিন এই তালিকা পরিচালনা করতে পারবেন।","Only the primary owner can manage this list.");}
+  list.replaceChildren();
+  list.append(node("p",t("মোট অ্যাডমিন: ","Total admins: ")+(data.members.length+1)+" / 5"));
+  for(const member of data.members)list.append(node("div",member.email,"team-row"));
+  msg.textContent=t("প্রত্যেকে নিজস্ব অ্যাকাউন্ট পরিচালনা করেন।","Each administrator manages their own account.");
+ }catch{msg.textContent=t("তালিকা পাওয়া যায়নি।","Could not load accounts.");}
 }
 $("team-section").addEventListener("toggle",()=>{if($("team-section").open)refreshTeam()});
-$("team-add-form").addEventListener("submit",async(e)=>{
- e.preventDefault();const f=e.currentTarget,msg=$("team-msg");msg.textContent="";
- const email=f.elements.email.value.trim().toLowerCase(),code=f.elements.code.value,ownerCode=f.elements.ownerCode.value;
- try{await api("team-add",{email,code,ownerCode});f.reset();msg.textContent=t("অ্যাডমিন যোগ হয়েছে।","Administrator added.");await refreshTeam();}
- catch(err){msg.textContent=err.status===409?t("ইমেইলটি আগে থেকেই আছে অথবা পাঁচজন পূর্ণ।","Email already exists or all five seats are filled."):t("অ্যাডমিন যোগ করা যায়নি।","Unable to add administrator.");}
-});
 
 /* ====== Panel Visibility (Cover vs Logout) ====== */
 async function unlockPanel() {

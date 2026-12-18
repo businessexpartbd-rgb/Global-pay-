@@ -67,7 +67,7 @@ Astro.response.headers.set(
 <div id="setup-modal" class="modal-backdrop" hidden>
   <form id="setup-form" class="modal-card" method="post" novalidate>
     <h2>{t('অ্যাডমিন সাইন-আপ', 'Admin Sign Up')}</h2>
-    <p class="modal-sub">{t('প্রথমবার ইমেইল ও সিক্রেট কোড সেট করুন (কমপক্ষে ৬ অক্ষর, যেকোনো অক্ষর/সংখ্যা)।', 'Set your email and secret code (minimum 6 characters, any letters, digits or symbols).')}</p>
+    <p class="modal-sub">{t('নিজস্ব ইমেইল ও পাসওয়ার্ড দিয়ে নিবন্ধন করুন। সর্বোচ্চ পাঁচজন।', 'Register with your own email and password. Maximum five accounts.')}</p>
     <label>{t('ইমেইল', 'Email')}
       <input type="email" name="email" autocomplete="email" required maxlength="254" placeholder="name@example.com"/>
     </label>
@@ -101,6 +101,7 @@ Astro.response.headers.set(
       <button type="button" id="passcode-toggle" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button>
     </label>
     <p id="passcode-msg" class="modal-msg" role="status"></p>
+    <button type="button" id="open-signup" class="btn-ghost">{t("নতুন অ্যাডমিন? সাইন আপ করুন","New administrator? Sign up")}</button>
     <div class="modal-actions">
       <button type="submit" id="passcode-submit" class="btn-primary">{t('খুলুন', 'Unlock')}</button>
       <button type="button" id="passcode-cancel" class="btn-ghost">{t('ফিরে যান', 'Back')}</button>
@@ -134,16 +135,9 @@ Astro.response.headers.set(
     </div>
 
     <details class="sec-card" id="team-section">
-      <summary>{t('অ্যাডমিন গ্রুপ (সর্বোচ্চ ৫ জন)','Admin team (maximum 5)')}</summary>
-      <p>{t('মূল অ্যাডমিনসহ মোট পাঁচজন। প্রত্যেকের আলাদা ইমেইল ও পাসওয়ার্ড।','Five accounts including the primary owner. Each has an individual email and password.')}</p>
-      <p id="team-msg" role="status"></p>
-      <div id="team-list"></div>
-      <form id="team-add-form" method="post">
-        <label>{t('নতুন অ্যাডমিনের ইমেইল','New admin email')}<input type="email" name="email" required maxlength="254"/></label>
-        <label>{t('নতুন অ্যাডমিনের পাসওয়ার্ড','New admin password')}<input type="password" name="code" required minlength="6" maxlength="128" autocomplete="new-password"/></label>
-        <label>{t('মূল অ্যাডমিনের বর্তমান পাসওয়ার্ড','Primary owner password')}<input type="password" name="ownerCode" required autocomplete="current-password"/></label>
-        <button type="submit">{t('অ্যাডমিন যোগ করুন','Add administrator')}</button>
-      </form>
+      <summary>{t('অ্যাডমিন অ্যাকাউন্ট (সর্বোচ্চ ৫ জন)','Administrator accounts (maximum 5)')}</summary>
+      <p>{t('পাঁচজন স্বাধীনভাবে সাইন আপ করবেন। কারও অনুমোদন লাগবে না।','Five administrators sign up independently. No approval required.')}</p>
+      <p id="team-msg" role="status"></p><div id="team-list"></div>
     </details>
 
     <!-- Live Notifications Feed (Registrations & All Transactions) -->
