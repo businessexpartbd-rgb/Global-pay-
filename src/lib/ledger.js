@@ -67,6 +67,10 @@ export async function customerLedger(c) {
    const limit=eligible?Math.floor(volume/5):0;
    return reply(200,{count,volume,eligible,limit,termMonths:3,ratePercent:20,disbursementEnabled:false});
  }
+ if(a==='wallet-international-banks'){
+   const rows=await sql("SELECT id,country,bank_name,beneficiary,account_number,iban,swift,branch,instructions,logo_url,currency FROM gp_wallet_international_banks WHERE enabled=1 ORDER BY country,bank_name").all();
+   return reply(200,{banks:rows.results,automaticCredit:false});
+ }
  if(a==='wallet-state'){
    const [balance,reserved,orders,incoming,providers]=await db.batch([
      sql('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS amount','user:'+uid),
@@ -124,6 +128,20 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  const a=b.action;
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
  if(['ledger-banners','ledger-banner-save','ledger-banner-delete'].includes(a))return ownerBanners({b,sql,hash,now,reply});
+ if(a==='ledger-bank-list'){
+   const rows=await sql("SELECT * FROM gp_wallet_international_banks ORDER BY country,bank_name").all();
+   return reply(200,{banks:rows.results});
+ }
+ if(a==='ledger-bank-save'){
+   const countries={MY:'MYR',SA:'SAR',AE:'AED',OM:'OMR',QA:'QAR',KW:'KWD'};
+   const str=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max;
+   const valid=str(b.id,1,64)&&/^[a-zA-Z0-9_-]+$/.test(b.id)&&countries[b.country]===b.currency&&str(b.bankName,2,100)&&str(b.beneficiary,2,150)&&str(b.accountNumber,4,80)&&/^[A-Za-z0-9 -]+$/.test(b.accountNumber)&&typeof b.swift==='string'&&/^[A-Za-z]{6}[A-Za-z0-9]{2}([A-Za-z0-9]{3})?$/.test(b.swift)&&['iban','branch','instructions','logoUrl'].every(k=>typeof b[k]==='string'&&b[k].length<=(k==='instructions'?500:250))&&(!b.logoUrl||/^https:\/\/[^\s]+$/i.test(b.logoUrl))&&typeof b.enabled==='boolean';
+   if(!valid)return reply(400,{code:'invalid_bank_details'});
+   const row=await sql(`INSERT INTO gp_wallet_international_banks(id,country,bank_name,beneficiary,account_number,iban,swift,branch,instructions,logo_url,currency,enabled,updated)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${auth}
+    ON CONFLICT(id) DO UPDATE SET country=excluded.country,bank_name=excluded.bank_name,beneficiary=excluded.beneficiary,account_number=excluded.account_number,iban=excluded.iban,swift=excluded.swift,branch=excluded.branch,instructions=excluded.instructions,logo_url=excluded.logo_url,currency=excluded.currency,enabled=excluded.enabled,updated=excluded.updated RETURNING id`,b.id,b.country,b.bankName.trim(),b.beneficiary.trim(),b.accountNumber.trim(),b.iban.trim(),b.swift.toUpperCase(),b.branch.trim(),b.instructions.trim(),b.logoUrl.trim(),b.currency,b.enabled?1:0,now,hash,now).first();
+   return reply(row?200:401);
+ }
  if(a==='ledger-list'){
    const before=Number.isSafeInteger(b.before)?b.before:Number.MAX_SAFE_INTEGER;
    const [orders,providers,audit]=await db.batch([
