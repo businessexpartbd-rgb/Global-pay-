@@ -143,9 +143,11 @@ async function submitForm(e,handler){
 }
 $('login').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-phone-login',body);form.reset();msg('');await refresh()});
 $('legacy-form').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-login',body);form.reset();msg('');await refresh()});
+const incomingReferral=new URLSearchParams(location.search).get('ref');
+if(incomingReferral&&/^[A-Fa-f0-9]{12}$/.test(incomingReferral))$('signup-referral').value=incomingReferral.toUpperCase();
 $('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
  if(body.password!==body.confirm){msg(t('দুটি পাসওয়ার্ড মিলছে না।','Passwords do not match.'));return}
- await api('wallet-easy-signup',{name:body.name,phone:body.phone,email:body.email,password:body.password,confirm:body.confirm,accepted:body.accepted==='on',turnstileToken:body.turnstileToken});
+ await api('wallet-easy-signup',{name:body.name,phone:body.phone,email:body.email,referral:body.referral,password:body.password,confirm:body.confirm,accepted:body.accepted==='on',turnstileToken:body.turnstileToken});
  form.reset();authTab(false);msg(String(body.email||'').trim()?t('অ্যাকাউন্ট তৈরি হয়েছে। আপনার রিকভারি ইমেইল সংরক্ষিত আছে।','Account created. Your recovery email is saved.'):t('অ্যাকাউন্ট তৈরি হয়েছে। পরে চাইলে প্রোফাইল থেকে রিকভারি ইমেইল যুক্ত করতে পারবেন।','Account created. You can add a recovery email later from your profile.'));await refresh();
 });
 $('link-form').onsubmit=e=>submitForm(e,async(body)=>{
@@ -383,8 +385,9 @@ $('profile-avatar-file').onchange=async e=>{
   progress.textContent=t('ছবি আপলোড ও সংরক্ষণ হচ্ছে…','Uploading and saving photo…');
   const name=custom?.display_name||identity?.name||'Wallet user';
   await api('wallet-display-save',{name,avatar});
-  await loadCustomization();
-  if(custom?.avatar!==avatar)throw new Error('photo_not_confirmed');
+  const saved=await api('wallet-customization');
+  if(state?.id!==uid||saved.display?.avatar!==avatar)throw new Error('photo_not_confirmed');
+  custom=saved.display;renderIdentity();
   progress.textContent=t('প্রোফাইল ছবি স্থায়ীভাবে সংরক্ষিত হয়েছে।','Profile photo saved successfully.');
  }catch{
   progress.textContent=t('ছবি সংরক্ষণ হয়নি। আবার চেষ্টা করুন।','Photo was not saved. Please try again.');
