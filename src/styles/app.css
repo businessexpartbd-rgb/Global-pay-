@@ -756,3 +756,17 @@ main{margin-top:-22px;background:transparent}
 html,body{overflow-x:hidden;max-width:100%}
 .shell{max-width:min(540px,100%)}
 .offer{width:auto;max-width:none}
+
+/* GB-23: original inline SVG pink header backdrop — gradient sky, two soft clouds drifting right-to-left, static village/river landscape. */
+header.landscape-header{background-image:none;background-color:#e2136e}
+.landscape-header>.gp-hdr-backdrop{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.gp-hdr-backdrop .gp-hdr-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gp-hdr-backdrop .gp-hdr-cloud{position:absolute;left:0;display:block;pointer-events:none;will-change:transform;animation-timing-function:linear;animation-iteration-count:infinite}
+.gp-hdr-backdrop .gp-hdr-cloud-lg{top:40%;width:27%;opacity:.22;animation-name:gp-hdr-cloud-lg;animation-duration:38s;animation-delay:-6s}
+.gp-hdr-backdrop .gp-hdr-cloud-sm{top:45%;width:17%;opacity:.18;animation-name:gp-hdr-cloud-sm;animation-duration:26s;animation-delay:-15.5s}
+@keyframes gp-hdr-cloud-lg{from{transform:translate3d(400%,0,0)}to{transform:translate3d(-110%,0,0)}}
+@keyframes gp-hdr-cloud-sm{from{transform:translate3d(620%,0,0)}to{transform:translate3d(-110%,0,0)}}
+@media(prefers-reduced-motion:reduce){.gp-hdr-backdrop .gp-hdr-cloud{animation:none;will-change:auto}.gp-hdr-backdrop .gp-hdr-cloud-lg{transform:translate3d(250%,0,0)}.gp-hdr-backdrop .gp-hdr-cloud-sm{transform:translate3d(90%,0,0)}}
+.landscape-header>.brand,.landscape-header>.home-search-launch,.landscape-header>.wallet-company-menu{position:relative;z-index:2}
+@media(max-width:540px){header.landscape-header{height:calc(39.4vw + 30px);min-height:calc(39.4vw + 30px)}}
+@media(min-width:541px){header.landscape-header{height:auto;min-height:200px;padding-bottom:64px}}

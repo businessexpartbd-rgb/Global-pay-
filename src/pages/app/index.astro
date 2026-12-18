@@ -48,7 +48,29 @@ const slides=[
 <a class="skip" href="#services">{t('সেবায় যান','Skip to services')}</a>
 <div class="shell" id="top">
 <header class="landscape-header">
-<div class="drifting-cloud cloud-one" aria-hidden="true"></div><div class="drifting-cloud cloud-two" aria-hidden="true"></div>
+<div class="gp-hdr-backdrop" aria-hidden="true">
+<svg class="gp-hdr-scene" viewBox="0 0 390 184" preserveAspectRatio="none" focusable="false">
+<defs><linearGradient id="gph-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2136e"/><stop offset=".55" stop-color="#eb2d7f"/><stop offset="1" stop-color="#f468a5"/></linearGradient></defs>
+<rect width="390" height="184" fill="url(#gph-sky)"/>
+<g class="gp-hdr-land">
+<path fill="#f77fb1" d="M0 112c24-10 44-13 64-7 18-11 40-12 58-2 22-10 44-9 62 1 24-11 48-10 68 0 20-9 44-10 64-1 22-9 46-8 74 3v78H0z"/>
+<path fill="#ec4f97" opacity=".8" d="M0 124c28-8 52-9 76-2 24-9 50-9 72 0 26-8 52-7 76 1 22-7 48-8 72-1 24-8 50-7 72 1 8-2 15-2 22-1v62H0z"/>
+<g fill="#d81b6e" opacity=".85"><circle cx="22" cy="112" r="7"/><circle cx="35" cy="116" r="5.5"/><circle cx="10" cy="117" r="5"/><circle cx="366" cy="111" r="7.5"/><circle cx="379" cy="116" r="5.5"/><circle cx="354" cy="116" r="5"/></g>
+<path fill="#dc3484" d="M0 134c44-5 86-4 126 2 38 5 74 4 112-1 48-6 98-6 152-1v50H0z"/>
+<path fill="#f9a3c8" d="M196 166c14-4 30-6 44-10 22-6 40-12 62-15 28-4 58-4 88-2v9c-28-2-54-1-78 3-20 3-38 9-58 14-10 3-18 5-24 7h-30c-2-2-3-4-4-6z"/>
+<path fill="#fcd0e2" opacity=".75" d="M206 166c16-4 32-7 46-11 20-5 38-10 58-13 26-3 54-3 80-2v3c-26-1-52 0-76 3-20 3-38 8-57 13-13 3-27 6-39 8z"/>
+<g>
+<path fill="#c20e5e" d="M44 160v-17h40v17z"/><path fill="#a30a4f" d="M37 144l27-15 27 15z"/><path fill="#f8b3d2" d="M58 160v-10h8v10z"/><rect x="71" y="148" width="7" height="6" fill="#f8b3d2"/>
+<path stroke="#b3125a" stroke-width="1.8" fill="none" d="M100 160v-17m0 7-6-5m6 3 6-6"/><circle cx="100" cy="139" r="7" fill="#d01a6b"/>
+<path fill="#c20e5e" d="M300 160v-15h32v15z"/><path fill="#a30a4f" d="M294 146l22-13 22 13z"/><rect x="312" y="150" width="7" height="10" fill="#f8b3d2"/>
+<path stroke="#b3125a" stroke-width="1.8" fill="none" d="M348 160v-19m0 7-7-6m7 3 7-7"/><path fill="#d01a6b" d="M337 141c-2-8 7-12 11-8 4-6 12-2 10 4 4 2 1 8-4 7h-12c-4 0-7-2-5-3z"/>
+</g>
+<path fill="#cf1566" d="M0 161c70-4 130-3 196 0 66 3 130 2 194-1v23H0z"/>
+</g>
+</svg>
+<svg class="gp-hdr-cloud gp-hdr-cloud-lg" viewBox="0 0 120 40" focusable="false"><path fill="#fff" d="M14 34c-8 0-13-5-13-11 0-6 5-10 11-10 2-8 10-12 17-10 5 1 8 4 10 7 3-4 8-6 13-5 6 1 10 5 11 10 3-1 6-1 9 0 6 2 9 6 8 11 0 5-4 8-10 8z"/></svg>
+<svg class="gp-hdr-cloud gp-hdr-cloud-sm" viewBox="0 0 90 32" focusable="false"><path fill="#fff" d="M10 27C4 27 1 23 1 19c0-4 4-8 8-8 2-6 8-9 13-7 4 1 6 3 7 6 3-3 7-4 10-3 4 1 7 4 7 7 4-1 8 0 10 3 3 3 2 7-1 9-1 1-3 1-5 1z"/></svg>
+</div>
 <div class="brand"><a class="home-customer-avatar-link" href={en?'/app/wallet/?mode=profile&lang=en':'/app/wallet/?mode=profile'} aria-label={t('আমার প্রোফাইল ও ছবি','My profile & photo')}><img id="home-customer-avatar" class="is-placeholder" src="/images/customer-avatar.svg" alt="" width="48" height="48"/></a>
 <div class="wallet-home-person"><h1 id="home-customer-name" title={t('অ্যাকাউন্টের নাম','Account name')}>{t('অতিথি','Guest')}</h1>
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
