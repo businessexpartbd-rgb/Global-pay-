@@ -687,3 +687,16 @@ main{margin-top:-18px;padding:0 12px calc(102px + env(safe-area-inset-bottom))}
 #services .gp-service i svg{width:35px;height:35px;stroke-width:1.5}
 #services #more{margin:12px auto 0;min-height:34px;width:max-content;max-width:100%;border:1px solid #f1edf0;padding:0 12px;border-radius:9px;background:#fff;box-shadow:0 2px 5px #0000000a}
 @media(max-width:355px){header.landscape-header{padding-inline:10px;gap:6px}header.landscape-header .brand img{width:40px;height:40px}header.landscape-header .home-search-launch,header.landscape-header .shortcut{width:39px;height:39px;min-width:39px}#services .gp-service i{width:46px;height:46px}#services .gp-service i svg{width:32px;height:32px}#services .gp-service{font-size:11px}}
+
+/* Screenshot 690px reference: white panel starts at y=327 (47.4%), icon centers at x=88,260,432,604. Scale to phone viewport without oversized symbols. */
+@media(max-width:540px){
+header.landscape-header{height:clamp(176px,47.4vw,256px);min-height:clamp(176px,47.4vw,256px);padding-top:clamp(18px,7vw,38px);background-size:100% 100%;background-position:center bottom}
+main{margin-top:-1px;padding-inline:0;background:#fff}
+#services{border-radius:clamp(20px,4.8vw,33px) clamp(20px,4.8vw,33px) 0 0;margin:0;padding:clamp(17px,6vw,42px) 0 0;position:relative;z-index:2}
+#services .grid{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:clamp(18px,6vw,40px)}
+#services .gp-service{font-size:clamp(11px,2.7vw,15px);line-height:1.25;gap:clamp(8px,2.4vw,15px);min-height:clamp(84px,21vw,142px)}
+#services .gp-service i{width:clamp(51px,14.5vw,96px);height:clamp(51px,14.5vw,96px);background:#f8f8f8}
+#services .gp-service i svg{width:62%;height:62%;stroke-width:1.55}
+#services #more{margin-top:6px;margin-bottom:16px}
+.carousel,.my,.extras,.offer{margin-left:clamp(12px,4.3vw,30px);margin-right:clamp(12px,4.3vw,30px)}
+}
