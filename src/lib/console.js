@@ -814,6 +814,15 @@ async function refreshManual(){
   }
  }catch{manualStatus.textContent=t("ম্যানুয়াল ক্রেডিট তালিকা পাওয়া যায়নি।","Manual credits unavailable.")}
 }
+$("manual-balance-check-form").onsubmit=async e=>{
+ e.preventDefault();const f=e.currentTarget,output=$("manual-balance-result"),uid=f.elements.uid.value.trim();
+ output.textContent=t("যাচাই হচ্ছে…","Checking…");
+ try{
+  const result=await api("ledger-manual-balance",{uid});
+  output.textContent=(result.name||uid)+" · "+t("ওয়ালেট ব্যালেন্স: ৳","Wallet balance: BDT ")+(Number(result.balance)/100).toFixed(2)+" · "+t("ফোনের শেষ ৪ সংখ্যা: ","Phone last 4: ")+(result.phoneLast4||"—");
+  $("manual-credit-form").elements.uid.value=uid;
+ }catch{output.textContent=t("গ্রাহক বা ব্যালেন্স পাওয়া যায়নি।","Customer or balance not found.")}
+};
 $("manual-credit-refresh").onclick=refreshManual;
 $("manual-credit-form").onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget,amount=toPaisa(f.elements.amount.value);
