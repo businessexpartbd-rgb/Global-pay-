@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS gp_bank_receipts(
  rate_paisa INTEGER NOT NULL CHECK(rate_paisa>0), bdt_paisa INTEGER NOT NULL CHECK(bdt_paisa>0),
  transfer_ref TEXT NOT NULL, created INTEGER NOT NULL,
  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','settled')),
- reviewed INTEGER, reviewer TEXT, settlement_ref TEXT, settled INTEGER,
+ reviewed INTEGER, reviewer TEXT, approval_ref TEXT, settlement_ref TEXT, settled INTEGER,
  UNIQUE(bank_id,transfer_ref)
 );
 CREATE INDEX IF NOT EXISTS gp_bank_receipts_user ON gp_bank_receipts(uid,created);
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS gp_bank_postings(
  debit TEXT NOT NULL, credit TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount>0), created INTEGER NOT NULL,
  PRIMARY KEY(receipt_id,phase), CHECK(debit<>credit)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS gp_bank_approval_unique ON gp_bank_receipts(approval_ref) WHERE approval_ref IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS gp_bank_settlement_unique ON gp_bank_receipts(settlement_ref) WHERE settlement_ref IS NOT NULL;
 DROP VIEW IF EXISTS gp_wallet_balances;
 CREATE VIEW gp_wallet_balances AS SELECT account,SUM(delta) AS balance FROM (
