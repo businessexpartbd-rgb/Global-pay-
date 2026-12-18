@@ -74,3 +74,18 @@ body.wallet-signed-in .wallet-topbar .dash-balance .balance-eye{background:#fff;
 body.wallet-signed-in .wallet-topbar .dash-language,body.wallet-signed-in .wallet-topbar .dash-refresh{background:#ffffff20;color:#fff;border-color:#ffffff60}
 body.wallet-signed-in .wallet-topbar #reserved-wrap{color:#fff}
 body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle:active{background:#b40c56}
+
+/* QR scanner: exactly two tabs, camera preview or personal receiving code. */
+#qr-dialog{width:min(95vw,440px);max-height:90dvh;overflow:auto;background:#fff;color:#251c36;border:1px solid #f0d7e4;border-radius:18px;padding:18px}
+#qr-dialog::backdrop{background:#140b1bb3}
+#qr-dialog .qr-two-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 16px;background:#fff0f6;padding:5px;border-radius:12px}
+#qr-dialog .qr-two-tabs button{margin:0;background:transparent;color:#a50d59;border:0;min-height:44px}
+#qr-dialog .qr-two-tabs button[aria-selected=true]{background:#e2136e;color:#fff;border-radius:9px}
+#qr-dialog .qr-camera-frame{position:relative;aspect-ratio:1;background:#1a1622;border-radius:15px;overflow:hidden;display:grid;place-items:center}
+#qr-dialog #qr-video{width:100%;height:100%;object-fit:cover}
+#qr-dialog .qr-target{position:absolute;inset:17%;border:3px solid #fff;border-radius:16px;pointer-events:none;box-shadow:0 0 0 100vmax #0003}
+#qr-dialog #qr-video[hidden] + .qr-target{box-shadow:none}
+#qr-dialog #qr-status{margin:12px 0;min-height:20px}
+#qr-dialog #qr-start{width:100%;margin:0;background:#e2136e;color:#fff}
+#qr-dialog #qr-mine-panel{text-align:center;padding:20px 5px}
+#qr-dialog #my-qr{display:block;max-width:min(100%,280px);height:auto;margin:auto;background:white;padding:12px;border:1px solid #eedde6;border-radius:12px}
