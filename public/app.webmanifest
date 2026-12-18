@@ -5,7 +5,7 @@
   "description": "Global Pay wallet and payment services",
   "lang": "bn-BD",
   "dir": "auto",
-  "start_url": "/app/wallet/",
+  "start_url": "/app/",
   "scope": "/app/",
   "display": "standalone",
   "display_override": [
