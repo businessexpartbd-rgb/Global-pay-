@@ -104,7 +104,7 @@ const reply = (status, data = {}) =>
 
 const admin = "__Host-gp-console",
   guest = "__Host-gp-demo",
-  life = 90 * 86400; // 90-day persistent admin session
+  life = 365 * 86400; // persistent session renewed on authenticated use
 
 export async function POST({ request, cookies, locals }) {
   try {
@@ -352,6 +352,13 @@ export async function POST({ request, cookies, locals }) {
       now,
     ).first();
     if (!session) return reply(401);
+    // Sliding session: closing or minimizing the installed app never revokes authentication.
+    // Renew expiry and persistent cookie on active authenticated requests.
+    if (session.expires < now + (life - 7 * 86400) * 1000) {
+      await sql("UPDATE gp_sessions SET expires=? WHERE hash=?",now+life*1000,hash).run();
+      adminCookie(sid);
+    }
+    if (a === "admin-session") return reply(200,{authenticated:true});
 
     // Team account management is reserved for the primary owner.
     if (a === "team-list") {
