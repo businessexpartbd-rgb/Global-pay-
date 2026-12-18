@@ -134,6 +134,22 @@ Astro.response.headers.set(
       </div>
     </div>
 
+    <nav class="admin-quicknav" aria-label={t('অ্যাডমিন সেকশন নেভিগেশন','Admin section navigation')}>
+      <div class="admin-quicknav-head"><strong>{t('কন্ট্রোল সেন্টার','Control center')}</strong><span>{t('ওয়ালেটের সেকশন অনুযায়ী সাজানো','Organized by wallet features')}</span></div>
+      <div class="admin-nav-grid">
+        <a href="#ledger-admin" data-admin-nav="ledger-admin"><span aria-hidden="true">💳</span><strong>{t('অ্যাড মানি ও নম্বর','Add Money & numbers')}</strong><small>{t('বিকাশ · নগদ · রকেট','bKash · Nagad · Rocket')}</small></a>
+        <a href="#international-bank-admin" data-admin-nav="international-bank-admin"><span aria-hidden="true">🌍</span><strong>{t('আন্তর্জাতিক ব্যাংক','International banks')}</strong><small>{t('৬ দেশ · রেট · লেনদেন','6 countries · rates · transfers')}</small></a>
+        <a href="#manual-credit-admin" data-admin-nav="manual-credit-admin"><span aria-hidden="true">🪙</span><strong>{t('ওয়ালেট ক্রেডিট','Wallet credits')}</strong><small>{t('পেন্ডিং · অনুমোদন · বার্তা','Pending · approval · messages')}</small></a>
+        <a href="#bill-pay-admin" data-admin-nav="bill-pay-admin"><span aria-hidden="true">🧾</span><strong>{t('বিল পে','Bill Pay')}</strong><small>{t('বিলার ও অনুরোধ','Billers & requests')}</small></a>
+        <a href="#banner-admin" data-admin-nav="banner-admin"><span aria-hidden="true">🖼️</span><strong>{t('ওয়ালেট ব্যানার','Wallet banners')}</strong><small>{t('স্লাইডার কাস্টমাইজ','Customize slider')}</small></a>
+        <a href="#live-notifs" data-admin-nav="live-notifs"><span aria-hidden="true">🔔</span><strong>{t('নোটিফিকেশন','Notifications')}</strong><small>{t('নিবন্ধন ও লেনদেন','Signups & transactions')}</small></a>
+        <a href="#demo-requests" data-admin-nav="demo-requests"><span aria-hidden="true">📋</span><strong>{t('অনুরোধ','Requests')}</strong><small>{t('অপেক্ষমাণ ও পুরোনো','Pending & history')}</small></a>
+        <a href="#event-logs" data-admin-nav="event-logs"><span aria-hidden="true">📊</span><strong>{t('ইভেন্ট লগ','Event log')}</strong><small>{t('অ্যাক্টিভিটি দেখুন','View activity')}</small></a>
+        <a href="#team-section" data-admin-nav="team-section"><span aria-hidden="true">👥</span><strong>{t('অ্যাডমিন টিম','Admin team')}</strong><small>{t('৫টি স্বতন্ত্র অ্যাকাউন্ট','5 independent accounts')}</small></a>
+        <a href="#owner-security" data-admin-nav="owner-security"><span aria-hidden="true">🔐</span><strong>{t('নিরাপত্তা','Security')}</strong><small>{t('ইমেইল · পাসওয়ার্ড · PIN','Email · password · PIN')}</small></a>
+      </div>
+      <p class="admin-nav-status" id="admin-nav-status" role="status" aria-live="polite"></p>
+    </nav>
     <details class="sec-card" id="team-section">
       <summary>{t('অ্যাডমিন অ্যাকাউন্ট (সর্বোচ্চ ৫ জন)','Administrator accounts (maximum 5)')}</summary>
       <p>{t('পাঁচজন স্বাধীনভাবে সাইন আপ করবেন। কারও অনুমোদন লাগবে না।','Five administrators sign up independently. No approval required.')}</p>
