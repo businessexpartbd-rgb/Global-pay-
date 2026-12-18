@@ -929,6 +929,7 @@ addEventListener("online", () => {
   if (active) {
     message("");
     feed();
+    syncPendingAlerts();
   } else if ($("panel").hidden) {
     // Restore only a still-valid server session after reconnecting.
     api("admin-session").then(()=>unlockPanel()).catch(()=>{});
@@ -941,9 +942,16 @@ addEventListener("offline", () => {
       .then((r) => r.sync?.register("gp-sync"))
       .catch(() => {});
 });
+function syncPendingAlerts(){
+ if(!("serviceWorker" in navigator)||!navigator.onLine)return;
+ navigator.serviceWorker.getRegistration(swScope).then(reg=>{
+  if(reg?.active)reg.active.postMessage("sync");
+ }).catch(()=>{});
+}
 document.addEventListener("visibilitychange", () => {
-  if (active && !document.hidden) feed();
+  if (active && !document.hidden){feed();syncPendingAlerts();}
 });
+addEventListener("pageshow",()=>{if(active){feed();syncPendingAlerts();}});
 setInterval(() => {
   if (
     active &&
