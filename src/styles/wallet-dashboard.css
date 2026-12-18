@@ -54,3 +54,16 @@ body.wallet-signed-in #wallet-message:not(:empty){padding:5px 4px;font-size:14px
 .dash-actions .choices button:disabled{opacity:.62;cursor:default}.dash-actions .choices button small{font-size:10px;color:var(--sub);line-height:1.2}
 #wallet-panel .dash-default-banner{display:flex;align-items:center;gap:8px;background:#cbf2eb;color:#145650;padding:16px;overflow:hidden}
 .dash-default-banner div{flex:1;min-width:0}.dash-default-banner h2{font-size:17px;margin:5px 0}.dash-default-banner p{font-size:12px;margin:0}.dash-default-banner .art{width:34%;max-width:145px;flex:none}
+
+/* Compact in-header balance reveal; preserve active light/dark theme without full-screen overlays. */
+.dash-balance #balance-toggle{overflow:hidden;position:relative;transition:border-color .2s ease,background-color .2s ease;max-width:100%;}
+.dash-balance #balance-toggle strong{display:inline-block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translateX(0);opacity:1;transition:transform .28s ease,opacity .28s ease;}
+.dash-balance #balance-toggle .balance-eye{transition:transform .28s ease,background-color .2s ease;}
+.dash-balance #balance-toggle.is-loading strong{opacity:.7;transform:translateX(5px);}
+.dash-balance #balance-toggle.is-loading .balance-eye{animation:gp-balance-pulse .7s ease-in-out infinite alternate;}
+.dash-balance #balance-toggle.is-revealed strong{animation:gp-balance-slide .32s ease-out both;}
+.dash-balance #balance-toggle:disabled{opacity:1;cursor:progress;}
+@keyframes gp-balance-pulse{from{opacity:.55;transform:scale(.93)}to{opacity:1;transform:scale(1.03)}}
+@keyframes gp-balance-slide{from{opacity:0;transform:translateX(-9px)}to{opacity:1;transform:translateX(0)}}
+body.wallet-signed-in[data-wallet-theme=dark] .dash-balance #balance-toggle{background:var(--surface);color:var(--ink);border-color:var(--line)}
+@media(prefers-reduced-motion:reduce){.dash-balance #balance-toggle,.dash-balance #balance-toggle strong,.dash-balance #balance-toggle .balance-eye{animation:none!important;transition:none!important}}
