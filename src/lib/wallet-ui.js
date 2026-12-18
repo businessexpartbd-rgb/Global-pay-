@@ -10,6 +10,7 @@ function concealBalance() {
   balance.setAttribute("aria-pressed", "false");
   balance.setAttribute("aria-busy", "false");
   balance.disabled = false;
+  balance.classList.remove("balance-revealed");
   balance.lastElementChild.textContent = t("ব্যালেন্স দেখুন", "Tap for balance");
 }
 balance.onclick = async () => {
@@ -245,7 +246,8 @@ async function historyRows(v) {
 
 function openPanel(id) {
   if(document.body.dataset.walletMode==="manual"){
-    const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"qr",deposit:"deposit",wallet:"",history:"history",profile:"profile"};
+    if(id==="wallet"){balance.click();return;}
+    const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"qr",deposit:"deposit",history:"history",profile:"profile"};
     if(Object.hasOwn(routes,id)){
       location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn")+"&mode="+routes[id]);
       return;
