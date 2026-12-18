@@ -734,3 +734,6 @@ header.landscape-header .cloud-two{top:48%;opacity:.075;animation-duration:31s;a
 .wallet-side-links a:focus-visible{outline:2px solid #e2136e;outline-offset:-2px}
 .wallet-side-foot{border-top:1px solid #eee;padding:14px 20px;display:flex;justify-content:space-between;gap:10px;color:#777;font-size:12px}
 @media(prefers-reduced-motion:reduce){.wallet-side-menu{transition:none}}
+
+/* Compact 4-column video-reference icons; no oversized tile or SVG on narrow screens. */
+@media(max-width:540px){#services .grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:0;row-gap:clamp(16px,4vw,26px)}#services .gp-service{min-width:0;min-height:clamp(78px,19vw,112px);padding:0 1px;gap:8px;font-size:clamp(10px,2.7vw,14px);line-height:1.25}#services .gp-service i{width:clamp(48px,13.5vw,72px);height:clamp(48px,13.5vw,72px);border-radius:50%;background:#f7f7f7}#services .gp-service i svg{width:60%;height:60%;stroke-width:1.6}}
