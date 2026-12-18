@@ -99,3 +99,14 @@ body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-revealed s
 body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-loading .balance-eye{animation:gp-balance-pulse .7s ease-in-out infinite alternate}
 @keyframes gp-balance-icon-right{from{opacity:.6;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle .balance-eye{animation:none!important;transition:none!important}}
+
+/* Larger, high-visibility live camera scanner with green capture guides. */
+#qr-dialog{width:min(98vw,620px);max-width:620px;max-height:94dvh;padding:clamp(12px,3vw,22px)}
+#qr-dialog .qr-camera-frame{width:100%;aspect-ratio:4/5;max-height:min(67dvh,680px);background:#101b18;border:2px solid #1bc775;border-radius:17px}
+#qr-dialog .qr-target{inset:13%;border:3px solid #20ed88;border-radius:19px;box-shadow:0 0 0 100vmax #0002,0 0 20px #20ed8855;animation:gp-qr-ready 1.5s ease-in-out infinite alternate}
+#qr-dialog .qr-target::after{content:'';position:absolute;left:9%;right:9%;top:50%;height:2px;background:#28f59b;box-shadow:0 0 11px #28f59b;animation:gp-qr-line 1.8s ease-in-out infinite alternate}
+@keyframes gp-qr-ready{from{border-color:#17b86c}to{border-color:#48ffb1}}
+@keyframes gp-qr-line{from{top:12%}to{top:88%}}
+#qr-dialog #qr-video{object-fit:cover}
+@media(max-width:480px){#qr-dialog{width:calc(100vw - 12px);max-height:96dvh;padding:12px}#qr-dialog .qr-camera-frame{aspect-ratio:4/5;max-height:66dvh}}
+@media(prefers-reduced-motion:reduce){#qr-dialog .qr-target,#qr-dialog .qr-target::after{animation:none}}
