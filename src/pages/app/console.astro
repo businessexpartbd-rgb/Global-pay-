@@ -161,6 +161,24 @@ Astro.response.headers.set(
 
     <div id="stats"></div>
 
+    <section id="manual-credit-admin">
+      <h2>{t('ম্যানুয়াল ওয়ালেট ক্রেডিট ও গ্রাহক বার্তা','Manual wallet credits and customer messages')}</h2>
+      <p>{t('ক্রেডিট প্রথমে Pending থাকবে। যাচাই করে অনুমোদন দিলে গ্রাহকের ব্যবহারযোগ্য ব্যালেন্সে যোগ হবে।','Credits start pending; approving posts spendable wallet balance.')}</p>
+      <form id="manual-credit-form">
+        <label>{t('গ্রাহকের ওয়ালেট আইডি','Customer wallet ID')}<input name="uid" required maxlength="36"/></label>
+        <label>{t('অতিরিক্ত ক্রেডিট (টাকা)','Credit amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" required/></label>
+        <label>{t('গ্রাহককে কারণ বা বার্তা','Customer-facing reason')}<textarea name="note" required maxlength="500"></textarea></label>
+        <button type="submit">{t('পেন্ডিং ক্রেডিট তৈরি','Create pending credit')}</button>
+      </form>
+      <form id="manual-message-form">
+        <label>{t('গ্রাহকের ওয়ালেট আইডি','Customer wallet ID')}<input name="uid" required maxlength="36"/></label>
+        <label>{t('কাস্টম নোটিফিকেশন','Custom notification')}<textarea name="message" required maxlength="500"></textarea></label>
+        <button type="submit">{t('গ্রাহককে বার্তা পাঠান','Send customer message')}</button>
+      </form>
+      <p id="manual-credit-status" role="status"></p>
+      <button type="button" id="manual-credit-refresh">{t('ক্রেডিট ও বার্তা রিফ্রেশ','Refresh credits and messages')}</button>
+      <div id="manual-credit-list"></div>
+    </section>
     <!-- Wallet Settlement & Channels & Banks & Banners (preserved 100%) -->
     <section id="ledger-admin">
       <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
