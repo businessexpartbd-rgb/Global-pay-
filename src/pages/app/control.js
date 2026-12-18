@@ -271,46 +271,27 @@ export async function POST({ request, cookies, locals }) {
         if (code === "12345") return reply(200, { state: "setup" });
         return reply(200, { state: "none" });
       }
-      if (await verifyOwnerCode(code, owner)) {
-        const existingSid = cookies.get(admin)?.value;
-        if (existingSid) {
-          const existingHash = await digest(existingSid);
-          const existingSession = await sql(
-            "SELECT hash FROM gp_sessions WHERE hash=? AND expires>?",
-            existingHash,
-            now,
-          ).first();
-          if (existingSession) {
-            await sql(
-              "UPDATE gp_sessions SET expires=? WHERE hash=?",
-              now + life * 1000,
-              existingHash,
-            ).run();
-            adminCookie(existingSid);
-            return reply(200, { state: "unlocked", session: "existing" });
+      // Existing calculator opens a separate email/password sign-in dialog.
+      // No secret alone authenticates a team member.
+      if (!b.fromModal && code === "12345") return reply(200, { state: "passcode" });
+      if (b.fromModal) {
+        const email = normalizeEmail(b.email);
+        if (!email || (await limited("team-login:" + ip, 12, 900000))) return reply(401);
+        let teamId = null;
+        let valid = email === owner.email && await verifyOwnerCode(code, owner);
+        if (!valid) {
+          const member = await sql("SELECT * FROM gp_team_admins WHERE email=? AND enabled=1", email).first();
+          if (member && equal(await verifier(code, "calc-v2", member.salt), member.verifier)) {
+            valid = true;
+            teamId = member.id;
           }
         }
+        if (!valid) { await log("denied", "admin-login").run(); return reply(401); }
         const id = random();
-        await db.batch([
-          sql("DELETE FROM gp_limits WHERE expires<?", now),
-          sql("DELETE FROM gp_guests WHERE expires<?", now),
-          sql("DELETE FROM gp_sessions WHERE expires<?", now),
-          sql(
-            "INSERT INTO gp_sessions(hash,expires) VALUES(?,?)",
-            await digest(id),
-            now + life * 1000,
-          ),
-          log("signin"),
-        ]);
+        await sql("INSERT INTO gp_sessions(hash,expires,team_admin_id) VALUES(?,?,?)",await digest(id),now+life*1000,teamId).run();
+        await log("signin", email).run();
         adminCookie(id);
-        return reply(200, { state: "unlocked", session: "new" });
-      }
-      if (code === "12345" && !b.fromModal) {
-        return reply(200, { state: "passcode" });
-      }
-      if (b.fromModal) {
-        await log("denied", "unknown").run();
-        return reply(401, { state: "denied" });
+        return reply(200,{state:"unlocked"});
       }
       return reply(200, { state: "none" });
     }
@@ -371,6 +352,36 @@ export async function POST({ request, cookies, locals }) {
       now,
     ).first();
     if (!session) return reply(401);
+
+    // Team account management is reserved for the primary owner.
+    if (a === "team-list") {
+      if (session.team_admin_id !== null) return reply(403);
+      const rows = await sql("SELECT id,email,enabled,created FROM gp_team_admins ORDER BY id").all();
+      return reply(200,{members:rows.results,capacity:5});
+    }
+    if (a === "team-add") {
+      if (session.team_admin_id !== null) return reply(403);
+      if (await limited("team-edit:"+hash,10,900000)) return reply(429);
+      const email=normalizeEmail(b.email),code=typeof b.code==="string"?b.code:"";
+      const owner=await sql("SELECT * FROM gp_owner WHERE id=1").first();
+      if (!email || email===owner.email || code.length<6 || code.length>128 || !await verifyOwnerCode(b.ownerCode,owner)) return reply(400,{code:"invalid_details"});
+      const count=await sql("SELECT count(*) AS n FROM gp_team_admins").first();
+      if(count.n>=4)return reply(409,{code:"team_full"});
+      const salt=random(),v=await verifier(code,"calc-v2",salt);
+      try {await sql("INSERT INTO gp_team_admins(email,salt,verifier,created) VALUES(?,?,?,?)",email,salt,v,now).run();}
+      catch{return reply(409,{code:"duplicate_or_full"});}
+      return reply(200,{ok:true});
+    }
+    if (a === "team-remove") {
+      if (session.team_admin_id !== null) return reply(403);
+      const owner=await sql("SELECT * FROM gp_owner WHERE id=1").first();
+      if(!await verifyOwnerCode(b.ownerCode,owner))return reply(401);
+      const id=Number(b.id);
+      if(!Number.isSafeInteger(id)||id<1)return reply(400);
+      await db.batch([sql("DELETE FROM gp_sessions WHERE team_admin_id=?",id),sql("DELETE FROM gp_team_admins WHERE id=?",id)]);
+      return reply(200,{ok:true});
+    }
+    if (session.team_admin_id !== null && ["owner-change-code","owner-change-email","owner-email-send-otp","owner-email-verify-otp","revoke"].includes(a)) return reply(403);
 
     if (typeof a === "string" && a.startsWith("ledger-"))
       return await ownerLedger({ b, env, sql, db, now, reply, hash, limited });
