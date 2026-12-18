@@ -31,10 +31,10 @@ export async function manualAdmin({b,sql,now,reply,hash,limited}){
  if(a==='ledger-manual-review'){
   const id=clean(b.id),decision=b.decision;
   if(!/^[0-9a-f-]{36}$/i.test(id)||!['approved','rejected'].includes(decision))return reply(400);
-  const result=await sql("UPDATE gp_manual_credits SET status=?,reviewed=?,reviewer=? WHERE id=? AND status='pending' RETURNING uid,amount",decision,now,hash,id).first();
-  if(!result)return reply(409,{code:'already_reviewed'});
   const message=clean(b.message)|| (decision==='approved'?'অ্যাডমিন ক্রেডিট আপনার ওয়ালেটে যোগ হয়েছে।':'অ্যাডমিন ক্রেডিট অনুরোধটি বাতিল হয়েছে।');
   if(message.length>500)return reply(400);
+  const result=await sql("UPDATE gp_manual_credits SET status=?,reviewed=?,reviewer=? WHERE id=? AND status='pending' RETURNING uid,amount",decision,now,hash,id).first();
+  if(!result)return reply(409,{code:'already_reviewed'});
   await sql('INSERT INTO gp_wallet_messages(id,uid,credit_id,message,created) VALUES(?,?,?,?,?)',uuid(),result.uid,id,message,now).run();
   return reply(200,{ok:true,status:decision});
  }
