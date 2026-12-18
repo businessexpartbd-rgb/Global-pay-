@@ -274,7 +274,7 @@ export async function POST({ request, cookies, locals }) {
       if (!b.fromModal && /^[0-9]{5,18}$/.test(code)) {
         const sid=cookies.get(admin)?.value;
         if(sid){const h=await digest(sid);const saved=await sql("SELECT expires FROM gp_sessions WHERE hash=? AND expires>?",h,now).first();
-          if(saved && equal(await digest(owner.salt+code),owner.gate))return reply(200,{state:"unlocked"});
+          if(saved)return reply(200,{state:equal(await digest(owner.salt+code),owner.gate)?"unlocked":"none"});
         }
       }
       // Existing calculator opens a separate email/password sign-in dialog.
