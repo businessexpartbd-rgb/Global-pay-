@@ -945,3 +945,19 @@ setInterval(() => {
   )
     feed();
 }, 15000);
+
+// Wallet-aligned quick navigation: open collapsed panels before scrolling.
+document.querySelectorAll('[data-admin-nav]').forEach(link=>{
+ link.addEventListener('click',event=>{
+  const id=link.getAttribute('data-admin-nav'),target=document.getElementById(id);
+  if(!target)return;
+  event.preventDefault();
+  if(target.tagName==='DETAILS')target.open=true;
+  for(let parent=target.parentElement;parent;parent=parent.parentElement){
+   if(parent.tagName==='DETAILS')parent.open=true;
+  }
+  document.getElementById('admin-nav-status').textContent=link.querySelector('strong')?.textContent||'';
+  target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  history.replaceState(null,'','#'+id);
+ });
+});
