@@ -555,3 +555,97 @@ $('bill-pay-form').onsubmit=async e=>{
  try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce});billStatus.textContent=t('অনুরোধ জমা হয়েছে। বিল এখনো পরিশোধিত নয়।','Request submitted. Bill is not yet paid.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
  catch(e){billStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করুন।','Submission uncertain. Check history before retrying.');}
 };
+
+
+const internationalCountries=[
+ {code:'MY',name:'Malaysia',bn:'মালয়েশিয়া',flag:'🇲🇾',currency:'MYR'},
+ {code:'SA',name:'Saudi Arabia',bn:'সৌদি আরব',flag:'🇸🇦',currency:'SAR'},
+ {code:'AE',name:'United Arab Emirates',bn:'সংযুক্ত আরব আমিরাত',flag:'🇦🇪',currency:'AED'},
+ {code:'OM',name:'Oman',bn:'ওমান',flag:'🇴🇲',currency:'OMR'},
+ {code:'QA',name:'Qatar',bn:'কাতার',flag:'🇶🇦',currency:'QAR'},
+ {code:'KW',name:'Kuwait',bn:'কুয়েত',flag:'🇰🇼',currency:'KWD'}
+];
+let internationalBanks=[],internationalRates=[],selectedInternationalCountry='',selectedInternationalBank=null,internationalNonce=null;
+const internationalStatus=$('international-transfer-status');
+const intlText=(element,value)=>{element.textContent=value==null?'':String(value)};
+const internationalPaisa=value=>{const m=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(value);if(!m)return null;const result=Number(m[1])*100+Number((m[2]||'').padEnd(2,'0'));return Number.isSafeInteger(result)?result:null};
+function internationalReset(){
+ selectedInternationalCountry='';selectedInternationalBank=null;internationalNonce=null;
+ $('international-country-grid').hidden=false;$('international-bank-step').hidden=true;$('international-payment-step').hidden=true;
+ $('international-transfer-form').reset();internationalStatus.textContent='';
+}
+function internationalCountry(code){
+ selectedInternationalCountry=code;selectedInternationalBank=null;
+ const country=internationalCountries.find(c=>c.code===code);if(!country)return;
+ $('international-country-grid').hidden=true;$('international-bank-step').hidden=false;$('international-payment-step').hidden=true;
+ intlText($('international-country-heading'),country.flag+' '+t(country.bn,country.name)+' · '+country.currency);
+ const grid=$('international-bank-grid');grid.replaceChildren();
+ for(const bank of internationalBanks.filter(b=>b.country===code)){
+  const btn=document.createElement('button');btn.type='button';btn.style.cssText='display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;width:100%;text-align:left;border:1px solid #e8dbe2;border-radius:12px;background:white';
+  if(bank.logo_url){const img=document.createElement('img');img.src=bank.logo_url;img.alt='';img.width=42;img.height=42;img.onerror=()=>img.remove();btn.append(img)}
+  const label=document.createElement('span');label.textContent=bank.bank_name;btn.append(label);btn.onclick=()=>internationalSelectBank(bank);grid.append(btn);
+ }
+ if(!grid.children.length)internationalStatus.textContent=t('এই দেশে এখনো কোনো ব্যাংক চালু করা হয়নি।','No bank is enabled for this country yet.');else internationalStatus.textContent='';
+}
+function internationalSelectBank(bank){
+ selectedInternationalBank=bank;internationalNonce=null;
+ $('international-bank-step').hidden=true;$('international-payment-step').hidden=false;
+ const box=$('international-bank-details');box.replaceChildren();
+ const fields=[
+  [t('ব্যাংক','Bank'),bank.bank_name],[t('প্রাপকের নাম','Beneficiary'),bank.beneficiary],
+  [t('অ্যাকাউন্ট নম্বর','Account number'),bank.account_number],
+  ['IBAN',bank.iban],['SWIFT / BIC',bank.swift],
+  [t('শাখা','Branch'),bank.branch],[t('নির্দেশনা','Instructions'),bank.instructions]
+ ];
+ for(const [label,value] of fields){if(!value)continue;const row=document.createElement('p');const strong=document.createElement('strong');strong.textContent=label+': ';const span=document.createElement('span');span.textContent=value;row.append(strong,span);box.append(row)}
+ const note=document.createElement('p');note.textContent=t('নিজের ব্যাংক অ্যাপ বা ব্যাংকের মাধ্যমে অর্থ পাঠান। এখানে ব্যাংক থেকে স্বয়ংক্রিয়ভাবে টাকা পাঠানো হয় না।','Send through your own bank. This screen does not initiate an external bank transfer.');box.append(note);
+ internationalQuote();
+}
+function internationalQuote(){
+ const bank=selectedInternationalBank,rate=internationalRates.find(r=>r.country===bank?.country&&r.currency===bank.currency),minor=internationalPaisa($('international-transfer-form').elements.amount.value);
+ const quote=$('international-quote');
+ if(!rate){quote.textContent=t('এই দেশের রেট অ্যাডমিন এখনো নির্ধারণ করেননি।','No exchange rate is configured for this country.');return}
+ if(minor===null||minor<1){quote.textContent=t('পরিমাণ দিলে আনুমানিক টাকা দেখা যাবে।','Enter an amount for an estimated BDT quote.');return}
+ const bdt=Math.round(minor*rate.rate_paisa/100);
+ quote.textContent=Number.isSafeInteger(bdt)?t('আনুমানিক ওয়ালেট ক্রেডিট: ','Estimated wallet credit: ')+money(bdt)+' · 1 '+bank.currency+' = '+money(rate.rate_paisa):t('পরিমাণ সীমার বাইরে।','Amount exceeds limit.');
+}
+async function internationalRefresh(){
+ try{
+  const [bankData,rateData,history]=await Promise.all([api('wallet-international-banks'),api('wallet-bank-rates'),api('wallet-bank-history')]);
+  internationalBanks=bankData.banks||[];internationalRates=rateData.rates||[];
+  const grid=$('international-country-grid');grid.replaceChildren();
+  for(const country of internationalCountries){
+   const button=document.createElement('button');button.type='button';button.style.cssText='display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border:1px solid #e8dbe2;border-radius:14px;background:white';
+   const flag=document.createElement('span');flag.style.fontSize='28px';flag.textContent=country.flag;
+   const label=document.createElement('span');label.textContent=t(country.bn,country.name);const cur=document.createElement('small');cur.textContent=country.currency;
+   button.append(flag,label,cur);button.onclick=()=>internationalCountry(country.code);grid.append(button);
+  }
+  const list=$('international-transfer-history');list.replaceChildren();
+  for(const receipt of history.receipts||[]){const row=document.createElement('p');row.textContent=receipt.bank_name+' · '+receipt.currency+' '+(receipt.amount_minor/100).toFixed(2)+' → '+money(receipt.bdt_paisa)+' · '+receipt.status+' · '+receipt.transfer_ref;list.append(row)}
+ }catch{internationalStatus.textContent=t('ব্যাংকের তথ্য পাওয়া যাচ্ছে না। মাইগ্রেশন ও সংযোগ যাচাই করুন।','Bank data unavailable. Check migrations and connection.')}
+}
+$('open-international-transfer').onclick=()=>{
+ if(!state||busy)return;
+ switchView('home');$('order').hidden=true;$('bill-pay-section').hidden=true;
+ $('international-transfer-section').hidden=false;internationalReset();
+ void internationalRefresh();$('international-transfer-section').scrollIntoView({block:'start',behavior:'smooth'});
+};
+$('international-back').onclick=internationalReset;
+$('international-bank-back').onclick=()=>internationalCountry(selectedInternationalCountry);
+$('international-close').onclick=()=>{$('international-transfer-section').hidden=true;internationalReset()};
+$('international-transfer-form').elements.amount.addEventListener('input',internationalQuote);
+$('international-transfer-form').onsubmit=async event=>{
+ event.preventDefault();if(!selectedInternationalBank||!state||busy)return;
+ const form=event.currentTarget,amountMinor=internationalPaisa(form.elements.amount.value);
+ if(!amountMinor||amountMinor<1||amountMinor>1000000000){internationalStatus.textContent=t('পরিমাণ সঠিক নয়।','Invalid amount.');return}
+ const transferRef=form.elements.reference.value.trim();
+ if(!/^[A-Za-z0-9 .:_/-]{5,100}$/.test(transferRef)){internationalStatus.textContent=t('সঠিক ট্রান্সফার রেফারেন্স দিন।','Enter a valid transfer reference.');return}
+ if(!internationalNonce)internationalNonce=crypto.randomUUID();
+ const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
+ try{
+  const result=await api('wallet-bank-submit',{id:internationalNonce,bankId:selectedInternationalBank.id,amountMinor,transferRef});
+  internationalStatus.textContent=t('অনুরোধ জমা হয়েছে। ব্যাংক যাচাইয়ের পর ওয়ালেটে টাকা যোগ হবে।','Request submitted. Wallet credit awaits verified bank receipt.')+' · '+money(result.bdtPaisa);
+  internationalNonce=null;form.reset();await internationalRefresh();await refresh();
+ }catch{internationalStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করে আবার চেষ্টা করুন।','Submission not confirmed. Check history before retrying.')}
+ finally{submit.disabled=false}
+};
