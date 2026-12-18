@@ -713,3 +713,24 @@ header.landscape-header .cloud-one{top:25%;animation-delay:-7s}
 header.landscape-header .cloud-two{top:48%;opacity:.075;animation-duration:31s;animation-delay:-19s;transform:scale(.65)}
 @keyframes wallet-cloud-drift{0%{left:110%}100%{left:-22%}}
 @media(prefers-reduced-motion:reduce){header.landscape-header .drifting-cloud{animation:none;will-change:auto}}
+
+/* Reference-style Global Pay company button and right-to-left side drawer. */
+.landscape-header .wallet-company-menu{position:relative;z-index:3;display:grid;place-items:center;flex:none;width:43px;height:43px;min-width:43px;background:white;border-radius:50%;box-shadow:0 1px 4px #6d004020}
+.wallet-company-menu>img{width:29px;height:29px;object-fit:contain}
+.wallet-menu-bars{position:absolute;right:-2px;bottom:-2px;width:17px;height:17px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 1px 4px #0002}
+.wallet-menu-bars b{display:block;width:8px;height:1px;background:#666;border-radius:1px}
+.wallet-menu-bars b:nth-child(2){width:6px}.wallet-menu-bars b:nth-child(3){width:4px}
+.wallet-menu-backdrop{position:fixed;inset:0;background:#0007;z-index:1800}
+.wallet-side-menu{position:fixed;z-index:1801;top:0;right:0;bottom:0;width:min(85vw,350px);background:#fff;color:#29252b;box-shadow:-8px 0 24px #0002;display:flex;flex-direction:column;transform:translateX(102%);transition:transform .25s ease;visibility:hidden;overflow-y:auto;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
+.wallet-side-menu.is-open{transform:translateX(0);visibility:visible}
+.wallet-menu-active{overflow:hidden}
+.wallet-side-top{display:flex;align-items:center;gap:12px;padding:calc(18px + env(safe-area-inset-top)) 16px 18px;background:#e2136e;color:#fff}
+.wallet-side-top>img{background:#fff;border-radius:50%;padding:5px;flex:none}
+.wallet-side-top>div{display:flex;flex-direction:column;flex:1;min-width:0}.wallet-side-top strong{font-size:17px;font-weight:600}.wallet-side-top small{font-size:11px;opacity:.85}
+#wallet-menu-close{width:34px;height:34px;display:grid;place-items:center;color:#fff}
+.wallet-side-links{position:static;display:block;padding:10px 0;background:#fff;box-shadow:none;flex:1}
+.wallet-side-links a{display:flex;align-items:center;gap:16px;min-height:51px;padding:10px 20px;border-bottom:1px solid #f4f2f4;color:#25232a;font-size:14px;text-align:left}
+.wallet-side-links a svg{width:21px;height:21px;flex:none;color:#bf155f;stroke-width:1.7}
+.wallet-side-links a:focus-visible{outline:2px solid #e2136e;outline-offset:-2px}
+.wallet-side-foot{border-top:1px solid #eee;padding:14px 20px;display:flex;justify-content:space-between;gap:10px;color:#777;font-size:12px}
+@media(prefers-reduced-motion:reduce){.wallet-side-menu{transition:none}}
