@@ -59,6 +59,14 @@ export async function customerLedger(c) {
    const row=await sql("SELECT id,kind,provider,destination,amount,status,created,destination_type FROM gp_wallet_order_state WHERE id=? AND (uid=? OR (kind='internal' AND destination=?))",b.id,uid,uid).first();
    return row?reply(200,{receipt:row}):reply(404);
  }
+ if(a==='wallet-loan-eligibility'){
+   // Count only completed wallet transactions; no pending or rejected requests.
+   const row=await sql("SELECT COUNT(*) AS count, COALESCE(SUM(amount),0) AS volume FROM gp_wallet_order_state WHERE uid=? AND status='completed' AND kind IN ('internal','external','recharge')",uid).first();
+   const count=Number(row?.count||0),volume=Number(row?.volume||0);
+   const eligible=count>=3&&volume>=1000000;
+   const limit=eligible?Math.floor(volume/5):0;
+   return reply(200,{count,volume,eligible,limit,termMonths:3,ratePercent:20,disbursementEnabled:false});
+ }
  if(a==='wallet-state'){
    const [balance,reserved,orders,incoming,providers]=await db.batch([
      sql('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS amount','user:'+uid),
