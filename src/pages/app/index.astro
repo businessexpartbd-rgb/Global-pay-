@@ -28,7 +28,7 @@ const services=[
  ['plane','ট্রাভেল','Travel','ভ্রমণ সেবা এখনো চালু হয়নি।','Travel services are not available yet.'],
  ['gift','অফার','Offers','এখন কোনো সক্রিয় অফার নেই। নতুন অফার এখানে দেখা যাবে।','No active offers. New offers will appear here.'],
  ['profile','প্রোফাইল','Profile','ডেমো অতিথি হিসেবে শুরু করুন। কোনো ব্যক্তিগত তথ্য লাগবে না।','Start as a demo guest. No personal details needed.']
-].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:id==='payment'?'bag':id==='withdraw'?'cashout':id==='deposit'?'wallet':id==='bill'?'lightning':id==='bank'?'clockpay':id==='profile'?'users':id==='send'?'transfer':id}))
+].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:({send:'walletSend',mobile:'walletMobile',withdraw:'walletCash',payment:'walletBag',deposit:'walletAdd',bill:'walletBill',savings:'walletSavings',bank:'walletLater'} as Record<string,string>)[id]||id}))
 let uploadedBanners:{slot:number,title:string,updated:number}[]=[];
 if(env.GP_WALLET_MODE==='manual')try{uploadedBanners=(await env.DB.prepare('SELECT slot,title,updated FROM gp_wallet_banners ORDER BY slot LIMIT 10').all()).results as typeof uploadedBanners}catch{}
 const slides=[
