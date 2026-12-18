@@ -256,8 +256,20 @@ function renderBalance(){
  $('reserved-wrap').hidden=!visibleBalance;
  $('reserved').textContent=visibleBalance&&state?money(state.reserved):'';
 }
-function concealBalance(){clearTimeout(balanceTimer);visibleBalance=false;renderBalance()}
-$('balance-toggle').onclick=()=>{if(!state)return;if(visibleBalance){concealBalance();return}visibleBalance=true;renderBalance();balanceTimer=setTimeout(concealBalance,5000)};
+let balanceRevealTimer;
+function concealBalance(){clearTimeout(balanceTimer);clearTimeout(balanceRevealTimer);visibleBalance=false;const control=$('balance-toggle');control.classList.remove('is-loading','is-revealed');control.disabled=false;control.setAttribute('aria-busy','false');renderBalance()}
+$('balance-toggle').onclick=()=>{
+ if(!state)return;
+ if(visibleBalance){concealBalance();return}
+ const control=$('balance-toggle');clearTimeout(balanceRevealTimer);clearTimeout(balanceTimer);
+ control.disabled=true;control.classList.add('is-loading');control.setAttribute('aria-busy','true');
+ $('available').textContent=t('দেখানো হচ্ছে…','Loading…');
+ balanceRevealTimer=setTimeout(()=>{
+  if(!state||document.hidden){concealBalance();return}
+  visibleBalance=true;control.disabled=false;control.classList.remove('is-loading');control.classList.add('is-revealed');control.setAttribute('aria-busy','false');renderBalance();balanceTimer=setTimeout(concealBalance,5000);
+ },380);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)concealBalance()});
 function applyTheme(){
  let theme='light';try{theme=localStorage.getItem('gp-wallet-theme')||'light'}catch{}
  if(!['light','dark','system'].includes(theme))theme='light';
