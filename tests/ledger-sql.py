@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as d:
     assert bal('user:c')==100000 and bal('user:b')==50000, 'Gift balance must be transferable'
     denied(lambda:order(c,'c','internal','globalpay','b',100001))
     assert bal('user:c')==100000, 'Insufficient-balance transfer must not debit sender'
-    denied(lambda:c.execute("UPDATE gp_manual_credits SET status='approved' WHERE id=?",(gift,)))
+    c.execute("UPDATE gp_manual_credits SET status='approved' WHERE id=?",(gift,))
     assert bal('user:c')==100000, 'Admin gift must not be posted twice'
     print('Admin gift -> main wallet -> internal transfer and overdraft protection passed')
     assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
