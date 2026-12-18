@@ -833,7 +833,7 @@ async function refreshBillAdmin(){
   category.replaceChildren(...data.categories.map(([id,bn,en])=>new Option(t(bn,en),id)));
   if(data.categories.some(x=>x[0]===current))category.value=current;
   const billers=$('bill-admin-billers');billers.replaceChildren();
-  for(const r of data.billers){const p=document.createElement('p');p.textContent=r.name+' · '+r.category+' · '+(r.enabled?'Enabled':'Disabled');const edit=document.createElement('button');edit.type='button';edit.textContent=t('সম্পাদনা','Edit');edit.onclick=()=>{const f=$('bill-admin-biller-form').elements;f.id.value=r.id;f.category.value=r.category;f.name.value=r.name;f.logoUrl.value=r.logo_url;f.enabled.checked=!!r.enabled};p.append(edit);billers.append(p)}
+  for(const r of data.billers){const p=document.createElement('p');p.textContent=r.name+' · '+r.category+' · '+(r.payment_number||t('নম্বর নেই','No number'))+' · '+(r.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled'));const edit=document.createElement('button');edit.type='button';edit.textContent=t('সম্পাদনা','Edit');edit.onclick=()=>{const f=$('bill-admin-biller-form').elements;f.id.value=r.id;f.category.value=r.category;f.name.value=r.name;f.logoUrl.value=r.logo_url;f.paymentNumber.value=r.payment_number||'';f.enabled.checked=!!r.enabled};p.append(edit);billers.append(p)}
   const orders=$('bill-admin-orders');orders.replaceChildren();
   for(const r of data.orders){const card=document.createElement('article');const p=document.createElement('p');p.textContent=r.biller+' · '+r.account+' · ৳'+(r.amount/100).toFixed(2)+' · '+r.status+' · '+r.uid;card.append(p);
    const actions=r.status==='pending'?['processing','refunded']:r.status==='processing'?['completed','refunded']:[];
@@ -847,7 +847,7 @@ async function refreshBillAdmin(){
 $('bill-admin-refresh').onclick=refreshBillAdmin;
 $('bill-admin-biller-form').onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget.elements;
- try{await api('ledger-bill-biller',{id:f.id.value,category:f.category.value,name:f.name.value,logoUrl:f.logoUrl.value,enabled:f.enabled.checked});await refreshBillAdmin()}catch{billAdminStatus.textContent=t('বিলার সংরক্ষণ হয়নি।','Could not save biller.')}
+ try{await api('ledger-bill-biller',{id:f.id.value,category:f.category.value,name:f.name.value,logoUrl:f.logoUrl.value,paymentNumber:f.paymentNumber.value.trim(),enabled:f.enabled.checked});await refreshBillAdmin()}catch{billAdminStatus.textContent=t('বিলার সংরক্ষণ হয়নি।','Could not save biller.')}
 };
 
 /* ====== Logout & Push Subscription ====== */
