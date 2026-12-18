@@ -18,6 +18,12 @@ export async function manualAdmin({b,sql,now,reply,hash,limited}){
   ]);
   return reply(200,{credits:credits.results,messages:messages.results});
  }
+ if(a==='ledger-manual-balance'){
+  const uid=clean(b.uid);
+  if(!/^[0-9a-f-]{36}$/i.test(uid))return reply(400);
+  const user=await sql('SELECT p.name,p.phone,coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS balance FROM gp_wallet_profiles p WHERE p.uid=?','user:'+uid,uid).first();
+  return user?reply(200,{uid,name:user.name,phoneLast4:(user.phone||'').slice(-4),balance:user.balance}):reply(404,{code:'customer_not_found'});
+ }
  if(a==='ledger-manual-create'){
   const uid=clean(b.uid),amount=b.amount,note=clean(b.note);
   if(!/^[0-9a-f-]{36}$/i.test(uid)||!Number.isSafeInteger(amount)||amount<100||amount>10000000||note.length<1||note.length>500)return reply(400);
