@@ -108,6 +108,8 @@ const supportsPasskey=browserSupportsWebAuthn();
 $('passkey-login').hidden=!supportsPasskey;
 function resetEnrollment(){
  for(const id of ['enrollment','link-form','otp-form','finish-form'])$(id).reset();
+ const ref=typeof readStoredReferral==='function'?readStoredReferral().code:'';
+ if(ref&&$('signup-referral'))$('signup-referral').value=ref;
  $('enrollment').hidden=linking;$('link-form').hidden=!linking;$('otp-form').hidden=true;$('finish-form').hidden=true;
 }
 function authTab(signup){
@@ -170,8 +172,8 @@ function clearStoredReferral(){
 }
 const savedRef=readStoredReferral();
 if(savedRef.code){
- $('signup-referral').value=savedRef.code;
  if(savedRef.fromUrl)authTab(true);
+ $('signup-referral').value=savedRef.code;
 }
 $('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
  if(body.password!==body.confirm){msg(t('দুটি পাসওয়ার্ড মিলছে না।','Passwords do not match.'));return}
