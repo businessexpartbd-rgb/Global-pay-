@@ -18,7 +18,18 @@ export function createLedgerAdmin({api,t,isActive}){
    const data=await api('ledger-list',{before});if(n!==rev||!isActive())return;
    configured=true;$('ledger-channel-form').hidden=false;
    if(!quiet)note('');
-   $('ledger-channels').replaceChildren(...data.providers.map(p=>{const row=el('p',p.provider+' · '+p.destination+' · '+(p.account_type==='unclassified'?t('ধরন নির্বাচন করুন','Set account type'):p.account_type==='agent'?t('এজেন্ট · ক্যাশ আউট','Agent · Cash Out'):t('পার্সোনাল · সেন্ড মানি','Personal · Send Money'))+' · '+(p.enabled&&p.account_type!=='unclassified'?t('চালু','Enabled'):t('বন্ধ','Disabled')));const copy=el('button',t('নম্বর কপি','Copy number'));copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.destination);note(t('নম্বর কপি হয়েছে।','Number copied.'))}catch{note(t('নম্বর কপি করা যায়নি।','Could not copy number.'))}};addProviderIcon(row,p.provider);row.append(copy);const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;f.accountType.focus()};row.append(edit);return row}));
+   $('ledger-channels').replaceChildren(...data.providers.map(p=>{
+    const visible=!!p.enabled&&['personal','agent'].includes(p.account_type),row=el('article','');row.className='channel-row';
+    row.append(el('strong',(providerNames[p.provider]||p.provider)+' · '+p.destination),
+      el('small',visible?t('গ্রাহকের অ্যাড মানিতে প্রকাশিত','Published in customer Add Money'):t('গ্রাহকের অ্যাড মানিতে দৃশ্যমান নয়','Not visible in customer Add Money')),
+      el('small',p.account_type==='agent'?'Agent · Cash Out':p.account_type==='personal'?'Personal · Send Money':t('ধরন নির্ধারিত নয়','Account type not set')));
+    addProviderIcon(row,p.provider);
+    const copy=el('button',t('নম্বর কপি','Copy number'));copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.destination);note(t('নম্বর কপি হয়েছে।','Number copied.'))}catch{note(t('কপি করা যায়নি।','Could not copy.'))}};
+    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;f.accountType.focus()};
+    row.append(copy,edit);return row;
+   }));
+   if(!data.providers.length)$('ledger-channels').textContent=t('এখনো কোনো নম্বর সংরক্ষিত নেই।','No recipient number has been saved.');
+
    tail=data.orders.at(-1)?.seq;$('ledger-older').hidden=data.orders.length<50;
    $('ledger-orders').replaceChildren();
    for(const row of data.orders){
@@ -105,7 +116,17 @@ export function createLedgerAdmin({api,t,isActive}){
  $('ledger-channel-form').onsubmit=async e=>{
   e.preventDefault();if(!configured||working||!isActive())return;
   const f=e.currentTarget.elements;working=true;
-  try{await api('ledger-channel',{provider:f.provider.value,destination:f.destination.value.trim(),enabled:f.enabled.checked,accountType:f.accountType.value});note(t('সংরক্ষিত।','Saved.'))}catch(e){note(t('সংরক্ষণ করা যায়নি।','Could not save.'))}finally{working=false;await load(undefined,true)}
+  const status=$('ledger-channel-feedback'),provider=f.provider.value,destination=f.destination.value.trim(),accountType=f.accountType.value,enabled=f.enabled.checked;
+  status.textContent='';
+  if(!(provider==='rocket'?/^01[3-9][0-9]{8,9}$/:/^01[3-9][0-9]{8}$/).test(destination)||!['personal','agent'].includes(accountType)){
+   status.textContent=t('সঠিক নম্বর ও অ্যাকাউন্টের ধরন নির্বাচন করুন।','Enter a valid number and select its account type.');working=false;return;
+  }
+  try{
+   await api('ledger-channel',{provider,destination,enabled,accountType});
+   const result=await api('ledger-list'),saved=result.providers.find(p=>p.provider===provider);
+   const visible=saved?.destination===destination&&!!saved.enabled&&['personal','agent'].includes(saved.account_type);
+   status.textContent=visible?t('নম্বর সংরক্ষিত এবং গ্রাহকের অ্যাড মানিতে প্রকাশিত।','Number saved and published to customer Add Money.'):saved?.destination===destination?t('নম্বর সংরক্ষিত, তবে গ্রাহকের জন্য বন্ধ আছে।','Number saved but disabled for customers.'):t('নম্বরের অবস্থা নিশ্চিত হয়নি। রিফ্রেশ করুন।','Could not confirm the saved number. Refresh.');
+  }catch(e){status.textContent=t('সংরক্ষণ ব্যর্থ। লগইন ও ডাটাবেজ সংযোগ যাচাই করুন।','Save failed. Check login and database connectivity.')}finally{working=false;await load(undefined,true)}
  };
  $('ledger-refresh').onclick=()=>load();
  $('ledger-older').onclick=()=>load(tail);
