@@ -591,6 +591,8 @@ function internationalCountry(code){
 }
 function internationalSelectBank(bank){
  selectedInternationalBank=bank;internationalNonce=null;
+ const country=internationalCountries.find(c=>c.code===bank.country);
+ $('international-amount-label').firstChild.textContent=(country?.flag||'')+' '+t('পাঠানো অর্থের পরিমাণ','Amount sent')+' ('+bank.currency+')';
  $('international-bank-step').hidden=true;$('international-payment-step').hidden=false;
  const box=$('international-bank-details');box.replaceChildren();
  const fields=[
@@ -606,6 +608,11 @@ function internationalSelectBank(bank){
 function internationalQuote(){
  const bank=selectedInternationalBank,rate=internationalRates.find(r=>r.country===bank?.country&&r.currency===bank.currency),minor=internationalPaisa($('international-transfer-form').elements.amount.value);
  const quote=$('international-quote');
+ const country=internationalCountries.find(c=>c.code===bank?.country);
+ $('international-origin-label').textContent=(country?.flag||'')+' '+(country?.currency||'');
+ $('international-origin-value').textContent=minor!==null?(minor/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+ const converted=rate&&minor!==null?Math.round(minor*rate.rate_paisa/100):null;
+ $('international-bdt-value').textContent=converted!==null&&Number.isSafeInteger(converted)?money(converted):'—';
  if(!rate){quote.textContent=t('এই দেশের রেট অ্যাডমিন এখনো নির্ধারণ করেননি।','No exchange rate is configured for this country.');return}
  if(minor===null||minor<1){quote.textContent=t('পরিমাণ দিলে আনুমানিক টাকা দেখা যাবে।','Enter an amount for an estimated BDT quote.');return}
  const bdt=Math.round(minor*rate.rate_paisa/100);
