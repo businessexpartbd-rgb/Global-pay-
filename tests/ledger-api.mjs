@@ -15,7 +15,7 @@ async function call(action,data={},cookie='',status=200,origin=base,ip){
  return {...body,codeStatus:r.status,cookie:raw?.split(';')[0]};
 }
 const password="12345678";
-const owner=(await call('setup',{email:'owner@example.test',pattern:'12369',password:secret,confirm:secret,token:secret})).cookie;
+const owner=(await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret})).cookie;
 await call('wallet-register',{password},'',410);
 const details={phone:'01700000019',name:'Easy Account',password,confirm:password,accepted:true};
 await call('wallet-easy-signup',{...details,turnstileToken:''},'',400);
