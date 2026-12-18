@@ -59,19 +59,19 @@ export function createWalletScanner(video,onResult,onError){
   stop();const mine=generation;
   try{
    if(!navigator.mediaDevices?.getUserMedia)throw Error('camera unavailable');
-   const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640}},audio:false});
+   const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
    if(mine!==generation){acquired.getTracks().forEach(t=>t.stop());return}
    stream=acquired;video.srcObject=stream;video.hidden=false;await video.play();
    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
    async function tick(){
     if(mine!==generation)return;
     try{
-     if(video.videoWidth&&video.videoHeight){const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);ctx.drawImage(video,0,0,canvas.width,canvas.height);
+     if(video.videoWidth&&video.videoHeight){const scale=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);ctx.drawImage(video,0,0,canvas.width,canvas.height);
       const raw=await decode(canvas);if(mine!==generation)return;
       if(raw){stop();onResult(raw);return}
      }
     }catch{if(mine===generation){stop();onError()}return}
-    if(mine===generation)timer=setTimeout(tick,220);
+    if(mine===generation)timer=setTimeout(tick,90);
    }
    void tick();
   }catch{if(mine===generation){stop();onError()}}
