@@ -35,14 +35,22 @@ async function loadHomeCustomerName(){
   if(!response.ok)return;
   const data=await response.json();
   const profileName=typeof data?.profile?.name==="string"?data.profile.name.trim():"";
+  if(profileName)heading.textContent=profileName.slice(0,100);
   let displayName="";
   try{
    const customResponse=await post("wallet-customization");
    if(requestId!==homeNameRequest)return;
    if(customResponse.status===401){showHomeGuest();return;}
-   if(!customResponse.ok)return;
-   const custom=await customResponse.json();displayName=typeof custom?.display?.display_name==="string"?custom.display.display_name.trim():"";const avatar=custom?.display?.avatar;if(typeof avatar==="string" && (avatar.startsWith("/")&&!avatar.startsWith("//")||avatar.startsWith("data:image/"))){const img=$("home-customer-avatar");if(img){img.src=avatar;img.classList.remove("is-placeholder");}}
-  }catch{return;}
+   if(customResponse.ok){
+    const custom=await customResponse.json();
+    displayName=typeof custom?.display?.display_name==="string"?custom.display.display_name.trim():"";
+    const avatar=custom?.display?.avatar;
+    if(typeof avatar==="string" && (avatar.startsWith("/")&&!avatar.startsWith("//")||avatar.startsWith("data:image/"))){
+     const img=$("home-customer-avatar");
+     if(img){img.src=avatar;img.classList.remove("is-placeholder");}
+    }
+   }
+  }catch{}
   if(requestId!==homeNameRequest)return;
   const name=displayName||profileName;
   if(name)heading.textContent=name.slice(0,100);

@@ -17,7 +17,7 @@ const validName=n=>typeof n==='string'&&n.trim().length>=2&&n.trim().length<=100
 const digits=v=>typeof v==='string'?v.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))):'';
 const sixDigit=()=>{const buf=new Uint32Array(1),limit=Math.floor(0x100000000/1000000)*1000000;let n;do{crypto.getRandomValues(buf);n=buf[0]}while(n>=limit);return String(n%1000000).padStart(6,'0')};
 const verifyConfigured=e=>/^AC[a-f0-9]{32}$/i.test(e.GP_VERIFY_ACCOUNT_SID||'')&&/^VA[a-f0-9]{32}$/i.test(e.GP_VERIFY_SERVICE_SID||'')&&typeof e.GP_VERIFY_AUTH_TOKEN==='string'&&e.GP_VERIFY_AUTH_TOKEN.length>=20;
-function set(cookies,name,value,maxAge){cookies.set(name,value,{secure:true,httpOnly:true,sameSite:'strict',path:'/',maxAge:value?maxAge:0})}
+function set(cookies,name,value,maxAge){cookies.set(name,value,{secure:true,httpOnly:true,sameSite:name===SESSION?'lax':'strict',path:'/',maxAge:value?maxAge:0})}
 async function twilio(env,path,fields){
  const url='https://verify.twilio.com/v2/Services/'+env.GP_VERIFY_SERVICE_SID+'/'+path;
  const r=await fetch(url,{method:'POST',redirect:'manual',headers:{Authorization:'Basic '+btoa(env.GP_VERIFY_ACCOUNT_SID+':'+env.GP_VERIFY_AUTH_TOKEN),'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields),signal:AbortSignal.timeout(12000)});
