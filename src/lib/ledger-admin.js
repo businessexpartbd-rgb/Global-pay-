@@ -64,6 +64,13 @@ export function createLedgerAdmin({api,t,isActive}){
   }catch{$('banner-admin-status').textContent=t('ছবি সংরক্ষণ হয়নি। ফরম্যাট ও সংযোগ যাচাই করুন।','Image not saved. Check format and connection.')}
   finally{bannerWorking=false;submit.disabled=false}
  };
+ const bankForm=$('international-bank-form'),bankStatus=$('international-bank-status'),bankList=$('international-bank-list');
+ const bankCurrencies={MY:'MYR',SA:'SAR',AE:'AED',OM:'OMR',QA:'QAR',KW:'KWD'};
+ async function loadBanks(){
+  if(!isActive())return;
+  try{const data=await api('ledger-bank-list');bankList.replaceChildren();for(const b of data.banks){const row=el('article','');row.append(el('strong',b.country+' · '+b.bank_name),el('p',b.beneficiary+' · '+b.account_number+' · '+b.swift+' · '+(b.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled'))));const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const x=bankForm.elements;for(const [k,v] of Object.entries({id:b.id,country:b.country,bankName:b.bank_name,beneficiary:b.beneficiary,accountNumber:b.account_number,iban:b.iban,swift:b.swift,branch:b.branch,instructions:b.instructions,logoUrl:b.logo_url})){x.namedItem(k).value=v||''}x.enabled.checked=!!b.enabled;bankForm.scrollIntoView({behavior:'smooth'})};row.append(edit);bankList.append(row)}}catch{bankStatus.textContent=t('ব্যাংকের তালিকা পাওয়া যায়নি; মাইগ্রেশন যাচাই করুন।','Bank list unavailable; check migration.')}}
+ $('international-bank-admin').addEventListener('toggle',()=>{if($('international-bank-admin').open)void loadBanks()});
+ bankForm.onsubmit=async e=>{e.preventDefault();if(!isActive())return;const x=bankForm.elements,button=bankForm.querySelector('button');button.disabled=true;try{await api('ledger-bank-save',{id:x.id.value.trim(),country:x.country.value,currency:bankCurrencies[x.country.value],bankName:x.bankName.value,beneficiary:x.beneficiary.value,accountNumber:x.accountNumber.value,iban:x.iban.value,swift:x.swift.value,branch:x.branch.value,instructions:x.instructions.value,logoUrl:x.logoUrl.value,enabled:x.enabled.checked});bankStatus.textContent=t('ব্যাংকের তথ্য সংরক্ষিত।','Bank saved.');await loadBanks()}catch{bankStatus.textContent=t('সংরক্ষণ হয়নি। তথ্য ও ডেটাবেস যাচাই করুন।','Save failed. Check details and database.')}finally{button.disabled=false}};
  $('ledger-channel-form').hidden=true;
  $('ledger-channel-form').onsubmit=async e=>{
   e.preventDefault();if(!configured||working||!isActive())return;
