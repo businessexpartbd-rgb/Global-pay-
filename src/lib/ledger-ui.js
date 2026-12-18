@@ -712,6 +712,7 @@ async function internationalRefresh(){
   for(const receipt of history.receipts||[]){const row=document.createElement('p');row.textContent=receipt.bank_name+' · '+receipt.currency+' '+(receipt.amount_minor/100).toFixed(2)+' → '+money(receipt.bdt_paisa)+' · '+receipt.status+' · '+receipt.transfer_ref;list.append(row)}
  }catch{internationalStatus.textContent=t('ব্যাংকের তথ্য পাওয়া যাচ্ছে না। মাইগ্রেশন ও সংযোগ যাচাই করুন।','Bank data unavailable. Check migrations and connection.')}
 }
+$('dashboard-payment').onclick=()=>{if(!state||busy)return;switchView('payment')};
 $('open-international-transfer').onclick=()=>{
  if(!state||busy)return;
  switchView('home');$('order').hidden=true;$('bill-pay-section').hidden=true;
