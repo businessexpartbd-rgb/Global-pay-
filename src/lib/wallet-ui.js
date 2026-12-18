@@ -325,6 +325,10 @@ if (billDirectory) {
   });
 }
 function openPanel(id) {
+  if (id === "game") {
+    location.assign("/app/games/?lang=" + (document.documentElement.lang === "en" ? "en" : "bn"));
+    return;
+  }
   if (id === "bill" && billDirectory) {
     if (sheet.open) sheet.close();
     if (!billDirectory.open) billDirectory.showModal();
