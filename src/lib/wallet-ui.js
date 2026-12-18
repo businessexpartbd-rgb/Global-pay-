@@ -471,3 +471,16 @@ $("demo").onsubmit = async (e) => {
     }
   }
 };
+
+// Right-edge Global Pay drawer; focus, Escape and backdrop all close it.
+const menuOpen=$("wallet-menu-open"),menu=$("wallet-side-menu"),menuBackdrop=$("wallet-menu-backdrop"),menuClose=$("wallet-menu-close");
+let menuReturnFocus=null;
+function setWalletMenu(open){
+ if(!menu||!menuOpen)return;
+ if(open){menuReturnFocus=document.activeElement;menuBackdrop.hidden=false;menu.inert=false;menu.setAttribute("aria-hidden","false");menu.classList.add("is-open");menuOpen.setAttribute("aria-expanded","true");document.body.classList.add("wallet-menu-active");menuClose.focus();}
+ else{menu.classList.remove("is-open");menu.inert=true;menu.setAttribute("aria-hidden","true");menuBackdrop.hidden=true;menuOpen.setAttribute("aria-expanded","false");document.body.classList.remove("wallet-menu-active");(menuReturnFocus?.isConnected?menuReturnFocus:menuOpen).focus();}
+}
+menuOpen?.addEventListener("click",()=>setWalletMenu(true));
+menuClose?.addEventListener("click",()=>setWalletMenu(false));
+menuBackdrop?.addEventListener("click",()=>setWalletMenu(false));
+document.addEventListener("keydown",event=>{if(!menu?.classList.contains("is-open"))return;if(event.key==="Escape"){event.preventDefault();setWalletMenu(false);}else if(event.key==="Tab"){const controls=[...menu.querySelectorAll('button:not([disabled]),a[href]')];if(!controls.length)return;const first=controls[0],last=controls[controls.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
