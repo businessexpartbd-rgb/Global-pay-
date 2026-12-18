@@ -468,15 +468,37 @@ async function loadManualMessages(){
 const billSection=$('bill-pay-section'),billStatus=$('bill-pay-status');
 let billCatalog=null,billNonce=null;
 const billPaisa=v=>{const m=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(v);return m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):NaN};
+const categorySymbols={electricity:'⚡',gas:'🔥',water:'💧',internet:'🌐',telephone:'☎️',tv:'📺','credit-card':'💳',land:'🏛️'};
+function showBillCategories(){
+ $('bill-pay-form').hidden=true;
+ $('bill-category-grid').hidden=false;
+ $('bill-pay-status').textContent='';
+}
+function showBillForm(id){
+ $('bill-category').value=id;
+ renderBillers();
+ $('bill-category-grid').hidden=true;
+ $('bill-pay-form').hidden=false;
+ $('bill-pay-status').textContent='';
+}
+function renderBillCategoryGrid(){
+ const grid=$('bill-category-grid');grid.replaceChildren();
+ for(const [id,bn,en] of billCatalog?.categories||[]){
+  const btn=document.createElement('button');btn.type='button';btn.setAttribute('aria-label',t(bn,en));
+  btn.style.cssText='display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:108px;padding:12px;border:1px solid #e8dbe2;border-radius:14px;background:#fff;color:#262331;cursor:pointer';
+  const symbol=document.createElement('span');symbol.textContent=categorySymbols[id]||'📄';symbol.style.cssText='font-size:32px;line-height:1.2';
+  const title=document.createElement('span');title.textContent=t(bn,en);title.style.cssText='font-size:13px;font-weight:600;text-align:center';
+  btn.append(symbol,title);btn.onclick=()=>showBillForm(id);grid.append(btn);
+ }
+}
 async function refreshBillPay(){
  try{const data=await api('wallet-bill-catalog');billCatalog=data;
   const category=$('bill-category'),previous=category.value;
   category.replaceChildren(...data.categories.map(([id,bn,en])=>new Option(t(bn,en),id)));
   if(data.categories.some(x=>x[0]===previous))category.value=previous;
-  renderBillers();
+  renderBillCategoryGrid();renderBillers();
   const list=$('bill-pay-history');list.replaceChildren();
   for(const order of data.orders){const p=document.createElement('p');p.textContent=order.biller+' · '+order.account+' · ৳'+(order.amount/100).toFixed(2)+' · '+order.status+(order.admin_note?' · '+order.admin_note:'')+(order.reference?' · '+order.reference:'');list.append(p)}
-  billStatus.textContent=data.billers.length?'':t('এখনো কোনো বিল প্রদানকারী সক্রিয় করা হয়নি।','No billers are enabled yet.');
  }catch{billStatus.textContent=t('বিল পে তালিকা পাওয়া যায়নি।','Bill Pay is not available.')}
 }
 function renderBillers(){
@@ -484,9 +506,12 @@ function renderBillers(){
  biller.replaceChildren(...(billCatalog?.billers||[]).filter(x=>x.category===selected).map(x=>new Option(x.name,x.id)));
  logo.replaceChildren();const active=billCatalog?.billers.find(x=>x.id===biller.value);
  if(active?.logo_url){const img=document.createElement('img');img.src=active.logo_url;img.alt=active.name;img.width=64;img.height=64;img.onerror=()=>img.remove();logo.append(img)}
+ $('bill-pay-form').querySelector('button[type="submit"]').disabled=!biller.value;
+ if(!$('bill-pay-form').hidden&&!biller.value)billStatus.textContent=t('এই ক্যাটাগরিতে এখনো কোনো বিলার সক্রিয় নেই।','No biller is enabled in this category yet.');
 }
-$('open-bill-pay').onclick=()=>{billSection.hidden=false;void refreshBillPay();billSection.scrollIntoView({behavior:'smooth',block:'start'})};
-$('bill-pay-close').onclick=()=>{billSection.hidden=true};
+$('open-bill-pay').onclick=()=>{billSection.hidden=false;showBillCategories();void refreshBillPay();billSection.scrollIntoView({behavior:'smooth',block:'start'})};
+$('bill-pay-close').onclick=()=>{billSection.hidden=true;showBillCategories()};
+$('bill-back-to-categories').onclick=showBillCategories;
 $('bill-category').onchange=renderBillers;$('bill-biller').onchange=renderBillers;
 $('bill-pay-form').onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget,amount=billPaisa(f.elements.amount.value);
