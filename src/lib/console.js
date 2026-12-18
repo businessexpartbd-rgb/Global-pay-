@@ -804,8 +804,14 @@ $("change-email-form").onsubmit = async (e) => {
 // Resume an existing authenticated session after PWA restart or browser relaunch.
 // Never clear a valid session merely because the app was minimized or closed.
 (async()=>{
- try{await api("admin-session");/* Session remembered; calculator PIN is still required. */}
- catch(e){if(e.status!==401&&e.status!==403){/* Offline: preserve cookie for next launch. */}}
+ try{
+  // The server validates the HttpOnly session cookie; never cache credentials locally.
+  await api("admin-session");
+  await unlockPanel();
+ }catch(e){
+  // Offline/network errors must not revoke the stored session or expose admin data.
+  if(e?.status!==401&&e?.status!==403)message(t("সংযোগ ফিরলে অ্যাডমিন সেশন পুনরায় যাচাই হবে।","Admin session will be checked when connection returns."));
+ }
 })();
 
 
@@ -923,6 +929,9 @@ addEventListener("online", () => {
   if (active) {
     message("");
     feed();
+  } else if ($("panel").hidden) {
+    // Restore only a still-valid server session after reconnecting.
+    api("admin-session").then(()=>unlockPanel()).catch(()=>{});
   }
 });
 addEventListener("offline", () => {
