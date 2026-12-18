@@ -1,28 +1,46 @@
 
+const $ = (id) => document.getElementById(id);
+const en = document.documentElement.lang === "en";
+const t = (bn, english) => (en ? english : bn);
+
 // Read the authenticated profile and the user's editable display name.
 // Never derive a customer name from the hostname or untrusted URL parameters.
+// The server already renders the signed-in customer's real name into the heading,
+// so never reset it to the guest label before the check completes.
+const HOME_AVATAR_PLACEHOLDER="/images/customer-avatar.svg";
+function showHomeGuest(){
+ const heading=$("home-customer-name");if(heading)heading.textContent=t("অতিথি","Guest");
+ const img=$("home-customer-avatar");if(img){img.src=HOME_AVATAR_PLACEHOLDER;img.classList.add("is-placeholder");}
+}
+let homeNameRequest=0;
 async function loadHomeCustomerName(){
  const heading=$("home-customer-name");if(!heading)return;
- const fallback=t("অতিথি","Guest");heading.textContent=fallback;
  if(document.body.dataset.walletMode!=="manual")return;
+ const requestId=++homeNameRequest;
+ const post=(action)=>fetch("/app/control",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-GP":"1"},body:JSON.stringify({action})});
  try{
-  const response=await fetch("/app/control",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-GP":"1"},body:JSON.stringify({action:"wallet-profile"})});
+  const response=await post("wallet-profile");
+  if(requestId!==homeNameRequest)return;
+  // Only an explicit 401 means signed out. Other failures keep the current name.
+  if(response.status===401){showHomeGuest();return;}
   if(!response.ok)return;
   const data=await response.json();
   const profileName=typeof data?.profile?.name==="string"?data.profile.name.trim():"";
   let displayName="";
   try{
-   const customResponse=await fetch("/app/control",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-GP":"1"},body:JSON.stringify({action:"wallet-customization"})});
-   if(customResponse.ok){const custom=await customResponse.json();displayName=typeof custom?.display?.display_name==="string"?custom.display.display_name.trim():"";const avatar=custom?.display?.avatar;if(typeof avatar==="string" && (avatar.startsWith("/")&&!avatar.startsWith("//")||avatar.startsWith("data:image/"))){const img=$("home-customer-avatar");if(img){img.src=avatar;img.classList.remove("is-placeholder");}}}
-  }catch{}
-  heading.textContent=(displayName||profileName||fallback).slice(0,100);
- }catch{heading.textContent=fallback;}
+   const customResponse=await post("wallet-customization");
+   if(requestId!==homeNameRequest)return;
+   if(customResponse.status===401){showHomeGuest();return;}
+   if(!customResponse.ok)return;
+   const custom=await customResponse.json();displayName=typeof custom?.display?.display_name==="string"?custom.display.display_name.trim():"";const avatar=custom?.display?.avatar;if(typeof avatar==="string" && (avatar.startsWith("/")&&!avatar.startsWith("//")||avatar.startsWith("data:image/"))){const img=$("home-customer-avatar");if(img){img.src=avatar;img.classList.remove("is-placeholder");}}
+  }catch{return;}
+  if(requestId!==homeNameRequest)return;
+  const name=displayName||profileName;
+  if(name)heading.textContent=name.slice(0,100);
+ }catch{/* transient network error: keep whatever valid name is already shown */}
 }
 void loadHomeCustomerName();
 window.addEventListener("pageshow",()=>{void loadHomeCustomerName();});
-const $ = (id) => document.getElementById(id);
-const en = document.documentElement.lang === "en";
-const t = (bn, english) => (en ? english : bn);
 const money = (cents) => "৳ " + (cents / 100).toLocaleString(en ? "en-BD" : "bn-BD", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const balance = $("balance"), sheet = $("sheet"), list = $("list"), amount = $("value");
 let timer, balanceRequest = 0;
