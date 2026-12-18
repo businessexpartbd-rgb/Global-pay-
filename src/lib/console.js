@@ -795,7 +795,7 @@ $("change-email-form").onsubmit = async (e) => {
 // Resume an existing authenticated session after PWA restart or browser relaunch.
 // Never clear a valid session merely because the app was minimized or closed.
 (async()=>{
- try{const state=await api("admin-session");if(state.authenticated){await unlockPanel()}}
+ try{await api("admin-session");/* Session remembered; calculator PIN is still required. */}
  catch(e){if(e.status!==401&&e.status!==403){/* Offline: preserve cookie for next launch. */}}
 })();
 
