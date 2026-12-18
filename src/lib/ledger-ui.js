@@ -634,6 +634,8 @@ function renderBillers(){
   const name=document.createElement('span');name.textContent=item.name;name.style.cssText='font-size:12px;font-weight:600;text-align:center';btn.append(name);
   btn.onclick=()=>{biller.value=item.id;renderBillers()};grid.append(btn);
  }
+ const chosen=available.find(x=>x.id===biller.value);
+ $('bill-biller-payment-number').textContent=chosen?.payment_number?t('বিলারের পেমেন্ট নম্বর (অ্যাডমিন নির্ধারিত): ','Biller recipient (admin configured): ')+chosen.payment_number:t('এই বিলারের পেমেন্ট নম্বর দেওয়া হয়নি। অনুমোদিত বিল পরিশোধ পদ্ধতি অ্যাডমিন যাচাই করবেন।','No payment number configured. Admin must verify the authorized settlement method.');
  $('bill-pay-form').querySelector('button[type="submit"]').disabled=!biller.value;
  if(!$('bill-pay-form').hidden&&!available.length)billStatus.textContent=t('এই ক্যাটাগরিতে কোনো বিল প্রদানকারী সক্রিয় নেই। অ্যাডমিন প্যানেল থেকে অফিসিয়াল বিলার যুক্ত করতে হবে।','No biller is enabled for this category. Add a verified provider from the admin panel.');
 }
@@ -645,6 +647,10 @@ $('bill-category').onchange=renderBillers;$('bill-biller').onchange=renderBiller
 $('bill-pay-form').onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget,amount=billPaisa(f.elements.amount.value);
  if(!Number.isSafeInteger(amount)||amount<100||amount>10000000){billStatus.textContent=t('পরিমাণ সঠিক নয়।','Invalid amount.');return}
+ const selected=(billCatalog?.billers||[]).find(x=>x.id===f.elements.billerId.value);
+ if(!selected){billStatus.textContent=t('বিলার নির্বাচন করুন।','Select a biller.');return}
+ const confirmed=confirm(t('বিলার: ','Biller: ')+selected.name+'\n'+t('বিল নম্বর: ','Bill account: ')+f.elements.account.value.trim()+'\n'+t('পরিমাণ: ৳','Amount: BDT ')+(amount/100).toFixed(2)+'\n'+(selected.payment_number?t('বিলারের নম্বর: ','Recipient number: ')+selected.payment_number+'\n':'')+t('এটি বিল পরিশোধের অনুরোধ; সরাসরি বিল পরিশোধ নয়। নিশ্চিত করবেন?','This submits a request, not an automatic bill payment. Continue?'));
+ if(!confirmed)return;
  if(!billNonce)billNonce=crypto.randomUUID();
  try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce});billStatus.textContent=t('অনুরোধ জমা হয়েছে। বিল এখনো পরিশোধিত নয়।','Request submitted. Bill is not yet paid.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
  catch(e){billStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করুন।','Submission uncertain. Check history before retrying.');}
