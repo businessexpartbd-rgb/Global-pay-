@@ -271,12 +271,10 @@ $('balance-toggle').onclick=()=>{
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)concealBalance()});
 function applyTheme(){
- let theme='light';try{theme=localStorage.getItem('gp-wallet-theme')||'light'}catch{}
- if(!['light','dark','system'].includes(theme))theme='light';
- $('wallet-theme').value=theme;document.body.dataset.walletTheme=theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme;
+ // Global Pay Wallet is light-only, including for accounts with older saved dark preferences.
+ document.body.dataset.walletTheme='light';
+ try{localStorage.removeItem('gp-wallet-theme')}catch{}
 }
-$('wallet-theme').onchange=()=>{try{localStorage.setItem('gp-wallet-theme',$('wallet-theme').value)}catch{document.body.dataset.walletTheme=$('wallet-theme').value;return}applyTheme()};
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
 function renderIdentity(){
  const name=custom?.display_name||identity?.name||t('আমার ওয়ালেট','My wallet');
  $('header-name').textContent=$('profile-name').textContent=name;
