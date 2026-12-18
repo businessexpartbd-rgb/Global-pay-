@@ -1,3 +1,4 @@
+import {customerBank,adminBank} from "./bank-wallet.js";
 import {customerDashboard,ownerBanners} from "./wallet-dashboard.js";
 import { validateTurnstile, protectedAction } from "./wallet-turnstile.js";
 import { walletAuth } from "./wallet-auth.js";
@@ -67,6 +68,7 @@ export async function customerLedger(c) {
    const limit=eligible?Math.floor(volume/5):0;
    return reply(200,{count,volume,eligible,limit,termMonths:3,ratePercent:20,disbursementEnabled:false});
  }
+ if(['wallet-bank-rates','wallet-bank-history','wallet-bank-submit'].includes(a))return customerBank({b,sql,uid,now,reply,limited});
  if(a==='wallet-international-banks'){
    const rows=await sql("SELECT id,country,bank_name,beneficiary,account_number,iban,swift,branch,instructions,logo_url,currency FROM gp_wallet_international_banks WHERE enabled=1 ORDER BY country,bank_name").all();
    return reply(200,{banks:rows.results,automaticCredit:false});
@@ -126,6 +128,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  if(!mode(env))return reply(503,{code:'not_enabled'});
  if(await limited('wallet-owner:'+hash,120,60000))return reply(429);
  const a=b.action;
+ if(['ledger-bank-rates','ledger-bank-rate-save','ledger-bank-receipts','ledger-bank-review'].includes(a))return adminBank({b,sql,now,reply,hash,limited});
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
  if(['ledger-banners','ledger-banner-save','ledger-banner-delete'].includes(a))return ownerBanners({b,sql,hash,now,reply});
  if(a==='ledger-bank-list'){
