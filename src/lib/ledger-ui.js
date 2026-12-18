@@ -1,4 +1,4 @@
-import {qrRecipient,isBanglaQR,drawWalletQR,decodeWalletFile,createWalletScanner} from "./wallet-qr.js";
+import {qrRecipient,isBanglaQR,drawWalletQR,createWalletScanner} from "./wallet-qr.js";
 import { startRegistration,startAuthentication,browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { walletImage } from "./wallet-image.js";
 import { icons } from "./brands.js";
@@ -368,8 +368,8 @@ function showReceipt(receipt){
 }
 $('receipt-copy').onclick=()=>copy($('receipt-text').textContent);
 let qrGeneration=0;
-const scanner=createWalletScanner($('qr-video'),id=>void chooseQR(id),()=>{$('qr-status').textContent=t('QR পড়া যায়নি। ছবি বা ওয়ালেট আইডি ব্যবহার করুন।','Unable to read QR. Use an image or wallet ID.')});
-function closeQR(){qrGeneration++;scanner.stop();if($('qr-dialog').open)$('qr-dialog').close();$('qr-paste').value='';$('qr-file').value='';$('qr-status').textContent=''}
+const scanner=createWalletScanner($('qr-video'),id=>void chooseQR(id),()=>{$('qr-status').textContent=t('ক্যামেরা চালু হয়নি বা QR পড়া যায়নি। ক্যামেরার অনুমতি দিয়ে আবার চেষ্টা করুন।','Camera unavailable or QR could not be read. Allow camera access and retry.')});
+function closeQR(){qrGeneration++;scanner.stop();if($('qr-dialog').open)$('qr-dialog').close();$('qr-status').textContent=''}
 async function chooseQR(value){
  const id=qrRecipient(value),mine=qrGeneration;scanner.stop();
  if(!id||!state||id===state.id){
@@ -385,13 +385,12 @@ async function chooseQR(value){
   $('order').elements.amount.focus();
  }catch{$('qr-status').textContent=t('প্রাপক পাওয়া যায়নি।','Recipient not found.')}
 }
+function qrTab(tab){const mine=tab==='mine';$('qr-scan-tab').setAttribute('aria-selected',String(!mine));$('qr-mine-tab').setAttribute('aria-selected',String(mine));$('qr-scan-panel').hidden=mine;$('qr-mine-panel').hidden=!mine;scanner.stop();if(!mine){$('qr-status').textContent=t('QR ক্যামেরার সামনে ধরুন।','Point your camera at a QR code.');void scanner.start()}else if(state){void drawWalletQR($('my-qr'),state.id).catch(()=>$('qr-status').textContent=t('QR তৈরি করা যায়নি।','Could not generate QR.'))}}
 $('service-qr').onclick=()=>$('open-qr').click();
-$('open-qr').onclick=async()=>{if(!state||busy)return;qrGeneration++;$('qr-dialog').showModal();try{await drawWalletQR($('my-qr'),state.id)}catch{$('qr-status').textContent=t('QR তৈরি হয়নি। আইডি কপি করুন।','QR unavailable. Copy your wallet ID.')}};
+$('open-qr').onclick=()=>{if(!state||busy)return;qrGeneration++;$('qr-dialog').showModal();qrTab('scan')};
 $('qr-close').onclick=closeQR;$('qr-dialog').addEventListener('close',()=>{scanner.stop();qrGeneration++});
-$('qr-start').onclick=()=>scanner.start();
-$('qr-verify').onclick=()=>chooseQR($('qr-paste').value);
-$('qr-copy').onclick=()=>{if(state)copy('globalpay:wallet:v1:'+state.id)};
-$('qr-file').onchange=async()=>{const mine=qrGeneration;try{const result=await decodeWalletFile($('qr-file').files[0]);if(mine===qrGeneration)await chooseQR(result)}catch{if(mine===qrGeneration)$('qr-status').textContent=t('সঠিক QR ছবি দিন।','Choose a valid QR image.')}};
+$('qr-scan-tab').onclick=()=>qrTab('scan');$('qr-mine-tab').onclick=()=>qrTab('mine');
+$('qr-start').onclick=()=>{scanner.stop();$('qr-status').textContent=t('স্ক্যান করা হচ্ছে…','Scanning…');void scanner.start()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)scanner.stop()});
 window.addEventListener('pagehide',()=>{concealBalance();scanner.stop()});
 refresh();
