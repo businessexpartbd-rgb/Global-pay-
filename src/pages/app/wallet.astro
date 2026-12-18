@@ -98,8 +98,9 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <section id="bill-pay-section" hidden style="padding:16px;border:1px solid #ddd;border-radius:14px;margin:12px 0">
 <h2>{t('বিল পে','Bill Pay')}</h2>
 <p>{t('বিল অনুরোধ প্রথমে অপেক্ষমাণ থাকবে। প্রকৃত বিল পরিশোধ নিশ্চিত না হওয়া পর্যন্ত সম্পন্ন দেখানো হবে না।','Bill requests remain pending until external payment is verified.')}</p>
+<h3 id="bill-step-title">{t('প্রথমে বিলের ক্যাটাগরি নির্বাচন করুন','First choose a bill category')}</h3>
 <div id="bill-category-grid" role="group" aria-label={t('বিলের ক্যাটাগরি নির্বাচন','Choose bill category')} style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:12px;margin:16px 0"></div>
-<form id="bill-pay-form" hidden>
+<form id="bill-pay-form" hidden aria-hidden="true" inert>
 <label>{t('নির্বাচিত ক্যাটাগরি','Selected category')}<select id="bill-category" required></select></label><button id="bill-back-to-categories" type="button">{t('ক্যাটাগরি পরিবর্তন','Change category')}</button>
 <label>{t('বিল প্রদানকারী','Biller')}<select name="billerId" id="bill-biller" required></select></label>
 <div id="bill-biller-logo"></div>
