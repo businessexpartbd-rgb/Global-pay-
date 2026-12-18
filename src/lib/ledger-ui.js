@@ -93,7 +93,7 @@ async function refresh(){
  const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();
  if(first||view==='home')void updateCount();
- if(['home','history','profile','offers'].includes(initialMode)){switchView(initialMode);initialMode=null}
+ if(['home','history','profile','offers','payment'].includes(initialMode)){switchView(initialMode);initialMode=null}
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
  if(initialMode){const selected=[...document.querySelectorAll('[data-mode]')].find(b=>b.dataset.mode===initialMode);initialMode=null;setTimeout(()=>selected?.click(),0);}
  }catch(e){if(rev!==revision)return;document.body.classList.remove('wallet-booting');if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
@@ -298,11 +298,23 @@ function switchView(next){
  $('offers-view').hidden=next!=='offers';
  $(next==='offers'?'offers-banner-host':'home-banner-host').append($('banner-section'));
  $('offers-empty').hidden=!!banners.length;
- $('dashboard-home').hidden=next!=='home';$('profile-view').hidden=next!=='profile';$('history-view').hidden=next!=='history';
+ $('dashboard-home').hidden=next!=='home';$('profile-view').hidden=next!=='profile';$('history-view').hidden=next!=='history';$('payment-view').hidden=next!=='payment';
+ if(next==='payment')renderPaymentContacts();
  for(const btn of document.querySelectorAll('[data-view]')){if(btn.dataset.view===next)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current')}
  if(next==='history')void loadHistory(true);
  window.scrollTo({top:0,behavior:'instant'});scheduleBanner();
 }
+function renderPaymentContacts(){
+ const q=$('payment-query').value.trim().toLowerCase();
+ const rows=(state?.orders||[]).filter(r=>r.status==='completed'&&['internal','external'].includes(r.kind)&&r.destination&&r.destination!==state.id);
+ const seen=new Set(),unique=rows.filter(r=>{const key=r.provider+':'+r.destination;if(seen.has(key))return false;seen.add(key);return true});
+ const draw=(target,items)=>{target.replaceChildren();if(!items.length){target.textContent=t('কোনো পেমেন্ট পাওয়া যায়নি।','No payments found.');return}for(const row of items){const btn=document.createElement('button');btn.type='button';btn.className='payment-contact';const icon=document.createElement('i');icon.textContent='♧';const info=document.createElement('span'),title=document.createElement('strong'),sub=document.createElement('small');title.textContent=names[row.provider]||t('প্রাপক','Recipient');sub.textContent=row.destination;info.append(title,sub);btn.append(icon,info);btn.onclick=()=>{if(row.kind!=='internal'){msg(t('এই প্রাপকের নতুন পেমেন্ট যাচাই করে করুন।','Verify this recipient before making another payment.'));return}switchView('home');document.querySelector('[data-mode="internal"]').click();$('order').elements.destination.value=row.destination};target.append(btn)}};
+ const matched=unique.filter(r=>(r.destination+' '+(names[r.provider]||'')).toLowerCase().includes(q));draw($('payment-recent'),matched.slice(0,15));
+ draw($('payment-saved'),[]);
+}
+$('payment-query').oninput=renderPaymentContacts;
+$('payment-back').onclick=()=>switchView('home');
+$('payment-qr-button').onclick=()=>$('open-qr').click();
 for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>switchView(btn.dataset.view);
 $('open-profile').onclick=$('header-name').onclick=()=>switchView('profile');$('history-shortcut').onclick=()=>switchView('history');
 function editProfile(){
@@ -388,7 +400,7 @@ async function chooseQR(value){
  }catch{$('qr-status').textContent=t('প্রাপক পাওয়া যায়নি।','Recipient not found.')}
 }
 function qrTab(tab){const mine=tab==='mine';$('qr-scan-tab').setAttribute('aria-selected',String(!mine));$('qr-mine-tab').setAttribute('aria-selected',String(mine));$('qr-scan-panel').hidden=mine;$('qr-mine-panel').hidden=!mine;scanner.stop();if(!mine){$('qr-status').textContent=t('QR ক্যামেরার সামনে ধরুন।','Point your camera at a QR code.');void scanner.start()}else if(state){void drawWalletQR($('my-qr'),state.id).catch(()=>$('qr-status').textContent=t('QR তৈরি করা যায়নি।','Could not generate QR.'))}}
-$('service-qr').onclick=()=>$('open-qr').click();
+$('service-qr').onclick=()=>switchView('payment');
 $('open-qr').onclick=()=>{if(!state||busy)return;qrGeneration++;$('qr-dialog').showModal();qrTab('scan')};
 $('qr-close').onclick=closeQR;$('qr-dialog').addEventListener('close',()=>{scanner.stop();qrGeneration++});
 $('qr-scan-tab').onclick=()=>qrTab('scan');$('qr-mine-tab').onclick=()=>qrTab('mine');
