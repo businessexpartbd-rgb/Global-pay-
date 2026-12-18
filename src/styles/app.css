@@ -728,8 +728,8 @@ header.landscape-header .cloud-two{top:48%;opacity:.075;animation-duration:31s;a
 .wallet-side-top>img{background:#fff;border-radius:50%;padding:5px;flex:none}
 .wallet-side-top>div{display:flex;flex-direction:column;flex:1;min-width:0}.wallet-side-top strong{font-size:17px;font-weight:600}.wallet-side-top small{font-size:11px;opacity:.85}
 #wallet-menu-close{width:34px;height:34px;display:grid;place-items:center;color:#fff}
-.wallet-side-links{position:static;display:block;padding:10px 0;background:#fff;box-shadow:none;flex:1}
-.wallet-side-links a{display:flex;align-items:center;gap:16px;min-height:51px;padding:10px 20px;border-bottom:1px solid #f4f2f4;color:#25232a;font-size:14px;text-align:left}
+.wallet-side-menu .wallet-side-links{position:static;inset:auto;left:auto;right:auto;top:auto;bottom:auto;transform:none;width:100%;max-width:100%;min-width:0;display:block;grid-template-columns:none;padding:10px 0;margin:0;background:#fff;box-shadow:none;border-radius:0;flex:1;overflow-x:hidden}
+.wallet-side-menu .wallet-side-links a{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:16px;width:100%;min-width:0;min-height:51px;padding:10px 20px;border-bottom:1px solid #f4f2f4;color:#25232a;font-size:14px;line-height:1.45;text-align:left;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
 .wallet-side-links a svg{width:21px;height:21px;flex:none;color:#bf155f;stroke-width:1.7}
 .wallet-side-links a:focus-visible{outline:2px solid #e2136e;outline-offset:-2px}
 .wallet-side-foot{border-top:1px solid #eee;padding:14px 20px;display:flex;justify-content:space-between;gap:10px;color:#777;font-size:12px}
