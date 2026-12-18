@@ -3,6 +3,11 @@ try {
   const incomingRef = new URLSearchParams(location.search).get("ref")?.trim().toUpperCase();
   if (incomingRef && /^[A-Z0-9]{4,24}$/.test(incomingRef)) {
     try { localStorage.setItem("gp.ref", incomingRef); } catch {}
+    // Referral links should lead directly to the wallet registration flow.
+    // The dashboard persists the code and attributes the signup server-side.
+    if (location.pathname === "/" || location.pathname === "/app/" || location.pathname === "/app") {
+      location.replace("/app/wallet/?ref=" + encodeURIComponent(incomingRef) + (new URLSearchParams(location.search).get("lang") === "en" ? "&lang=en" : ""));
+    }
     try { sessionStorage.setItem("gp.ref", incomingRef); } catch {}
     document.cookie = "gp_ref=" + encodeURIComponent(incomingRef) + "; Path=/; Max-Age=2592000; SameSite=Lax; Secure";
   }
