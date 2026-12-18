@@ -574,11 +574,13 @@ function internationalReset(){
  $('international-country-grid').hidden=false;$('international-bank-step').hidden=true;$('international-payment-step').hidden=true;
  $('international-transfer-form').reset();internationalStatus.textContent='';
 }
+function internationalRate(country){return internationalRates.find(r=>r.country===country.code&&r.currency===country.currency)}
+function internationalRateLabel(country){const rate=internationalRate(country);return rate?'1 '+country.currency+' = '+money(rate.rate_paisa):t('রেট নির্ধারিত হয়নি','Rate not set')}
 function internationalCountry(code){
  selectedInternationalCountry=code;selectedInternationalBank=null;
  const country=internationalCountries.find(c=>c.code===code);if(!country)return;
  $('international-country-grid').hidden=true;$('international-bank-step').hidden=false;$('international-payment-step').hidden=true;
- intlText($('international-country-heading'),country.flag+' '+t(country.bn,country.name)+' · '+country.currency);
+ intlText($('international-country-heading'),country.flag+' '+t(country.bn,country.name)+' · '+internationalRateLabel(country));
  const grid=$('international-bank-grid');grid.replaceChildren();
  for(const bank of internationalBanks.filter(b=>b.country===code)){
   const btn=document.createElement('button');btn.type='button';btn.style.cssText='display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;width:100%;text-align:left;border:1px solid #e8dbe2;border-radius:12px;background:white';
@@ -617,7 +619,7 @@ async function internationalRefresh(){
   for(const country of internationalCountries){
    const button=document.createElement('button');button.type='button';button.style.cssText='display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border:1px solid #e8dbe2;border-radius:14px;background:white';
    const flag=document.createElement('span');flag.style.fontSize='28px';flag.textContent=country.flag;
-   const label=document.createElement('span');label.textContent=t(country.bn,country.name);const cur=document.createElement('small');cur.textContent=country.currency;
+   const label=document.createElement('span');label.textContent=t(country.bn,country.name);const cur=document.createElement('small');cur.style.cssText='font-size:12px;text-align:center;line-height:1.4';cur.textContent=internationalRateLabel(country);
    button.append(flag,label,cur);button.onclick=()=>internationalCountry(country.code);grid.append(button);
   }
   const list=$('international-transfer-history');list.replaceChildren();
