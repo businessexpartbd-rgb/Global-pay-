@@ -247,7 +247,7 @@ async function historyRows(v) {
 function openPanel(id) {
   if(document.body.dataset.walletMode==="manual"){
     if(id==="wallet"){balance.click();return;}
-    const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"qr",deposit:"deposit",history:"history",profile:"profile"};
+    const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"payment",deposit:"deposit",history:"history",profile:"profile"};
     if(Object.hasOwn(routes,id)){
       location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn")+"&mode="+routes[id]);
       return;
