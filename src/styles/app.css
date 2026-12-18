@@ -700,3 +700,16 @@ main{margin-top:-1px;padding-inline:0;background:#fff}
 #services #more{margin-top:6px;margin-bottom:16px}
 .carousel,.my,.extras,.offer{margin-left:clamp(12px,4.3vw,30px);margin-right:clamp(12px,4.3vw,30px)}
 }
+
+/* Video frame measurements (576x1280): scene from y45 to y272; white panel begins y272. Landscape occupies 39.4vw after status bar. */
+@media(max-width:540px){
+header.landscape-header{height:39.4vw;min-height:39.4vw;max-height:none;padding-top:clamp(18px,6vw,35px);background-size:100% 100%;background-position:center bottom;background-repeat:no-repeat}
+main{margin-top:0}
+#services{border-radius:clamp(19px,5vw,29px) clamp(19px,5vw,29px) 0 0;margin-top:0}
+}
+/* Landscape itself never moves. Only the faint translucent cloud crosses from right to left. */
+header.landscape-header .drifting-cloud{background:#ffd2e3;opacity:.13;filter:blur(5px);height:12px;width:52px;animation:wallet-cloud-drift 23s linear infinite;pointer-events:none}
+header.landscape-header .cloud-one{top:25%;animation-delay:-7s}
+header.landscape-header .cloud-two{top:48%;opacity:.075;animation-duration:31s;animation-delay:-19s;transform:scale(.65)}
+@keyframes wallet-cloud-drift{0%{left:110%}100%{left:-22%}}
+@media(prefers-reduced-motion:reduce){header.landscape-header .drifting-cloud{animation:none;will-change:auto}}
