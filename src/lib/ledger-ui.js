@@ -68,6 +68,8 @@ const amountText=n=>(n/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDi
 const money=n=>'৳ '+amountText(n);
 let state,kind,nonce,signature,busy=false,revision=0;
 let initialMode=new URLSearchParams(location.search).get("mode");
+// A deep-linked action is one-time; refresh must return to the wallet home.
+if(initialMode){const url=new URL(location.href);url.searchParams.delete('mode');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
 const labels={deposit:t('অ্যাড মানি','Add money'),internal:t('ওয়ালেট ট্রান্সফার','Wallet transfer'),external:t('সেন্ড মানি','Send money'),recharge:t('রিচার্জ','Recharge'),incoming:t('টাকা পেয়েছেন','Received')};
 const statuses={pending:t('যাচাইয়ের অপেক্ষায়','Pending verification'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('সম্পন্ন','Completed'),rejected:t('বাতিল','Rejected'),refunded:t('ফেরত দেওয়া হয়েছে','Refunded')};
 const names={bkash:'bKash',nagad:'Nagad',rocket:'Rocket',globalpay:'Global Pay',gp:'Grameenphone',robi:'Robi',airtel:'Airtel',banglalink:'Banglalink',teletalk:'Teletalk'};
@@ -88,13 +90,13 @@ async function refresh(){
  const rev=++revision;
  try{
  const data=await api('wallet-state');if(rev!==revision)return;
- const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
+ const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();
  if(first||view==='home')void updateCount();
  if(['home','history','profile','offers'].includes(initialMode)){switchView(initialMode);initialMode=null}
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
  if(initialMode){const selected=[...document.querySelectorAll('[data-mode]')].find(b=>b.dataset.mode===initialMode);initialMode=null;setTimeout(()=>selected?.click(),0);}
- }catch(e){if(rev!==revision)return;if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
+ }catch(e){if(rev!==revision)return;document.body.classList.remove('wallet-booting');if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
 }
 function copy(value){navigator.clipboard.writeText(value).then(()=>msg(t('কপি হয়েছে','Copied'))).catch(()=>msg(t('ম্যানুয়ালি কপি করুন','Copy manually')))}
 $('copy-id').onclick=()=>copy($('wallet-id').value);
