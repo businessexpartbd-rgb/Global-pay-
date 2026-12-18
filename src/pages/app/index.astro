@@ -53,8 +53,26 @@ const slides=[
 <div class="wallet-home-person"><h1 id="home-customer-name" title={t('অ্যাকাউন্টের নাম','Account name')}>{t('অতিথি','Guest')}</h1>
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
 <a class="home-search-launch" href={en?'/app/search/?lang=en':'/app/search/'} aria-label={t('সার্চ','Search')}><Icon name="search"/></a>
-<button class="shortcut" data-open="gift" aria-label={t('অফার','Offers')}><Icon name="gift"/></button>
+<button class="wallet-company-menu" id="wallet-menu-open" aria-label={t('গ্লোবাল পে মেনু খুলুন','Open Global Pay menu')} aria-controls="wallet-side-menu" aria-expanded="false"><img src="/images/global-pay-nav.svg" alt="Global Pay"/><span class="wallet-menu-bars" aria-hidden="true"><b></b><b></b><b></b></span></button>
 </header>
+<div class="wallet-menu-backdrop" id="wallet-menu-backdrop" hidden></div>
+<aside class="wallet-side-menu" id="wallet-side-menu" role="dialog" aria-modal="true" aria-labelledby="wallet-side-title" aria-hidden="true" inert>
+ <div class="wallet-side-top"><img src="/images/global-pay-nav.svg" alt="" width="44" height="44"/><div><strong id="wallet-side-title">Global Pay</strong><small>{t('আপনার ওয়ালেট সেবাসমূহ','Your wallet services')}</small></div><button id="wallet-menu-close" aria-label={t('মেনু বন্ধ করুন','Close menu')}><Icon name="close"/></button></div>
+ <nav class="wallet-side-links" aria-label={t('গ্লোবাল পে মেনু','Global Pay menu')}>
+ <a href="/app/"><Icon name="home"/>{t('হোম','Home')}</a>
+ <a href="/app/wallet/?mode=profile"><Icon name="users"/>{t('আমার প্রোফাইল ও নাম/ছবি পরিবর্তন','My profile · Edit name/photo')}</a>
+ <a href="/app/wallet/?mode=history"><Icon name="history"/>{t('স্টেটমেন্ট ও লেনদেনের ইতিহাস','Statement & history')}</a>
+ <a href="/app/wallet/?mode=internal"><Icon name="walletSend"/>{t('সেন্ড মানি','Send money')}</a>
+ <a href="/app/wallet/?mode=recharge"><Icon name="walletMobile"/>{t('মোবাইল রিচার্জ','Mobile recharge')}</a>
+ <a href="/app/wallet/?mode=external"><Icon name="walletCash"/>{t('ক্যাশ আউট','Cash out')}</a>
+ <a href="/app/wallet/?mode=payment"><Icon name="walletBag"/>{t('পেমেন্ট','Payment')}</a>
+ <a href="/app/search/"><Icon name="search"/>{t('সব সেবা খুঁজুন','Search all services')}</a>
+ <a href="/app/wallet/?mode=profile"><Icon name="shield"/>{t('অ্যাকাউন্ট ও নিরাপত্তা','Account & security')}</a>
+ <a href="/app/wallet/?mode=profile"><Icon name="info"/>{t('সহায়তা ও সেটিংস','Help & settings')}</a>
+ </nav>
+ <div class="wallet-side-foot"><span>Global Pay</span><span>{t('সংস্করণ','Version')} 1.0</span></div>
+</aside>
+
 <main>
 <section class="card" id="services" aria-label={t('সেবা','Services')}>
 <div class="grid">{services.slice(0,12).map(({id,name,icon},i)=>
