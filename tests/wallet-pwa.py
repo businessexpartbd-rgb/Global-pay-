@@ -9,8 +9,9 @@ from playwright.sync_api import sync_playwright
 
 root = Path('dist/client').resolve()
 manifest = json.loads((root / 'app.webmanifest').read_text())
-assert manifest['scope'] == manifest['id'] == '/app/'
-assert manifest['start_url'] == '/app/wallet/'
+# Since d7938d2 the manifest scope is "/" (standalone wallet PWA); id stays /app/.
+assert manifest['id'] == '/app/' and manifest['scope'] == '/'
+assert manifest['start_url'] == '/app/'
 assert manifest['display'] == 'standalone'
 assert {'192x192', '512x512'} <= {i['sizes'] for i in manifest['icons'] if i['purpose'] == 'any'}
 for icon in manifest['icons'] + [{'src':'/images/wallet-180.png','sizes':'180x180'}]:

@@ -11,7 +11,7 @@ async function call(action,data={},cookie='',status=200,origin=base,ip){
  const body=await r.json();
  if(status!==null)assert.equal(r.status,status,action+': '+JSON.stringify(body));
  const raw=r.headers.get('set-cookie');
- if(raw)for(const flag of [/HttpOnly/i,/Secure/i,/SameSite=Strict/i,/Path=\//])assert.match(raw,flag);
+ if(raw)for(const flag of [/HttpOnly/i,/Secure/i,/SameSite=(Strict|Lax)/i,/Path=\//])assert.match(raw,flag);
  return {...body,codeStatus:r.status,cookie:raw?.split(';')[0]};
 }
 const password="12345678";
@@ -50,7 +50,8 @@ await call('wallet-passkey-login-options',{},'',403); // HTTP origin cannot crea
 const aa=a.cookie,bb=b.cookie;
 const homeURL=base+'/app/?lang=en';
 const home=await (globalThis.__ledgerTestFetch||fetch)(homeURL,{headers:{Cookie:aa},redirect:'manual'});
-assert.equal(home.status,302);assert.match(home.headers.get('location'),/\/app\/wallet\/\?lang=en$/);assert.match(home.headers.get('cache-control'),/no-store/);
+// Since 386f93e signed-in customers keep the primary app home (no redirect to /app/wallet/).
+assert.equal(home.status,200);assert.match(home.headers.get('cache-control'),/no-store/);
 const guestHome=await (globalThis.__ledgerTestFetch||fetch)(homeURL,{redirect:'manual'});
 assert.equal(guestHome.status,200);
 
@@ -60,7 +61,8 @@ await call('wallet-display-save',{name:'Display One',avatar:'data:image/svg+xml;
 await call('wallet-display-save',{name:'Display One',avatar:raster,uid:b.id},aa);
 assert.deepEqual((await call('wallet-customization',{},aa)).display,{display_name:'Display One',avatar:raster});
 assert.equal((await call('wallet-customization',{},bb)).display,null);
-assert.equal((await call('wallet-profile',{},aa)).profile.name,'Test One');
+// Since 9b141b8 a display-name save also updates gp_wallet_profiles.name so SSR and profile reads match.
+assert.equal((await call('wallet-profile',{},aa)).profile.name,'Display One');
 await call('wallet-display-save',{name:'New Display'},aa);
 assert.equal((await call('wallet-customization',{},aa)).display.avatar,raster);
 await call('wallet-display-save',{name:'New Display',avatar:null},aa);

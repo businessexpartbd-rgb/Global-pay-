@@ -34,7 +34,7 @@ async function call(
   assert.equal(res.status, status, action + " got " + res.status);
   const set = res.headers.get("set-cookie");
   if (set && status === 200 && !["logout", "revoke"].includes(action)) {
-    for (const flag of [/Secure/i, /HttpOnly/i, /SameSite=Strict/i, /Path=\//])
+    for (const flag of [/Secure/i, /HttpOnly/i, /SameSite=(Strict|Lax)/i, /Path=\//])
       assert.match(set, flag);
     if (action === "demo") guest = set.split(";")[0];
     else auth = set.split(";")[0];

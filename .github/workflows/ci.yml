@@ -34,6 +34,8 @@ jobs:
             public/images/app-store.svg; do
             test -s "$asset" || { echo "Missing or empty: $asset"; exit 1; }
           done
+      - name: Verify single-Worker architecture (wrangler.jsonc)
+        run: node tests/architecture.mjs
       - name: Verify ledger invariants and concurrent writes
         run: python3 tests/ledger-sql.py
       - name: Verify QR encode and decode

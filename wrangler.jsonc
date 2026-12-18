@@ -12,7 +12,8 @@
   "routes": [
     { "pattern": "globalpay.agency", "custom_domain": true },
     { "pattern": "www.globalpay.agency", "custom_domain": true },
-    { "pattern": "admin.globalpay.agency", "custom_domain": true }
+    { "pattern": "admin.globalpay.agency", "custom_domain": true },
+    { "pattern": "wallet.globalpay.agency", "custom_domain": true }
   ],
   "d1_databases": [
     {
