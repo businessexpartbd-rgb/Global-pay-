@@ -173,7 +173,7 @@ function clearStoredReferral(){
 }
 const savedRef=readStoredReferral();
 if(savedRef.code){
- if(savedRef.fromUrl)authTab(false);
+ if(savedRef.fromUrl)authTab(true);
  $('signup-referral').value=savedRef.code;
 }
 $('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
@@ -487,7 +487,9 @@ $('share-referral-link').onclick=async()=>{
    return;
   }catch{}
  }
- navigator.clipboard.writeText(url).then(()=>showRefStatus(t('শেয়ার করার জন্য লিংক কপি হয়েছে।','Link copied for sharing.'))).catch(()=>showRefStatus(t('ম্যানুয়ালি কপি করুন।','Copy manually.')));
+ const message=t('আমার Global Pay রেফারেল কোড '+code+' দিয়ে অ্যাকাউন্ট খুলুন: ','Create a Global Pay account using my referral code '+code+': ')+url;
+ const popup=window.open('https://api.whatsapp.com/send?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+ if(!popup)navigator.clipboard?.writeText(url).then(()=>showRefStatus(t('শেয়ার করার জন্য লিংক কপি হয়েছে।','Link copied for sharing.'))).catch(()=>showRefStatus(t('লিংক কপি করুন।','Copy the link manually.')));
 };
 async function loadCustomization(){const uid=state?.id;try{const data=await api('wallet-customization');if(state?.id===uid&&uid){custom=data.display;renderIdentity()}}catch{}}
 async function loadDashboard(){const uid=state?.id;await loadCustomization();try{const data=await api('wallet-banners');if(state?.id===uid&&uid){banners=data.banners;bannerIndex=0;renderBanner()}}catch{}}
