@@ -79,7 +79,7 @@ async function api(action,body={}){
  const data=await r.json();if(!r.ok)throw {status:r.status,code:data.code};return data;
 }
 function fail(e){msg(e.code==='not_enabled'?t('ওয়ালেট এখনো চালু হয়নি।','Wallet is not enabled yet.'):e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient balance.'):e.status===409?t('অনুরোধটি দ্বন্দ্বপূর্ণ। হিসাব যাচাই করুন।','Request conflict. Check your history.'):e.status===429?t('কিছুক্ষণ পর আবার চেষ্টা করুন।','Try again later.'):e.status===401?t('লগইন প্রয়োজন বা তথ্য ভুল।','Sign in required or incorrect credentials.'):t('কাজটি হয়নি। সংযোগ ও তথ্য যাচাই করুন।','Unable to continue. Check details and connection.'))}
-function hide(){document.body.classList.remove('wallet-service-open');clearDashboard();state=null;linking=false;$('auth').hidden=false;$('wallet-panel').hidden=true;$('order').hidden=true;$('wallet-history').replaceChildren();$('wallet-id').value='';nonce=signature=undefined}
+function hide(){document.body.classList.add('wallet-signed-out');document.body.classList.remove('wallet-service-open');clearDashboard();state=null;linking=false;$('auth').hidden=false;$('wallet-panel').hidden=true;$('order').hidden=true;$('wallet-history').replaceChildren();$('wallet-id').value='';nonce=signature=undefined}
 function entry(row){
  const el=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('div');
  title.textContent=(labels[row.kind]||row.kind)+' · '+money(row.amount);
@@ -90,7 +90,7 @@ async function refresh(){
  const rev=++revision;
  try{
  const data=await api('wallet-state');if(rev!==revision)return;
- const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
+ const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-signed-out','wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();void loadManualMessages();void loadReferral();
  if(first||view==='home')void updateCount();
  if(initialMode==='referral'){switchView('profile');initialMode=null;setTimeout(()=>$('referral-card')?.scrollIntoView({behavior:'smooth',block:'start'}),80)}
