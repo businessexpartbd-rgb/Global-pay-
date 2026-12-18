@@ -653,3 +653,12 @@ header.landscape-header{position:relative;isolation:isolate;overflow:hidden;min-
 .landscape-header .brand{min-width:0;max-width:calc(100% - 104px)}
 #home-customer-name{display:block;max-width:100%;overflow-wrap:anywhere;word-break:normal;line-height:1.28;font-size:clamp(14px,3.8vw,18px);font-weight:500;margin-bottom:7px}
 @media(max-width:355px){.landscape-header .wallet-home-person{max-width:50vw}#home-customer-name{font-size:13px}}
+
+/* Reference-style round search button in the wallet landscape header. */
+.landscape-header .home-search-launch{position:relative;z-index:2;flex:none;width:54px;height:54px;display:grid;place-items:center;background:#fff;border-radius:50%;color:#555;box-shadow:0 1px 4px #88004720}
+.landscape-header .home-search-launch svg{width:28px;height:28px;stroke-width:1.8}
+.landscape-header .shortcut{flex:none;width:54px;height:54px;background:#fff;border-radius:50%;color:#d40d66;min-width:54px}
+.landscape-header .shortcut svg{width:28px;height:28px}
+.landscape-header{gap:10px}
+.landscape-header .brand{flex:1;max-width:none;margin-right:0}
+@media(max-width:410px){.landscape-header{padding-inline:10px;gap:7px}.landscape-header .home-search-launch,.landscape-header .shortcut{width:43px;height:43px;min-width:43px}.landscape-header .home-search-launch svg,.landscape-header .shortcut svg{width:24px;height:24px}.landscape-header .brand img{width:43px;height:43px}.landscape-header .wallet-home-person{max-width:none}#home-customer-name{font-size:13px}#balance{min-width:0;font-size:11px}}
