@@ -810,7 +810,7 @@ $("change-email-form").onsubmit = async (e) => {
 
 // Manual credit management; no wallet balance is credited until owner approval.
 const manualStatus=$("manual-credit-status"),manualList=$("manual-credit-list");
-const toPaisa=value=>{if(!/^\\d+(?:\\.\\d{1,2})?$/.test(value))return null;const [whole,frac=""]=value.split(".");const n=Number(whole)*100+Number(frac.padEnd(2,"0"));return Number.isSafeInteger(n)?n:null};
+const toPaisa=value=>{const match=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(value);if(!match)return null;const n=Number(match[1])*100+Number((match[2]||"").padEnd(2,"0"));return Number.isSafeInteger(n)?n:null};
 async function refreshManual(){
  try{
   const data=await api("ledger-manual-list");manualList.replaceChildren();
