@@ -459,6 +459,7 @@ async function unlockPanel() {
   document.body.className = "unlocked";
   document.title = t("Global Pay · অ্যাডমিন", "Global Pay · Admin");
   await feed();
+  void refreshManual();
 }
 
 function coverToCalculator() {
@@ -805,6 +806,33 @@ $("change-email-form").onsubmit = async (e) => {
  try{await api("admin-session");/* Session remembered; calculator PIN is still required. */}
  catch(e){if(e.status!==401&&e.status!==403){/* Offline: preserve cookie for next launch. */}}
 })();
+
+
+// Manual credit management; no wallet balance is credited until owner approval.
+const manualStatus=$("manual-credit-status"),manualList=$("manual-credit-list");
+const toPaisa=value=>{if(!/^\\d+(?:\\.\\d{1,2})?$/.test(value))return null;const [whole,frac=""]=value.split(".");const n=Number(whole)*100+Number(frac.padEnd(2,"0"));return Number.isSafeInteger(n)?n:null};
+async function refreshManual(){
+ try{
+  const data=await api("ledger-manual-list");manualList.replaceChildren();
+  for(const r of data.credits){
+   const card=node("article");card.append(node("strong",(r.customer_name||r.uid)+" · ৳"+(r.amount/100).toFixed(2)+" · "+r.status),node("p",r.note),node("p",r.uid));
+   if(r.status==="pending")for(const decision of ["approved","rejected"]){
+    const btn=node("button",decision==="approved"?t("যাচাই করে ক্রেডিট দিন","Approve credit"):t("বাতিল করুন","Reject"));btn.type="button";
+    btn.onclick=async()=>{const message=prompt(t("গ্রাহকের জন্য বার্তা (ঐচ্ছিক)","Customer message (optional)"))??"";if(!confirm(t("এই সিদ্ধান্ত নিশ্চিত?","Confirm this decision?")))return;btn.disabled=true;try{await api("ledger-manual-review",{id:r.id,decision,message});await refreshManual()}catch{manualStatus.textContent=t("আপডেট হয়নি।","Update failed.")}finally{btn.disabled=false}};card.append(btn);
+   }manualList.append(card);
+  }
+ }catch{manualStatus.textContent=t("ম্যানুয়াল ক্রেডিট তালিকা পাওয়া যায়নি।","Manual credits unavailable.")}
+}
+$("manual-credit-refresh").onclick=refreshManual;
+$("manual-credit-form").onsubmit=async e=>{
+ e.preventDefault();const f=e.currentTarget,amount=toPaisa(f.elements.amount.value);
+ if(!amount){manualStatus.textContent=t("সঠিক টাকার পরিমাণ দিন।","Enter a valid amount.");return}
+ try{await api("ledger-manual-create",{uid:f.elements.uid.value.trim(),amount,note:f.elements.note.value});f.reset();manualStatus.textContent=t("পেন্ডিং ক্রেডিট তৈরি হয়েছে।","Pending credit created.");await refreshManual()}catch{manualStatus.textContent=t("ক্রেডিট তৈরি হয়নি।","Credit creation failed.")}
+};
+$("manual-message-form").onsubmit=async e=>{
+ e.preventDefault();const f=e.currentTarget;
+ try{await api("ledger-manual-message",{uid:f.elements.uid.value.trim(),message:f.elements.message.value});f.reset();manualStatus.textContent=t("বার্তা সংরক্ষিত হয়েছে।","Message saved.")}catch{manualStatus.textContent=t("বার্তা পাঠানো যায়নি।","Message could not be saved.")}
+};
 
 /* ====== Logout & Push Subscription ====== */
 for (const action of ["logout", "revoke"])
