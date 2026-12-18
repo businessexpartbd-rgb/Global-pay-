@@ -5,27 +5,27 @@ async function decodeImage(file){
    return {src:bmp,width:bmp.width,height:bmp.height,close:()=>bmp.close()};
   }catch{}
  }
- const url=URL.createObjectURL(file);
- try{
-  const img=await new Promise((resolve,reject)=>{
-   const el=new Image();
-   el.onload=()=>resolve(el);
-   el.onerror=()=>reject(Error('image'));
-   el.src=url;
-  });
-  return {src:img,width:img.naturalWidth||img.width,height:img.naturalHeight||img.height,close:()=>URL.revokeObjectURL(url)};
- }catch(e){
-  URL.revokeObjectURL(url);
-  throw e;
- }
+ const dataUrl=await new Promise((resolve,reject)=>{
+  const fr=new FileReader();
+  fr.onload=()=>resolve(String(fr.result||''));
+  fr.onerror=()=>reject(Error('image_read'));
+  fr.readAsDataURL(file);
+ });
+ const img=await new Promise((resolve,reject)=>{
+  const el=new Image();
+  el.onload=()=>resolve(el);
+  el.onerror=()=>reject(Error('image_decode'));
+  el.src=dataUrl;
+ });
+ return {src:img,width:img.naturalWidth||img.width,height:img.naturalHeight||img.height,close:()=>{}};
 }
 
 export async function walletImage(file,maxWidth,maxHeight,limit,opts={}){
- if(!file||file.size>25*1024*1024||(file.type&&!file.type.startsWith('image/')))throw Error('image');
+ if(!file||file.size>25*1024*1024||(file.type&&!file.type.startsWith('image/')))throw Error('image_type');
  const decoded=await decodeImage(file);
  try{
   const {src,width,height}=decoded;
-  if(!width||!height||width*height>64000000)throw Error('image');
+  if(!width||!height||width*height>64000000)throw Error('image_dims');
   const canvas=document.createElement('canvas');
   let sx=0,sy=0,sw=width,sh=height;
   if(opts.square){
@@ -56,6 +56,6 @@ export async function walletImage(file,maxWidth,maxHeight,limit,opts={}){
    const png=canvas.toDataURL('image/png');
    if(png.startsWith('data:image/png;base64,')&&png.length<=limit)return png;
   }
-  throw Error('image');
+  throw Error('image_encode');
  }finally{decoded.close()}
 }

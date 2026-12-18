@@ -419,14 +419,15 @@ $('profile-avatar-file').onchange=async e=>{
   const avatar=await walletImage(file,256,256,120000,{format:'jpeg',square:true});
   if(state?.id!==uid)return;
   progress.textContent=t('ছবি ডাটাবেসে সংরক্ষণ হচ্ছে…','Saving photo to database…');
-  const name=($('profile-name-input')?.value||'').trim()||custom?.display_name||identity?.name||'Wallet user';
+  const rawName=($('profile-name-input')?.value||'').trim()||custom?.display_name||identity?.name||'Wallet user';
+  const name=rawName.length>=2?rawName:'Wallet user';
   const res=await api('wallet-display-save',{name,avatar});
   const saved=res?.display?.avatar?res:await api('wallet-customization');
   if(state?.id!==uid||!saved.display?.avatar)throw new Error('photo_not_confirmed');
   custom=saved.display;renderIdentity();
   progress.textContent=t('প্রোফাইল ছবি স্থায়ীভাবে সংরক্ষিত হয়েছে।','Profile photo saved permanently.');
- }catch{
-  progress.textContent=t('ছবি সংরক্ষণ হয়নি। অনুগ্রহ করে অন্য ছবি দিয়ে আবার চেষ্টা করুন।','Photo was not saved. Please try again with another image.');
+ }catch(err){
+  progress.textContent=err?.status===401?t('সেশন শেষ হয়ে গেছে। আবার লগইন করুন।','Session expired. Please sign in again.'):err?.status===429?t('অনেকবার চেষ্টা হয়েছে। কয়েক মিনিট পর আবার চেষ্টা করুন।','Too many attempts. Please try again shortly.'):t('ছবি সংরক্ষণ হয়নি। অনুগ্রহ করে অন্য ছবি দিয়ে আবার চেষ্টা করুন।','Photo was not saved. Please try again with another image.');
  }finally{e.target.value='';$('edit-avatar').disabled=false}
 };
 $('profile-edit-form').onsubmit=e=>submitForm(e,async(body)=>{
@@ -446,8 +447,8 @@ async function loadReferral(){
  try{
   const data=await api('wallet-referral-code');if(state?.id!==uid)return;
   const link=data.link||('https://wallet.globalpay.agency/?ref='+data.code);
-  $('referral-code').value=data.code||'';
   $('referral-link').value=link;
+  $('referral-link').dataset.code=data.code||'';
   $('referral-count').textContent=String(data.referredCount||0);
   $('referral-commission').textContent=money(data.commissionApproved||0);
   $('referral-pending').textContent=money(data.commissionPending||0);
@@ -466,23 +467,19 @@ async function loadReferral(){
     item.append(who,when);list.append(item);
    }
   }
- }catch{$('referral-code').value='';$('referral-link').value=''}
+ }catch{$('referral-link').value=''}
 }
 function showRefStatus(text){
  const el=$('referral-copy-status');if(!el)return;
  el.hidden=false;el.textContent=text;
  setTimeout(()=>{if(el.textContent===text)el.hidden=true},3000);
 }
-$('copy-referral-code').onclick=()=>{
- const v=$('referral-code').value;if(!v)return;
- navigator.clipboard.writeText(v).then(()=>showRefStatus(t('রেফারেল কোড কপি হয়েছে।','Referral code copied.'))).catch(()=>showRefStatus(t('ম্যানুয়ালি কপি করুন।','Copy manually.')));
-};
 $('copy-referral-link').onclick=()=>{
  const v=$('referral-link').value;if(!v)return;
  navigator.clipboard.writeText(v).then(()=>showRefStatus(t('রেফারেল লিংক কপি হয়েছে।','Referral link copied.'))).catch(()=>showRefStatus(t('ম্যানুয়ালি কপি করুন।','Copy manually.')));
 };
 $('share-referral-link').onclick=async()=>{
- const url=$('referral-link').value,code=$('referral-code').value;if(!url)return;
+ const url=$('referral-link').value,code=$('referral-link').dataset.code||'';if(!url)return;
  if(navigator.share){
   try{
    await navigator.share({title:t('ওয়ালেট রেফারেল লিংক','Wallet Referral Link'),text:t('আমার রেফারেল কোড '+code+' দিয়ে অ্যাকাউন্ট খুলুন:','Join using my referral code '+code+':'),url});

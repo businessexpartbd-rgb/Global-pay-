@@ -44,7 +44,7 @@ export async function customerLedger(c) {
  if(!user)return reply(401);
  const uid=user.uid;
  if(['wallet-customization','wallet-display-save','wallet-banners','wallet-history'].includes(a)){
-   if(a==='wallet-display-save'&&await limited('wallet-display:'+uid,10,600000))return reply(429);
+   if(a==='wallet-display-save'&&await limited('wallet-display:'+uid,30,600000))return reply(429);
    return customerDashboard({...c,uid,token});
  }
  if(a==='wallet-logout'||a==='wallet-revoke'){
