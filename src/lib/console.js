@@ -834,6 +834,31 @@ $("manual-message-form").onsubmit=async e=>{
  try{await api("ledger-manual-message",{uid:f.elements.uid.value.trim(),message:f.elements.message.value});f.reset();manualStatus.textContent=t("বার্তা সংরক্ষিত হয়েছে।","Message saved.")}catch{manualStatus.textContent=t("বার্তা পাঠানো যায়নি।","Message could not be saved.")}
 };
 
+
+const billAdminStatus=$('bill-admin-status');
+async function refreshBillAdmin(){
+ try{const data=await api('ledger-bill-list');
+  const category=$('bill-admin-category'),current=category.value;
+  category.replaceChildren(...data.categories.map(([id,bn,en])=>new Option(t(bn,en),id)));
+  if(data.categories.some(x=>x[0]===current))category.value=current;
+  const billers=$('bill-admin-billers');billers.replaceChildren();
+  for(const r of data.billers){const p=document.createElement('p');p.textContent=r.name+' · '+r.category+' · '+(r.enabled?'Enabled':'Disabled');const edit=document.createElement('button');edit.type='button';edit.textContent=t('সম্পাদনা','Edit');edit.onclick=()=>{const f=$('bill-admin-biller-form').elements;f.id.value=r.id;f.category.value=r.category;f.name.value=r.name;f.logoUrl.value=r.logo_url;f.enabled.checked=!!r.enabled};p.append(edit);billers.append(p)}
+  const orders=$('bill-admin-orders');orders.replaceChildren();
+  for(const r of data.orders){const card=document.createElement('article');const p=document.createElement('p');p.textContent=r.biller+' · '+r.account+' · ৳'+(r.amount/100).toFixed(2)+' · '+r.status+' · '+r.uid;card.append(p);
+   const actions=r.status==='pending'?['processing','refunded']:r.status==='processing'?['completed','refunded']:[];
+   for(const status of actions){const btn=document.createElement('button');btn.type='button';btn.textContent=status==='processing'?t('যাচাই শুরু','Start review'):status==='completed'?t('প্রকৃত বিল পরিশোধ নিশ্চিত','Confirm external bill paid'):t('ওয়ালেটে ফেরত','Refund wallet');
+    btn.onclick=async()=>{const reference=status==='completed'?prompt(t('প্রকৃত বিল পরিশোধের রেফারেন্স দিন','Enter actual provider payment reference')):'';if(status==='completed'&&!reference)return;const note=prompt(t('গ্রাহকের জন্য বার্তা (ঐচ্ছিক)','Customer note (optional)'))??'';if(!confirm(t('সিদ্ধান্ত নিশ্চিত করুন','Confirm decision')))return;btn.disabled=true;try{await api('ledger-bill-review',{id:r.id,status,reference:reference||'',note});await refreshBillAdmin()}catch{billAdminStatus.textContent=t('আপডেট ব্যর্থ। আবার অর্থ পাঠাবেন না; তালিকা যাচাই করুন।','Update failed. Check the queue before retrying.')}finally{btn.disabled=false}};card.append(btn)}
+   orders.append(card);
+  }
+  billAdminStatus.textContent='';
+ }catch{billAdminStatus.textContent=t('বিল পে চালু নেই বা ডেটাবেস মাইগ্রেশন বাকি।','Bill Pay unavailable or database migration pending.')}
+}
+$('bill-admin-refresh').onclick=refreshBillAdmin;
+$('bill-admin-biller-form').onsubmit=async e=>{
+ e.preventDefault();const f=e.currentTarget.elements;
+ try{await api('ledger-bill-biller',{id:f.id.value,category:f.category.value,name:f.name.value,logoUrl:f.logoUrl.value,enabled:f.enabled.checked});await refreshBillAdmin()}catch{billAdminStatus.textContent=t('বিলার সংরক্ষণ হয়নি।','Could not save biller.')}
+};
+
 /* ====== Logout & Push Subscription ====== */
 for (const action of ["logout", "revoke"])
   $(action).onclick = async () => {
