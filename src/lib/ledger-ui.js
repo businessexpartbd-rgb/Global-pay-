@@ -471,14 +471,21 @@ const billPaisa=v=>{const m=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(v);return m?Nu
 const categorySymbols={electricity:'⚡',gas:'🔥',water:'💧',internet:'🌐',telephone:'☎️',tv:'📺','credit-card':'💳',land:'🏛️'};
 function showBillCategories(){
  $('bill-pay-form').hidden=true;
+ $('bill-pay-form').inert=true;
+ $('bill-pay-form').setAttribute('aria-hidden','true');
+ $('bill-step-title').textContent=t('প্রথমে বিলের ক্যাটাগরি নির্বাচন করুন','First choose a bill category');
  $('bill-category-grid').hidden=false;
  $('bill-pay-status').textContent='';
 }
 function showBillForm(id){
+ if(!billCatalog?.categories.some(c=>c[0]===id))return;
  $('bill-category').value=id;
  renderBillers();
  $('bill-category-grid').hidden=true;
  $('bill-pay-form').hidden=false;
+ $('bill-pay-form').inert=false;
+ $('bill-pay-form').removeAttribute('aria-hidden');
+ $('bill-step-title').textContent=t('বিলার নির্বাচন করে বিলের তথ্য দিন','Choose a biller, then enter bill details');
  $('bill-pay-status').textContent='';
 }
 function renderBillCategoryGrid(){
@@ -509,8 +516,8 @@ function renderBillers(){
  $('bill-pay-form').querySelector('button[type="submit"]').disabled=!biller.value;
  if(!$('bill-pay-form').hidden&&!biller.value)billStatus.textContent=t('এই ক্যাটাগরিতে এখনো কোনো বিলার সক্রিয় নেই।','No biller is enabled in this category yet.');
 }
-$('open-bill-pay').onclick=()=>{billSection.hidden=false;showBillCategories();void refreshBillPay();billSection.scrollIntoView({behavior:'smooth',block:'start'})};
-$('bill-pay-close').onclick=()=>{billSection.hidden=true;showBillCategories()};
+$('open-bill-pay').onclick=()=>{if(!state||busy)return;switchView('home');$('order').hidden=true;billSection.hidden=false;showBillCategories();void refreshBillPay();billSection.scrollIntoView({behavior:'smooth',block:'start'})};
+$('bill-pay-close').onclick=()=>{showBillCategories();billSection.hidden=true};
 $('bill-back-to-categories').onclick=showBillCategories;
 $('bill-category').onchange=renderBillers;$('bill-biller').onchange=renderBillers;
 $('bill-pay-form').onsubmit=async e=>{
