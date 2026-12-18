@@ -76,9 +76,11 @@ Astro.response.headers.set(
     </label>
     <label>{t('সিক্রেট কোড (কমপক্ষে ৬ অক্ষর)', 'Secret code (min 6 characters)')}
       <input type="password" name="code" autocomplete="new-password" required minlength="6" maxlength="128"/>
+      <span class="password-actions"><button type="button" id="setup-toggle-code" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button><button type="button" id="setup-copy-code" class="btn-ghost">{t('নিশ্চিতকরণ বক্সে কপি','Copy to confirmation')}</button></span>
     </label>
     <label>{t('কোড আবার লিখুন', 'Confirm secret code')}
       <input type="password" name="confirmCode" autocomplete="new-password" required minlength="6" maxlength="128"/>
+      <button type="button" id="setup-toggle-confirm" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button>
     </label>
     <p id="setup-msg" class="modal-msg" role="status"></p>
     <div class="modal-actions">
@@ -94,6 +96,7 @@ Astro.response.headers.set(
     <h2>{t('কোড লিখুন', 'Enter Code')}</h2>
     <label>
       <input type="password" name="code" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="••••••"/>
+      <button type="button" id="passcode-toggle" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button>
     </label>
     <p id="passcode-msg" class="modal-msg" role="status"></p>
     <div class="modal-actions">
@@ -629,3 +632,5 @@ body.unlocked { background: #fff6fa; color: #272134; overflow: auto; height: aut
 #banner-admin-list img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; border-radius: 8px; }
 @media (max-width: 540px) { #stats { grid-template-columns: 1fr 1fr; } .admin-main { padding: 10px; } }
 </style>
+
+<style is:global>.password-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}.password-actions button,#setup-toggle-confirm,#passcode-toggle{font-size:12px;padding:8px 10px;min-height:36px}.modal-card label{overflow-wrap:anywhere}</style>
