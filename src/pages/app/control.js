@@ -271,6 +271,12 @@ export async function POST({ request, cookies, locals }) {
         if (code === "12345") return reply(200, { state: "setup" });
         return reply(200, { state: "none" });
       }
+      if (!b.fromModal && /^[0-9]{5,18}$/.test(code)) {
+        const sid=cookies.get(admin)?.value;
+        if(sid){const h=await digest(sid);const saved=await sql("SELECT expires FROM gp_sessions WHERE hash=? AND expires>?",h,now).first();
+          if(saved && equal(await digest(owner.salt+code),owner.gate))return reply(200,{state:"unlocked"});
+        }
+      }
       // Existing calculator opens a separate email/password sign-in dialog.
       // No secret alone authenticates a team member.
       if (!b.fromModal && code === "12345") return reply(200, { state: "passcode" });
@@ -394,6 +400,15 @@ export async function POST({ request, cookies, locals }) {
       return await ownerLedger({ b, env, sql, db, now, reply, hash, limited });
 
     // Owner account & security settings (change code, change email, verify email)
+    if (a === "owner-change-calculator-code") {
+      if(session.team_admin_id!==null)return reply(403);
+      const old=b.currentCode,next=b.newCode;
+      if(!/^[0-9]{5,18}$/.test(old)||!/^[0-9]{5,18}$/.test(next)||next!==b.confirmCode)return reply(400);
+      const owner=await sql("SELECT salt,gate FROM gp_owner WHERE id=1").first();
+      if(!owner||!equal(await digest(owner.salt+old),owner.gate))return reply(401);
+      await sql("UPDATE gp_owner SET gate=? WHERE id=1",await digest(owner.salt+next)).run();
+      return reply(200,{ok:true});
+    }
     if (a === "owner-change-code") {
       if (await limited("owner-sec:" + hash, 10, 900000)) return reply(429);
       const currentCode = typeof b.currentCode === "string" ? b.currentCode : "",
