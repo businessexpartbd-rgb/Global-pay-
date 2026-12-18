@@ -17,7 +17,7 @@ const services=[
  ['deposit','অ্যাড মানি','Add Money','ওয়ালেটে যোগ করার ডেমো পরিমাণ দিন।','Enter a demo top-up amount.'],
  ['bill','বিল পে','Pay Bill','বিদ্যুৎ বিলের নমুনা দেখুন।','Preview an electricity bill payment.'],
  ['savings','সঞ্চয়','Savings','সঞ্চয় সেবা এখনো চালু হয়নি।','Savings is not available yet.'],
- ['bank','ঋণ','Loans','ঋণ সেবা এখনো চালু হয়নি।','Loans are not available yet.'],
+ ['bank','ঋণ','Loans','লেনদেনভিত্তিক ঋণযোগ্যতা ও বিশেষ ঋণের শর্তাবলি দেখুন।','View transaction-based eligibility and special loan requirements.'],
  ['wallet','ওয়ালেট','Wallet','এটি একটি ডেমো ব্যালেন্স।','This is a demo balance.'],
  ['shield','বীমা','Insurance','বীমা সেবা এখনো চালু হয়নি।','Insurance is not available yet.'],
  ['users','রেফারেল','Referral','একটি ডেমো রেফারেল রেকর্ড করুন।','Record a sample referral.'],
@@ -93,7 +93,22 @@ const slides=[
 <form id="demo"><label>{t('পরিমাণ (৳)','Amount (৳)')}<input id="value" required type="number" min="1" max="100000" inputmode="numeric" value="100"/></label>
 <button id="simulate"></button></form>
 <p id="result" role="status"></p>
-<small>{t('শুধু ডেমো। প্রকৃত টাকা লেনদেন হয় না।','Demo only. No real money moves.')}</small>
+<small id="demo-note" hidden={env.GP_WALLET_MODE==='manual'}>{t('এই অংশের নমুনা কার্যক্রমে প্রকৃত অর্থ স্থানান্তর হয় না।','Sample actions in this section do not transfer funds.')}</small>
+<section id="loan-terms" hidden aria-label={t('ঋণের শর্তাবলি','Loan terms')}>
+<h3>{t('ঋণের ধরন ও যোগ্যতা','Loan types and eligibility')}</h3>
+<p>{t('লেনদেনভিত্তিক: কমপক্ষে তিনটি সফল লেনদেনে মোট ১০,০০০ টাকা হলে লেনদেনের ২০% পর্যন্ত সম্ভাব্য ঋণসীমা। মেয়াদ তিন মাস। যোগ্যতা ঋণ অনুমোদনের নিশ্চয়তা নয়।','Transaction-based: at least three completed transactions totalling BDT 10,000 may qualify for a limit of up to 20% of transaction volume, with a three-month term. Eligibility is not approval.')}</p>
+<p>{t('বিশেষ এককালীন ঋণ: প্রয়োজন ও ঋণের উদ্দেশ্য ব্যাখ্যা করে পৃথক আবেদন এবং অ্যাডমিন পর্যালোচনা প্রয়োজন।','Special one-time loan: a separate application explaining the need and purpose, subject to admin review.')}</p>
+<h3>{t('আবেদনের জন্য প্রয়োজনীয় তথ্য ও নথি','Required information and documents')}</h3>
+<ul>
+<li>{t('জাতীয় পরিচয়পত্রের তথ্য ও পরিচয় যাচাইয়ের জন্য প্রয়োজনীয় কপি।','National ID details and verification copy.')}</li>
+<li>{t('পূর্ণ বর্তমান ও স্থায়ী ঠিকানা এবং যোগাযোগের মোবাইল নম্বর।','Full current and permanent addresses and contact number.')}</li>
+<li>{t('আবেদনের কারণ, প্রয়োজনীয় ঋণের পরিমাণ এবং অর্থ ব্যবহারের উদ্দেশ্য।','Reason for applying, requested amount and intended use.')}</li>
+<li>{t('আয়ের উৎস ও পরিশোধ সক্ষমতার প্রমাণ; প্রযোজ্য ক্ষেত্রে অতিরিক্ত সহায়ক নথি।','Proof of income and repayment capacity; additional supporting documents where applicable.')}</li>
+</ul>
+<h3>{t('চুক্তির মূল বিষয়','Agreement essentials')}</h3>
+<p>{t('অনুমোদনের আগে ঋণের মূলধন, প্রযোজ্য চার্জ বা সুদ, মোট পরিশোধযোগ্য টাকা, তিন মাসের কিস্তির তারিখ, বিলম্বের নিয়ম, ওয়ালেট থেকে কর্তনের সম্মতি এবং অভিযোগ নিষ্পত্তির পদ্ধতি পৃথক চুক্তিতে জানাতে হবে।','Before approval, a separate agreement must state principal, applicable fees or interest, total repayable, three-month installment dates, late-payment terms, consent for wallet deductions and dispute handling.')}</p>
+<p>{t('ব্যক্তিগত নথি কেবল নিরাপদ আবেদন ব্যবস্থায় জমা দিন। এই তথ্যবক্সে কোনো জাতীয় পরিচয়পত্র বা ফাইল আপলোড করা হয় না।','Submit personal documents only through a secure application channel. This information panel does not collect ID documents or files.')}</p>
+</section>
 <button id="gp-dialog-ok">{t('ঠিক আছে','Done')}</button>
 </dialog>
 <div hidden>{services.slice(16).map(({id,name,detail})=><span data-id={id} data-detail={detail}>{name}</span>)}</div>
