@@ -89,3 +89,13 @@ body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle:active{backgr
 #qr-dialog #qr-start{width:100%;margin:0;background:#e2136e;color:#fff}
 #qr-dialog #qr-mine-panel{text-align:center;padding:20px 5px}
 #qr-dialog #my-qr{display:block;max-width:min(100%,280px);height:auto;margin:auto;background:white;padding:12px;border:1px solid #eedde6;border-radius:12px}
+
+/* Balance stays in the home header: currency badge travels from left to right on reveal. */
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;width:min(100%,178px);min-width:0;overflow:hidden;white-space:nowrap;transition:background-color .2s ease,border-color .2s ease}
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle .balance-eye{order:0;flex:none;transform:translateX(0);transition:transform .32s ease,background-color .2s ease}
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle strong{order:1;flex:1 1 auto;min-width:0;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-revealed .balance-eye{order:2;animation:gp-balance-icon-right .32s ease-out both}
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-revealed strong{order:1;animation:gp-balance-slide .32s ease-out both}
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-loading .balance-eye{animation:gp-balance-pulse .7s ease-in-out infinite alternate}
+@keyframes gp-balance-icon-right{from{opacity:.6;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle .balance-eye{animation:none!important;transition:none!important}}
