@@ -57,7 +57,8 @@ async function pending() {
     }
   }
   await self.registration.showNotification(title, {
-    tag: "gp-activity",
+    // Unique cursor-based tag prevents a later alert from replacing an earlier one.
+    tag: "gp-activity-" + [id || 0, requestSeq || 0, notifId || 0].join("-"),
     renotify: true,
     body,
     icon: "/images/calc-192.png",
