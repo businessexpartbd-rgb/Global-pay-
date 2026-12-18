@@ -127,6 +127,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <form id="bill-pay-form" hidden aria-hidden="true" inert>
 <label>{t('নির্বাচিত ক্যাটাগরি','Selected category')}<select id="bill-category" required></select></label><button id="bill-back-to-categories" type="button">{t('ক্যাটাগরি পরিবর্তন','Change category')}</button>
 <label>{t('বিল প্রদানকারী','Biller')}<select name="billerId" id="bill-biller" required></select></label>
+<div id="bill-biller-grid" role="group" aria-label={t('বিল প্রদানকারী নির্বাচন','Choose biller')} style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:12px 0"></div>
 <div id="bill-biller-logo"></div>
 <label>{t('বিল/মিটার/গ্রাহক নম্বর','Bill, meter or account number')}<input name="account" required minlength="4" maxlength="80"/></label>
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" required/></label>
