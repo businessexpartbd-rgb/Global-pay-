@@ -174,7 +174,13 @@ Astro.response.headers.set(
     <section id="manual-credit-admin">
       <h2>{t('ম্যানুয়াল ওয়ালেট ক্রেডিট ও গ্রাহক বার্তা','Manual wallet credits and customer messages')}</h2>
       <p>{t('ক্রেডিট প্রথমে Pending থাকবে। যাচাই করে অনুমোদন দিলে গ্রাহকের ব্যবহারযোগ্য ব্যালেন্সে যোগ হবে।','Credits start pending; approving posts spendable wallet balance.')}</p>
-      <form id="manual-credit-form">
+      <form id="manual-balance-check-form">
+         <label>{t('গ্রাহকের ওয়ালেট আইডি দিয়ে বর্তমান ব্যালেন্স যাচাই','Check current balance by customer wallet ID')}<input name="uid" maxlength="36" required autocomplete="off"/></label>
+         <button type="submit">{t('লাইভ লেজার ব্যালেন্স যাচাই','Check ledger balance')}</button>
+         <p id="manual-balance-result" role="status" aria-live="polite"></p>
+       </form>
+       <p>{t('অ্যাডমিনের অনুমোদিত গিফট/ক্রেডিট গ্রাহকের মূল ওয়ালেট ব্যালেন্সে যোগ হয়। গ্রাহক সেই ব্যালেন্স দিয়ে অন্য Global Pay ওয়ালেটে পাঠাতে পারবেন; বাহ্যিক মোবাইল রিচার্জ ও MFS পেমেন্ট আলাদা সেটেলমেন্টের বিষয়।','Approved admin gifts/credits enter the main wallet ledger and can be transferred to another Global Pay wallet. External recharge and MFS payments require separate settlement.')}</p>
+       <form id="manual-credit-form">
         <label>{t('গ্রাহকের ওয়ালেট আইডি','Customer wallet ID')}<input name="uid" required maxlength="36"/></label>
         <label>{t('অতিরিক্ত ক্রেডিট (টাকা)','Credit amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" required/></label>
         <label>{t('গ্রাহককে কারণ বা বার্তা','Customer-facing reason')}<textarea name="note" required maxlength="500"></textarea></label>
