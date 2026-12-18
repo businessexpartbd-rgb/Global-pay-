@@ -274,6 +274,17 @@ Astro.response.headers.set(
       </details>
 
       <details class="sec-card">
+        <summary>{t('ক্যালকুলেটর আনলক কোড পরিবর্তন','Change calculator unlock PIN')}</summary>
+        <form id="calculator-pin-form" method="post">
+          <label>{t('বর্তমান ক্যালকুলেটর কোড','Current calculator PIN')}<input type="password" name="currentCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
+          <label>{t('নতুন ক্যালকুলেটর কোড','New calculator PIN')}<input type="password" name="newCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
+          <label>{t('নতুন কোড আবার লিখুন','Confirm new PIN')}<input type="password" name="confirmCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
+          <button type="submit">{t('ক্যালকুলেটর কোড সংরক্ষণ','Save calculator PIN')}</button>
+          <p id="calculator-pin-status" role="status"></p>
+        </form>
+      </details>
+
+      <details class="sec-card">
         <summary>{t('অ্যাডমিন ইমেইল পরিবর্তন করুন', 'Change admin email')}</summary>
         <form id="change-email-form" method="post">
           <label>{t('বর্তমান সিক্রেট কোড', 'Current secret code')}<input type="password" name="currentCode" required minlength="5" maxlength="128"/></label>
