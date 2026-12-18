@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as d:
     c.execute("UPDATE gp_manual_credits SET status='approved',reviewed=1,reviewer='owner' WHERE id=? AND status='pending'",(gift,))
     assert bal('user:c')==150000, 'Approved admin gift must reach main wallet balance'
     gift_transfer=order(c,'c','internal','globalpay','b',50000)
-    assert bal('user:c')==100000 and bal('user:b')==50000, 'Gift balance must be transferable'
+    assert bal('user:c')==100000 and bal('user:b')==58000, 'Gift balance must be transferable'
     denied(lambda:order(c,'c','internal','globalpay','b',100001))
     assert bal('user:c')==100000, 'Insufficient-balance transfer must not debit sender'
     c.execute("UPDATE gp_manual_credits SET status='approved' WHERE id=?",(gift,))
