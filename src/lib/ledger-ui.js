@@ -615,13 +615,26 @@ async function refreshBillPay(){
  }catch{billStatus.textContent=t('বিল পে তালিকা পাওয়া যায়নি।','Bill Pay is not available.')}
 }
 function renderBillers(){
- const selected=$('bill-category').value,biller=$('bill-biller'),logo=$('bill-biller-logo');
- biller.replaceChildren(...(billCatalog?.billers||[]).filter(x=>x.category===selected).map(x=>new Option(x.name,x.id)));
- logo.replaceChildren();const active=billCatalog?.billers.find(x=>x.id===biller.value);
- if(active?.logo_url){const img=document.createElement('img');img.src=active.logo_url;img.alt=active.name;img.width=64;img.height=64;img.onerror=()=>img.remove();logo.append(img)}
+ const selected=$('bill-category').value,biller=$('bill-biller'),logo=$('bill-biller-logo'),grid=$('bill-biller-grid');
+ const previous=biller.value,available=(billCatalog?.billers||[]).filter(x=>x.category===selected);
+ biller.replaceChildren(...available.map(x=>new Option(x.name,x.id)));
+ if(available.some(x=>x.id===previous))biller.value=previous;
+ grid.replaceChildren();logo.replaceChildren();
+ for(const item of available){
+  const btn=document.createElement('button');btn.type='button';
+  btn.setAttribute('aria-pressed',String(biller.value===item.id));
+  btn.style.cssText='display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:106px;padding:12px;border:2px solid '+(biller.value===item.id?'#e2136e':'#e8dbe2')+';border-radius:14px;background:#fff;color:#262331;cursor:pointer';
+  if(item.logo_url){
+   const img=document.createElement('img');img.src=item.logo_url;img.alt='';img.loading='lazy';img.width=48;img.height=48;img.style.cssText='width:48px;height:48px;object-fit:contain';
+   img.onerror=()=>{img.remove();const fallback=document.createElement('span');fallback.textContent='🏢';fallback.style.fontSize='30px';btn.prepend(fallback)};btn.append(img);
+  }else{const fallback=document.createElement('span');fallback.textContent='🏢';fallback.style.fontSize='30px';btn.append(fallback)}
+  const name=document.createElement('span');name.textContent=item.name;name.style.cssText='font-size:12px;font-weight:600;text-align:center';btn.append(name);
+  btn.onclick=()=>{biller.value=item.id;renderBillers()};grid.append(btn);
+ }
  $('bill-pay-form').querySelector('button[type="submit"]').disabled=!biller.value;
- if(!$('bill-pay-form').hidden&&!biller.value)billStatus.textContent=t('এই ক্যাটাগরিতে এখনো কোনো বিলার সক্রিয় নেই।','No biller is enabled in this category yet.');
+ if(!$('bill-pay-form').hidden&&!available.length)billStatus.textContent=t('এই ক্যাটাগরিতে কোনো বিল প্রদানকারী সক্রিয় নেই। অ্যাডমিন প্যানেল থেকে অফিসিয়াল বিলার যুক্ত করতে হবে।','No biller is enabled for this category. Add a verified provider from the admin panel.');
 }
+
 $('open-bill-pay').onclick=()=>{if(!state||busy)return;switchView('home');$('order').hidden=true;billSection.hidden=false;showBillCategories();void refreshBillPay();billSection.scrollIntoView({behavior:'smooth',block:'start'})};
 $('bill-pay-close').onclick=()=>{showBillCategories();billSection.hidden=true};
 $('bill-back-to-categories').onclick=showBillCategories;
