@@ -667,3 +667,23 @@ header.landscape-header{position:relative;isolation:isolate;overflow:hidden;min-
 header.landscape-header{background-color:#e92c80;background-position:center bottom;background-size:100% 100%;min-height:clamp(185px,47vw,265px);padding-top:calc(25px + env(safe-area-inset-top))}
 header.landscape-header .drifting-cloud{will-change:left}
 @media(prefers-reduced-motion:reduce){header.landscape-header .drifting-cloud{will-change:auto}}
+
+/* 2026-12 screenshot-measured compact wallet layout: reference 691px image, 4 icons across. */
+:root{--pink:#e2136e}
+.shell{background:#fff}
+header.landscape-header{min-height:clamp(154px,45vw,190px);height:clamp(154px,45vw,190px);padding:22px 15px 0;background-color:#ee3589;background-size:100% 100%;background-position:center bottom}
+header.landscape-header .brand{gap:10px;align-items:flex-start}
+header.landscape-header .brand img{width:45px;height:45px;flex:none}
+header.landscape-header .wallet-home-person{min-width:0;max-width:100%}
+#home-customer-name{font-size:clamp(13px,3.5vw,17px);margin:0 0 4px;line-height:1.25;font-weight:500;max-height:2.5em;overflow:hidden}
+header.landscape-header .home-search-launch,header.landscape-header .shortcut{width:43px;height:43px;min-width:43px;box-shadow:none}
+header.landscape-header .home-search-launch svg,header.landscape-header .shortcut svg{width:25px;height:25px}
+header.landscape-header{gap:9px}
+main{margin-top:-18px;padding:0 12px calc(102px + env(safe-area-inset-bottom))}
+#services{margin-left:-12px;margin-right:-12px;border-radius:23px 23px 0 0;box-shadow:none;padding:20px 8px 0;background:#fff}
+#services .grid{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:19px;column-gap:0}
+#services .gp-service{min-height:73px;gap:7px;font-size:12px;line-height:1.3;padding:0 2px;overflow-wrap:normal}
+#services .gp-service i{width:50px;height:50px;max-width:100%;border-radius:50%;background:#f7f7f7}
+#services .gp-service i svg{width:35px;height:35px;stroke-width:1.5}
+#services #more{margin:12px auto 0;min-height:34px;width:max-content;max-width:100%;border:1px solid #f1edf0;padding:0 12px;border-radius:9px;background:#fff;box-shadow:0 2px 5px #0000000a}
+@media(max-width:355px){header.landscape-header{padding-inline:10px;gap:6px}header.landscape-header .brand img{width:40px;height:40px}header.landscape-header .home-search-launch,header.landscape-header .shortcut{width:39px;height:39px;min-width:39px}#services .gp-service i{width:46px;height:46px}#services .gp-service i svg{width:32px;height:32px}#services .gp-service{font-size:11px}}
