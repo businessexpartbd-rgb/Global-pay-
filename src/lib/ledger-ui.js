@@ -91,7 +91,7 @@ async function refresh(){
  try{
  const data=await api('wallet-state');if(rev!==revision)return;
  const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
- $('wallet-id').value=data.id;renderBalance();
+ $('wallet-id').value=data.id;renderBalance();void loadManualMessages();
  if(first||view==='home')void updateCount();
  if(['home','history','profile','offers','payment','recharge','send'].includes(initialMode)){switchView(initialMode);initialMode=null}
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
@@ -455,3 +455,12 @@ $('qr-start').onclick=()=>{scanner.stop();$('qr-status').textContent=t('স্�
 document.addEventListener('visibilitychange',()=>{if(document.hidden)scanner.stop()});
 window.addEventListener('pagehide',()=>{concealBalance();scanner.stop()});
 refresh();
+
+async function loadManualMessages(){
+ const panel=$('manual-wallet-messages'),list=$('manual-wallet-message-list');if(!panel||!list)return;
+ try{const data=await api('wallet-manual-history');list.replaceChildren();
+  for(const r of data.credits){const p=document.createElement('p');p.textContent=(r.status==='pending'?t('যাচাইয়ের অপেক্ষায়','Pending'):r.status==='approved'?t('ক্রেডিট অনুমোদিত','Credit approved'):t('ক্রেডিট বাতিল','Credit rejected'))+' · ৳'+(r.amount/100).toFixed(2)+' · '+r.note;list.append(p)}
+  for(const m of data.messages){const p=document.createElement('p');p.textContent=m.message;list.append(p)}
+  panel.hidden=!list.childElementCount;
+ }catch{/* Do not interrupt wallet operation if optional notices are unavailable. */}
+}
