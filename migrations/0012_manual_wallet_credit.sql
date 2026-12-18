@@ -15,12 +15,17 @@ CREATE TABLE gp_manual_postings(
 );
 DROP VIEW gp_wallet_balances;
 CREATE VIEW gp_wallet_balances AS SELECT account,SUM(delta) AS balance FROM (
- SELECT debit AS account,-amount AS delta FROM gp_wallet_journal
- UNION ALL SELECT credit AS account,amount AS delta FROM gp_wallet_journal
- UNION ALL SELECT debit AS account,-amount AS delta FROM gp_bank_postings
- UNION ALL SELECT credit AS account,amount AS delta FROM gp_bank_postings
- UNION ALL SELECT debit AS account,-amount AS delta FROM gp_manual_postings
- UNION ALL SELECT credit AS account,amount AS delta FROM gp_manual_postings
+ SELECT account,delta FROM (
+  SELECT debit AS account,-amount AS delta FROM gp_wallet_journal
+  UNION ALL SELECT credit AS account,amount AS delta FROM gp_wallet_journal
+  UNION ALL SELECT debit AS account,-amount AS delta FROM gp_bank_postings
+  UNION ALL SELECT credit AS account,amount AS delta FROM gp_bank_postings
+ )
+ UNION ALL
+ SELECT account,delta FROM (
+  SELECT debit AS account,-amount AS delta FROM gp_manual_postings
+  UNION ALL SELECT credit AS account,amount AS delta FROM gp_manual_postings
+ )
 ) GROUP BY account;
 CREATE TRIGGER gp_manual_credit_post AFTER UPDATE OF status ON gp_manual_credits
 WHEN OLD.status='pending' AND NEW.status='approved' BEGIN

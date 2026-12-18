@@ -1,3 +1,12 @@
+// Capture ?ref=<CODE> from the app root URL and persist across navigation to signup.
+try {
+  const incomingRef = new URLSearchParams(location.search).get("ref")?.trim().toUpperCase();
+  if (incomingRef && /^[A-Z0-9]{4,24}$/.test(incomingRef)) {
+    try { localStorage.setItem("gp.ref", incomingRef); } catch {}
+    try { sessionStorage.setItem("gp.ref", incomingRef); } catch {}
+    document.cookie = "gp_ref=" + encodeURIComponent(incomingRef) + "; Path=/; Max-Age=2592000; SameSite=Lax; Secure";
+  }
+} catch {}
 
 const $ = (id) => document.getElementById(id);
 const en = document.documentElement.lang === "en";
@@ -287,7 +296,7 @@ async function historyRows(v) {
 function openPanel(id) {
   if(document.body.dataset.walletMode==="manual"){
     if(id==="wallet"){balance.click();return;}
-    const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"payment",deposit:"deposit",history:"history",profile:"profile"};
+    const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"payment",deposit:"deposit",history:"history",profile:"profile",users:"referral"};
     if(Object.hasOwn(routes,id)){
       location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn")+"&mode="+routes[id]);
       return;

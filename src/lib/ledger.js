@@ -79,11 +79,27 @@ export async function customerLedger(c) {
  if(a==='wallet-referral-code'){
   let row=await sql('SELECT code FROM gp_wallet_referrals WHERE uid=?',uid).first();
   if(!row){
-   const code=Array.from(crypto.getRandomValues(new Uint8Array(9)),x=>x.toString(16).padStart(2,'0')).join('').slice(0,12).toUpperCase();
+   const code=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
    await sql('INSERT INTO gp_wallet_referrals(uid,code,created) VALUES(?,?,?) ON CONFLICT(uid) DO NOTHING',uid,code,now).run();
    row=await sql('SELECT code FROM gp_wallet_referrals WHERE uid=?',uid).first();
   }
-  return reply(200,{code:row.code});
+  const [cntRow,rewardRow,listRows]=await db.batch([
+   sql('SELECT count(*) AS n FROM gp_referral_signups WHERE referrer_uid=?',uid),
+   sql("SELECT coalesce(sum(CASE WHEN status='approved' THEN amount ELSE 0 END),0) AS approved,coalesce(sum(CASE WHEN status='pending' THEN amount ELSE 0 END),0) AS pending FROM gp_referral_rewards WHERE referrer_uid=?",uid),
+   sql(`SELECT s.created, coalesce(d.display_name,p.name,'Wallet user') AS name, substr(coalesce(p.phone,''),-4) AS phone_last4
+     FROM gp_referral_signups s
+     LEFT JOIN gp_wallet_display d ON d.uid=s.referred_uid
+     LEFT JOIN gp_wallet_profiles p ON p.uid=s.referred_uid
+     WHERE s.referrer_uid=? ORDER BY s.created DESC LIMIT 20`,uid),
+  ]);
+  return reply(200,{
+   code:row.code,
+   link:'https://wallet.globalpay.agency/?ref='+row.code,
+   referredCount:cntRow.results[0]?.n||0,
+   commissionApproved:rewardRow.results[0]?.approved||0,
+   commissionPending:rewardRow.results[0]?.pending||0,
+   referrals:listRows.results||[],
+  });
  }
  if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply});
  if(a==='wallet-state'){
