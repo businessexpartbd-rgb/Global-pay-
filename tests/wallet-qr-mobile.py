@@ -36,7 +36,8 @@ try:
      data={'id':ME,'status':'completed','receipt':{'id':ME,'kind':'internal','status':'completed','provider':'globalpay','destination':OTHER,'amount':10000,'created':1760000000000}}
     route.fulfill(status=200,content_type='application/json',body=json.dumps(data))
    p.route('**/app/control',api)
-   p.goto(BASE+'/test-wallet-'+lang+'.html')
+   # Signed-in /app/wallet/ without an action now returns to the single unified home (/app/); open the dashboard on a service view.
+   p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit')
    p.locator('#wallet-panel').wait_for(state='visible')
    p.wait_for_function("document.querySelector('#header-name').textContent==='Local account'")
    assert p.locator('#profile-view').is_hidden()
@@ -75,7 +76,7 @@ try:
    p.wait_for_function("document.querySelector('#header-name').textContent.startsWith('Test user')")
    assert display['avatar'].startswith(('data:image/webp;base64,','data:image/jpeg;base64,'))  # profile photo upload now saves JPEG
    assert p.locator('#header-avatar').get_attribute('src')==display['avatar']
-   p.locator('.dash-nav [data-view=home]').click()
+   p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit');p.locator('#wallet-panel').wait_for(state='visible')
    for width in (320,390,768,1280):
     p.set_viewport_size({'width':width,'height':780})
     assert p.locator('#dashboard-identity').bounding_box()['height']<=100
@@ -87,13 +88,13 @@ try:
    # Theme controls were removed (wallet is light-only since b7873c3); skip when absent.
    if p.locator('#wallet-theme').count():
     p.locator('#wallet-theme').select_option('dark')
-   p.locator('.dash-nav [data-view=home]').click()
+   p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit');p.locator('#wallet-panel').wait_for(state='visible')
    assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundImage")=='none'
    assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundColor")!='rgb(255, 255, 255)'
    p.locator('#open-profile').click()
    if p.locator('#wallet-theme').count():
     p.locator('#wallet-theme').select_option('light')
-   p.locator('.dash-nav [data-view=home]').click()
+   p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit');p.locator('#wallet-panel').wait_for(state='visible')
    assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='false'
    assert p.locator('.dash-nav button').count()==5
    assert p.locator('.dash-nav button').nth(2).get_attribute('id')=='open-qr'

@@ -209,3 +209,21 @@ body.wallet-signed-in .wallet-topbar.unified-village-header .dash-balance .balan
 .profile-bio-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;margin-left:6px}
 .profile-bio-badge.is-active{background:#d1fae5;color:#065f46}
 .profile-bio-badge.is-inactive{background:#f3e8ee;color:#5e4656}
+
+/* Turnstile: always centered, symmetric margins, never overflowing its card on narrow phones */
+.wallet-captcha,.tx-captcha{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;max-width:100%;width:100%;box-sizing:border-box;text-align:center}
+.wallet-captcha .captcha-widget{display:flex;justify-content:center;align-items:center;width:100%;max-width:100%;min-height:65px;overflow:hidden;box-sizing:border-box}
+.wallet-captcha .captcha-widget>div,.wallet-captcha .captcha-widget iframe{max-width:100%!important;margin:0 auto}
+.wallet-captcha .captcha-status{text-align:center;margin:6px 0 0}
+/* Keep the fixed bottom nav from clipping submit buttons and notices */
+body.wallet-signed-in main{padding-bottom:calc(116px + env(safe-area-inset-bottom,0px))}
+body.wallet-signed-in #wallet-panel{padding-bottom:calc(116px + env(safe-area-inset-bottom,0px))}
+body.wallet-signed-out main{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+
+/* Native-app feel: vertical scroll only, no horizontal wobble, no pinch/double-tap zoom */
+html,body{overflow-x:hidden;max-width:100vw;touch-action:pan-y;overscroll-behavior-x:none}
+body :is(input,select,textarea){font-size:16px}
+
+/* No long-press selection/copy of UI text, labels or icons; inputs stay selectable */
+body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

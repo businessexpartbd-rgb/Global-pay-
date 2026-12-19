@@ -773,3 +773,11 @@ header.landscape-header{background-image:none;background-color:#e2136e}
 
 /* Prevent accidental Android/iOS text selection popup on home tiles & nav */
 .gp-service,.gp-service *,.nav-item,.nav-item *,.hdr-balance,.shortcut-card,.more-card,header.landscape-header button,header.landscape-header a{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+
+/* Native-app feel: vertical scroll only, no horizontal wobble, no pinch/double-tap zoom */
+html,body{overflow-x:hidden;max-width:100vw;touch-action:pan-y;overscroll-behavior-x:none}
+body :is(input,select,textarea){font-size:16px}
+
+/* No long-press selection/copy of UI text, labels or icons; inputs stay selectable */
+body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

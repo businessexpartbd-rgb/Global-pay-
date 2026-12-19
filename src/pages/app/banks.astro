@@ -2,7 +2,7 @@
 const en=Astro.url.searchParams.get('lang')==='en';
 const t=(bn,eng)=>en?eng:bn;
 ---
-<!doctype html><html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>{t('আন্তর্জাতিক ব্যাংক ট্রান্সফার · Global Pay','International bank transfer · Global Pay')}</title></head>
+<!doctype html><html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/><title>{t('আন্তর্জাতিক ব্যাংক ট্রান্সফার · Global Pay','International bank transfer · Global Pay')}</title></head>
 <body><header><a href="/app/">{t('← ওয়ালেটে ফিরুন','← Back to wallet')}</a><h1>{t('আন্তর্জাতিক ব্যাংক ট্রান্সফার','International bank transfer')}</h1></header>
 <main><p>{t('দেশ ও ব্যাংক নির্বাচন করে অ্যাডমিনের দেওয়া ব্যাংক অ্যাকাউন্টের তথ্য দেখুন। ব্যাংকে টাকা পাঠানোর পর তা যাচাই না হওয়া পর্যন্ত ওয়ালেট ব্যালেন্স পরিবর্তন হবে না।','Choose a country and bank to view administrator-provided receiving details. Sending money does not update your wallet until receipt is verified.')}</p>
 <label>{t('দেশ নির্বাচন','Select country')}<select id="country"><option value="MY">🇲🇾 Malaysia · MYR</option><option value="SA">🇸🇦 Saudi Arabia · SAR</option><option value="AE">🇦🇪 UAE / Dubai · AED</option><option value="OM">🇴🇲 Oman · OMR</option><option value="QA">🇶🇦 Qatar · QAR</option><option value="KW">🇰🇼 Kuwait · KWD</option></select></label>

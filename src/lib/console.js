@@ -6,6 +6,7 @@ const en = document.documentElement.lang === "en";
 const t = (bn, english) => (en ? english : bn);
 const $ = (id) => document.getElementById(id);
 const number = (n) => Number(n || 0).toLocaleString(en ? "en" : "bn");
+const taka = (paisa) => (Number(paisa || 0) / 100).toLocaleString(en ? "en-BD" : "bn-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const labels = {
   login: t("লগইন", "Logins"),
@@ -532,6 +533,8 @@ async function unlockPanel() {
   document.body.className = "unlocked";
   document.title = t("Global Pay · অ্যাডমিন", "Global Pay · Admin");
   await feed();
+  try{await ledgerAdmin.loadArb?.();}catch{}
+  ledgerAdmin.applyAdminFocus?.();
   void refreshManual();
   void refreshBillAdmin();
 }
@@ -637,8 +640,9 @@ function renderNotifications(notifications = [], notifUnread = 0) {
         "notif-tag notif-" + item.kind,
       ),
     );
+    // gp_admin_notifications.amount is stored in paisa — always show Taka.
     const headline =
-      item.title + (item.amount ? " · ৳ " + number(item.amount) : "");
+      item.title + (item.amount ? " · ৳ " + taka(item.amount) : "");
     left.append(node("strong", headline));
     if (item.detail) left.append(node("small", item.detail));
     const when = node(
@@ -880,7 +884,8 @@ $("change-email-form").onsubmit = async (e) => {
  try{
   // The server validates the HttpOnly session cookie; never cache credentials locally.
   await api("admin-session");
-  await unlockPanel();
+  // Session stays valid, but every (re)open starts behind the Calculator code lock.
+  coverToCalculator();
  }catch(e){
   // Offline/network errors must not revoke the stored session or expose admin data.
   if(e?.status!==401&&e?.status!==403)message(t("সংযোগ ফিরলে অ্যাডমিন সেশন পুনরায় যাচাই হবে।","Admin session will be checked when connection returns."));
@@ -1014,7 +1019,7 @@ addEventListener("online", () => {
     syncPendingAlerts();
   } else if ($("panel").hidden) {
     // Restore only a still-valid server session after reconnecting.
-    api("admin-session").then(()=>unlockPanel()).catch(()=>{});
+    api("admin-session").then(()=>coverToCalculator()).catch(()=>{});
   }
 });
 addEventListener("offline", () => {
@@ -1030,8 +1035,17 @@ function syncPendingAlerts(){
   if(reg?.active)reg.active.postMessage("sync");
  }).catch(()=>{});
 }
+// Re-lock behind the Calculator whenever the admin leaves, minimizes or switches away.
+// The server session is NOT logged out; the real Calculator code unlocks the panel again.
+function relockForReentry(){if(active)coverToCalculator();}
 document.addEventListener("visibilitychange", () => {
-  if (active && !document.hidden){feed();syncPendingAlerts();}
+  if (document.hidden){relockForReentry();return;}
+  if (active){feed();syncPendingAlerts();}
+});
+addEventListener("pagehide", relockForReentry);
+addEventListener("blur", () => {
+  // Ignore focus moving into an in-page frame/dialog while the page itself stays visible.
+  setTimeout(()=>{if(document.hidden||!document.hasFocus())relockForReentry();},150);
 });
 addEventListener("pageshow",()=>{if(active){feed();syncPendingAlerts();}});
 setInterval(() => {

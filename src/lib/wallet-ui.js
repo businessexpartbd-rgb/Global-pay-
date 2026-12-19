@@ -94,6 +94,11 @@ balance.onclick = async () => {
       body: JSON.stringify({action: "wallet-state"})
     });
     if (requestId !== balanceRequest) return;
+    if (response.status === 423) {
+      // 5-minute PIN lock: the locked wallet must be unlocked with PIN/biometric first.
+      location.assign("/app/wallet/" + (en ? "?lang=en" : ""));
+      return;
+    }
     if (!response.ok) {
       balance.lastElementChild.textContent = response.status === 401
         ? t("ব্যালেন্স দেখতে লগইন করুন", "Sign in to view balance")

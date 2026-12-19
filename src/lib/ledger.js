@@ -101,7 +101,7 @@ export async function customerLedger(c) {
    return reply(200,{count,volume,eligible,limit,termMonths:3,ratePercent:20,disbursementEnabled:false});
  }
  const verifyPin=()=>verifyTransactionPin(c,uid,b.pin??b.password,b.biometricToken);
- if(['wallet-bank-rates','wallet-bank-history','wallet-bank-submit'].includes(a))return customerBank({b,sql,uid,now,reply,limited,verifyPin});
+ if(['wallet-bank-rates','wallet-bank-history','wallet-bank-submit'].includes(a))return customerBank({b,sql,uid,now,reply,limited,verifyPin,push});
  if(a==='wallet-international-banks'){
    const rows=await sql("SELECT id,country,bank_name,account_type,beneficiary,account_number,routing_number,iban,swift,branch,instructions,logo_url,logo_key,logo_data,currency FROM gp_wallet_international_banks WHERE enabled=1 AND deleted=0 ORDER BY CASE WHEN country='BD' THEN 0 ELSE 1 END,country,bank_name").all();
    return reply(200,{banks:rows.results,automaticCredit:false});
@@ -168,12 +168,9 @@ export async function customerLedger(c) {
  if(kind==='deposit'){
    if(await limited('wallet-deposit:'+uid,15,3600000))return reply(429);
    if(!accountTypes.includes(destination_type)||!channels.includes(provider)||!phone(destination,provider)||!phone(sender,provider)||plan!=='')return reply(400);
-   // Transaction ID is OPTIONAL; if supplied, enforce strict format & DB uniqueness; if blank, generate deterministic internal tag tied to nonce.
-   if(rawTrx){
-     if(!/^[A-Z0-9]{5,40}$/.test(rawTrx))return reply(400,{code:'invalid_trx'});
-   }else{
-     trx='DEP'+nonce.replace(/-/g,'').slice(0,12).toUpperCase();
-   }
+   // Transaction ID is MANDATORY: strict format & DB uniqueness (gp_wallet_unique_deposit). No auto-generated tags.
+   if(!rawTrx)return reply(400,{code:'trx_required'});
+   if(!/^[A-Z0-9]{5,40}$/.test(rawTrx))return reply(400,{code:'invalid_trx'});
  }else if(kind==='internal'){
    // Send Money: 0% fee (free), instant verified-balance transfer, zero overdraft.
    fee=0;
@@ -275,6 +272,17 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
     bankId,b.country,b.bankName.trim(),accountType,b.beneficiary.trim(),b.accountNumber.trim(),routingNumber,iban,swift,branch,instructions,logoUrl,resolvedLogoKey,logoData,b.currency,b.enabled?1:0,now,hash,now).first();
    return reply(row?200:401,{id:row?.id||bankId});
  }
+ if(a==='ledger-queue'){
+   if(!await sql('SELECT 1 AS ok WHERE '+auth,hash,now).first())return reply(401);
+   const [pending,all,channels,banks]=await db.batch([
+     sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.status IN ('pending','processing') AND s.kind IN ('deposit','external','recharge') ORDER BY s.created DESC LIMIT 500"),
+     sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid ORDER BY s.created DESC LIMIT 300"),
+     sql('SELECT * FROM gp_wallet_channels ORDER BY provider'),
+     sql('SELECT * FROM gp_wallet_international_banks WHERE deleted=0 ORDER BY country,bank_name')
+   ]);
+   const receipts=await sql("SELECT r.id,r.uid,r.bank_id,r.country,r.currency,r.amount_minor,r.bdt_paisa,r.transfer_ref,r.status,r.created,k.bank_name,p.name AS user_name,p.phone AS user_phone FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id LEFT JOIN gp_wallet_profiles p ON p.uid=r.uid ORDER BY r.created DESC LIMIT 300").all();
+   return reply(200,{pending:pending.results,all:all.results,channels:channels.results,banks:banks.results,bankReceipts:receipts.results});
+ }
  if(a==='ledger-list'){
    const before=Number.isSafeInteger(b.before)?b.before:Number.MAX_SAFE_INTEGER;
    const [orders,providers,audit,orderTotals,bankTotals,balTotals]=await db.batch([
@@ -322,9 +330,21 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
    const r=await sql(`DELETE FROM gp_wallet_channels WHERE provider=? AND ${auth} RETURNING provider`,b.provider,hash,now).first();
    return reply(r?200:404,{ok:true});
  }
- if(a!=='ledger-action'||!uuid(b.id)||!['approve','reject','claim','settle','refund'].includes(b.decision)||!ref(b.reference))return reply(400);
- if(!amountOK(b.amount)||b.confirmed!==true)return reply(400);
- const reference=b.reference.trim().toUpperCase();
+ if(a!=='ledger-action'||!uuid(b.id)||!['approve','reject','claim','settle','refund'].includes(b.decision))return reply(400);
+ if(b.confirmed!==true)return reply(400);
+ // 1-tap review: reference/amount may be omitted; the stored order values are used (works for older auto-ref DEP... orders too).
+ const givenRef=typeof b.reference==='string'?b.reference.trim().toUpperCase():'';
+ if(givenRef&&!ref(givenRef))return reply(400);
+ if(b.amount!==undefined&&!amountOK(b.amount))return reply(400);
+ const target=await sql('SELECT id,trx,kind,amount FROM gp_wallet_orders WHERE id=?').bind(b.id).first();
+ if(!target)return reply(404);
+ if(b.amount!==undefined&&b.amount!==target.amount)return reply(409,{code:'amount_mismatch'});
+ let reference=givenRef;
+ if(b.decision==='approve'||!reference){
+   // Approve always records the order's own Transaction ID, so the admin never retypes it.
+   const own=String(target.trx||'').trim().toUpperCase();
+   reference=ref(own)?own:'ORD-'+target.id.replace(/-/g,'').slice(0,12).toUpperCase();
+ }
  try{
    const r=await sql(`INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created)
      SELECT id,?,?,?,? FROM gp_wallet_orders WHERE id=? AND amount=? AND (?<>'approve' OR trx=?) AND ${auth}

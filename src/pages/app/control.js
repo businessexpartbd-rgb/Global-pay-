@@ -626,7 +626,7 @@ export async function POST({ request, cookies, locals }) {
       const latestNotif =
         notif && notif.n > 0
           ? await sql(
-              "SELECT id,kind,title,detail,amount FROM gp_admin_notifications ORDER BY id DESC LIMIT 1",
+              "SELECT n.id,n.kind,n.title,n.detail,n.amount,CASE WHEN n.kind='other' THEN n.actor ELSE (SELECT o.id FROM gp_wallet_orders o WHERE o.uid=n.actor AND o.created=n.created LIMIT 1) END AS target FROM gp_admin_notifications n ORDER BY n.id DESC LIMIT 1",
             )
               .first()
               .catch(() => null)

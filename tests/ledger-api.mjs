@@ -116,9 +116,9 @@ await call('wallet-order',{...deposit,nonce:randomUUID(),turnstileToken:''},aa,4
 const dReplay=await call('wallet-order',deposit,aa);
 assert.equal(dReplay.id,d.id);
 assert.equal((await call('wallet-state',{},aa)).balance,0);
-// Optional TrxID works on deposits (still stays pending, zero fake credit!)
-const dOpt=await call('wallet-order',{...deposit,trx:'',nonce:randomUUID()},bb);
-assert.equal(dOpt.status,'pending');
+// Transaction ID is MANDATORY on deposits: blank TrxID is rejected, nothing is created or credited.
+await call('wallet-order',{...deposit,trx:'',nonce:randomUUID()},bb,400);
+await call('wallet-order',{...deposit,trx:'ab',nonce:randomUUID()},bb,400);
 assert.equal((await call('wallet-state',{},bb)).balance,0);
 // Duplicate trx with new nonce is rejected
 await call('wallet-order',{...deposit,nonce:randomUUID()},bb,409);
@@ -149,8 +149,8 @@ assert((await call('ledger-list',{},owner)).orders.some(x=>x.id===receipt.id));
 assert.equal((await call('wallet-state',{},aa)).balance,1000);
 assert.equal((await call('wallet-state',{},bb)).balance,9000);
 const history=await call('wallet-history',{},bb);
-assert.equal(history.total,4);assert.equal(history.completed,3);assert.equal(history.rows.filter(row=>row.kind==='incoming').length,3);
-assert.equal((await call('wallet-history',{before:history.rows[0].seq},bb)).rows.length,3);
+assert.equal(history.total,3);assert.equal(history.completed,3);assert.equal(history.rows.filter(row=>row.kind==='incoming').length,3);
+assert.equal((await call('wallet-history',{before:history.rows[0].seq},bb)).rows.length,2);
 assert(!(await call('wallet-history',{},aa)).rows.some(row=>row.kind==='incoming'));
 
 await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID()},bb,400);

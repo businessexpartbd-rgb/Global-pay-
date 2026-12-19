@@ -50,7 +50,8 @@ async function pending() {
         ? "New registration: " + latestNotif.title + (latestNotif.detail ? " (" + latestNotif.detail + ")" : "")
         : "নতুন রেজিস্ট্রেশন: " + latestNotif.title + (latestNotif.detail ? " (" + latestNotif.detail + ")" : "");
     } else if (latestNotif.amount) {
-      const amt = Number(latestNotif.amount).toLocaleString(en ? "en" : "bn");
+      // gp_admin_notifications.amount is stored in paisa; show Taka.
+      const amt = (Number(latestNotif.amount) / 100).toLocaleString(en ? "en-BD" : "bn-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       body = en
         ? "New " + latestNotif.kind + " · ৳" + amt + " (" + latestNotif.title + ")"
         : "নতুন লেনদেন (" + latestNotif.kind + ") · ৳" + amt + " (" + latestNotif.title + ")";
@@ -62,9 +63,23 @@ async function pending() {
     body,
     icon: "/images/calc-192.png",
     badge: "/images/calc-192.png",
-    data: { en },
+    data: { en, url: focusUrl(latestNotif) },
   });
   await api("delivered", { id, requestSeq, notifId });
+}
+// Deep-link target for the notification tap. The admin page always opens LOCKED
+// behind the Calculator; the target is revealed only after the real code unlocks.
+function focusUrl(n) {
+  if (!n) return "/?focus=notifications";
+  const focus =
+    n.kind === "deposit" || n.kind === "other"
+      ? "deposit"
+      : n.kind === "withdrawal" || n.kind === "external" || n.kind === "recharge"
+        ? "withdrawal"
+        : n.kind === "registration"
+          ? "notifications"
+          : "all";
+  return "/?focus=" + focus + (n.target ? "&id=" + encodeURIComponent(n.target) : "");
 }
 function sync() {
   return (running ??= pending().finally(() => (running = null)));
@@ -82,10 +97,12 @@ self.addEventListener("notificationclick", (e) => {
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {
         if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+          const url = (e.notification.data && e.notification.data.url) || "/";
+          if ("navigate" in client) return client.navigate(url).then((c) => (c || client).focus()).catch(() => client.focus());
           return client.focus();
         }
       }
-      return clients.openWindow("/");
+      return clients.openWindow((e.notification.data && e.notification.data.url) || "/");
     }),
   );
 });

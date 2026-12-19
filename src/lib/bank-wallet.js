@@ -2,7 +2,7 @@ import { BANK_CURRENCIES } from "./bank-logos.js";
 const currencies = BANK_CURRENCIES;
 const idOK=s=>typeof s==="string"&&/^[a-f0-9-]{36}$/.test(s);
 const refOK=s=>typeof s==="string"&&/^[A-Za-z0-9 .:_/-]{5,100}$/.test(s);
-export async function customerBank({b,sql,uid,now,reply,limited,verifyPin}){
+export async function customerBank({b,sql,uid,now,reply,limited,verifyPin,push}){
  if(b.action==="wallet-bank-rates"){const x=await sql("SELECT * FROM gp_bank_rates").all();return reply(200,{rates:x.results});}
  if(b.action==="wallet-bank-history"){const x=await sql("SELECT r.*,k.bank_name,k.account_type,k.routing_number,k.logo_url,k.logo_key,k.logo_data FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id WHERE r.uid=? ORDER BY r.created DESC LIMIT 100",uid).all();return reply(200,{receipts:x.results});}
  if(b.action!=="wallet-bank-submit")return reply(400);
@@ -33,6 +33,7 @@ export async function customerBank({b,sql,uid,now,reply,limited,verifyPin}){
  }catch{return reply(409,{code:"duplicate_reference"});}
  // ANTI-FAKE PROTECTION: Bank receipts ALWAYS stay 'pending' until Admin verifies real bank funds and approves.
  // ZERO fake balance can ever be credited on submit.
+ if(push)await push();
  return reply(200,{id:b.id,status:"pending",receiptStatus:"pending",bdtPaisa:bdt,transferRef:cleanRef});
 }
 export async function adminBank({b,sql,now,reply,hash,limited}){
@@ -45,7 +46,10 @@ export async function adminBank({b,sql,now,reply,hash,limited}){
  if(b.action==="ledger-bank-receipts"){const x=await sql("SELECT r.*,k.bank_name,k.account_type,k.routing_number,k.logo_url,k.logo_key,k.logo_data,p.name AS user_name,p.phone AS user_phone FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id LEFT JOIN gp_wallet_profiles p ON p.uid=r.uid ORDER BY r.created DESC LIMIT 100").all();return reply(200,{receipts:x.results});}
  if(b.action!=="ledger-bank-review")return reply(400);
  if(await limited("bank-review:"+hash,30,600000))return reply(429);
- if(!idOK(b.id)||!["approve","reject","settle"].includes(b.decision)||!refOK(b.reference))return reply(400);
+ if(!idOK(b.id)||!["approve","reject","settle"].includes(b.decision))return reply(400);
+ const givenBankRef=typeof b.reference==="string"?b.reference.trim():"";
+ if(givenBankRef&&!refOK(givenBankRef))return reply(400);
+ if(!givenBankRef){const rec=await sql("SELECT id,transfer_ref FROM gp_bank_receipts WHERE id=?",b.id).first();if(!rec)return reply(404);const own=String(rec.transfer_ref||"").trim();b={...b,reference:refOK(own)?own:"BNK-"+rec.id.replace(/-/g,"").slice(0,12)};}
  const from=b.decision==="settle"?"approved":"pending",to=b.decision==="settle"?"settled":b.decision==="approve"?"approved":"rejected";
  try{
   const row=b.decision==="settle"?await sql("UPDATE gp_bank_receipts SET status=?,settlement_ref=?,settled=?,reviewer=? WHERE id=? AND status=? RETURNING id,uid,bdt_paisa,status",to,b.reference.trim().toUpperCase(),now,hash,b.id,from).first():await sql("UPDATE gp_bank_receipts SET status=?,reviewed=?,reviewer=?,approval_ref=? WHERE id=? AND status=? RETURNING id,uid,bdt_paisa,status",to,now,hash,b.decision==="approve"?b.reference.trim().toUpperCase():null,b.id,from).first();
