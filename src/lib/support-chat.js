@@ -153,7 +153,7 @@ export function buildContents(message, isFirstTurn, history) {
     (isFirstTurn ? "[FIRST_TURN]" : "[ONGOING]") +
     (dialect === "chattogram"
       ? "[USER WRITES IN CHATTOGRAM REGIONAL DIALECT (চাটগাঁইয়া) — reply fully in Chattogram dialect]"
-      : "");
+      : "[MATCH THE USER'S LANGUAGE: if this latest message is standard Bangla, reply in standard Bangla, NOT in a regional dialect]");
   contents.push({
     role: "user",
     parts: [{ text: marker + "\n" + message }],
