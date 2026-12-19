@@ -303,3 +303,12 @@ html[lang^="bn"] :is(.quick-item,.app-suggestion strong,.app-feature-tile strong
 html[lang^="bn"] :is(.quick-item,.app-suggestion strong,.app-feature-tile strong):is(strong,b){
   font-family:var(--gp-font-bold);
 }
+
+/* Public website footer: regulatory line above centered copyright, with share action at the edge. */
+.footer-bottom{position:relative;display:flex;justify-content:center;align-items:center;min-height:78px;padding:14px 48px;text-align:center}
+.footer-legal-center{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;max-width:100%}
+.footer-regulatory{display:block;font-size:11px;line-height:1.5;color:var(--muted);font-weight:500;overflow-wrap:anywhere}
+.footer-copyright{display:block;font-size:13px;line-height:1.5;color:var(--muted);text-align:center}
+.footer-bottom>.wa-share{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+.footer-bottom>.wa-share:hover{transform:translateY(calc(-50% - 2px))}
+@media(max-width:390px){.footer-bottom{padding-inline:36px}.footer-regulatory{font-size:10px}.footer-copyright{font-size:11px}.footer-bottom>.wa-share{width:30px;height:30px}.footer-bottom>.wa-share img{width:24px;height:24px}}
