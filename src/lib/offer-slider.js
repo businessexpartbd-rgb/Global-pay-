@@ -56,11 +56,13 @@ function ensurePopup() {
   const badge = el("small", "gp-offer-popup-badge", t("অফারের বিস্তারিত", "Offer details"));
   const title = el("h2", "gp-offer-popup-title"); title.id = "gp-offer-popup-title";
   const details = el("p", "gp-offer-popup-details");
-  const cta = el("a", "gp-offer-popup-cta");
+  // The banner artwork already carries its own "ট্যাপ করুন" button, so the popup image itself is the link to the offer action (no extra CTA button or hint text).
+  const cta = el("a", "gp-offer-popup-imglink");
   const closeBottom = el("button", "gp-offer-popup-dismiss", t("বন্ধ করুন", "Close")); closeBottom.type = "button";
   closeBottom.onclick = () => popup.close();
-  body.append(badge, title, details, cta, closeBottom);
-  sheet.append(close, img, body);
+  body.append(badge, title, details, closeBottom);
+  cta.append(img);
+  sheet.append(close, cta, body);
   popup.append(sheet);
   popup.addEventListener("click", (e) => { if (e.target === popup) popup.close(); });
   popup.addEventListener("close", () => { popupOpen = false; for (const s of sliders) s.resume(); try { lastFocus?.focus?.({ preventScroll: true }); } catch {} });
@@ -77,7 +79,7 @@ export function openOfferPopup(offer) {
   if (offer.w && offer.h) { img.width = offer.w; img.height = offer.h; }
   title.textContent = pick(offer.title);
   details.textContent = pick(offer.details);
-  cta.textContent = pick(offer.cta);
+  cta.setAttribute("aria-label", pick(offer.title) + " — " + pick(offer.cta));
   cta.href = "/app/wallet/?lang=" + langQ() + "&mode=" + (offer.mode || "deposit");
   lastFocus = document.activeElement;
   popupOpen = true;
@@ -115,7 +117,7 @@ export function mountOfferSlider(root, items) {
   if (loop) track.append(makeSlide(items[0], 0, true));
   viewport.append(track);
   const dots = el("div", "gp-offer-dots");
-  items.forEach((it, i) => { const d = el("button"); d.type = "button"; d.setAttribute("aria-label", pick(it.title)); d.setAttribute("aria-pressed", String(i === 0)); d.onclick = () => { goToReal(i); restart(); }; dots.append(d); });
+  items.forEach((it, i) => { const d = el("button"); d.type = "button"; d.setAttribute("aria-label", pick(it.title)); d.setAttribute("aria-pressed", String(i === 0)); d.onclick = () => { goToReal(i); start(); }; dots.append(d); });
   root.replaceChildren(viewport, dots);
 
   let pos = loop ? 1 : 0, timer = null, animating = false, touching = false, fallback = null, visible = true;
