@@ -19,13 +19,15 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 <html lang={en?'en':'bn-BD'}>
 <head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<meta name="description" content={t(site.description)}/><meta name="robots" content="noindex,nofollow"/>
-<meta name="theme-color" content="#FFFFFF"/><meta name="color-scheme" content="light"/><link rel="canonical" href="https://globalpay.agency/"/><title>{t(site.title)}</title>
+<meta name="description" content={t(site.description)}/><meta name="robots" content="index,follow,max-image-preview:large"/>
+<meta name="theme-color" content="#FFFFFF"/><meta name="color-scheme" content="light"/><link rel="canonical" href={en?"https://globalpay.agency/?lang=en":"https://globalpay.agency/"}/><link rel="alternate" hreflang="bn-BD" href="https://globalpay.agency/"/><link rel="alternate" hreflang="en" href="https://globalpay.agency/?lang=en"/><link rel="alternate" hreflang="x-default" href="https://globalpay.agency/"/><title>{t(site.title)}</title>
 <link rel="icon" type="image/png" sizes="192x192" href="/global-pay-favicon.png?v=20261217"/><link rel="apple-touch-icon" href="/global-pay-favicon.png?v=20261217"/>
-<meta property="og:type" content="website"/><meta property="og:site_name" content="Global Pay"/><meta property="og:url" content="https://globalpay.agency/"/><meta property="og:title" content={t(site.title)}/><meta property="og:description" content={t(site.description)}/>
+<meta property="og:locale" content={en?"en_US":"bn_BD"}/><meta property="og:locale:alternate" content={en?"bn_BD":"en_US"}/><meta property="og:type" content="website"/><meta property="og:site_name" content="Global Pay"/><meta property="og:url" content={en?"https://globalpay.agency/?lang=en":"https://globalpay.agency/"}/><meta property="og:title" content={t(site.title)}/><meta property="og:description" content={t(site.description)}/>
 <meta property="og:image" content="https://globalpay.agency/global-pay-og.png?v=20261217"/><meta property="og:image:secure_url" content="https://globalpay.agency/global-pay-og.png?v=20261217"/><meta property="og:image:type" content="image/png"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta property="og:image:alt" content="Global Pay Digital wallet"/>
 <meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content={t(site.title)}/><meta name="twitter:description" content={t(site.description)}/><meta name="twitter:image" content="https://globalpay.agency/global-pay-og.png?v=20261217"/>
 
+<script type="application/ld+json" set:html={JSON.stringify({"@context":"https://schema.org","@type":"Organization",name:"Global Pay",url:"https://globalpay.agency/",logo:"https://globalpay.agency/global-pay-favicon.png",description:t(site.description)})} />
+<script type="application/ld+json" set:html={JSON.stringify({"@context":"https://schema.org","@type":"WebSite",name:"Global Pay",url:"https://globalpay.agency/",inLanguage:en?"en":"bn-BD",description:t(site.description)})} />
 
 <style is:global>
 /* Marketing hero: service-specific SVG illustration, preserving existing slider structure. */
