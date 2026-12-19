@@ -22,7 +22,7 @@ export function createLedgerAdmin({api,t,isActive}){
    if(!quiet)note('');
    const sumHost=$('ledger-live-summary');
    if(sumHost&&data.summary){
-    const s=data.summary,fmt=v=>'৳'+(Number(v||0)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const s=data.summary,fmt=v=>'৳ '+(Number(v||0)/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
     sumHost.replaceChildren();
     const cards=[
      [t('মোট ডিপোজিট (D1)','Total Deposits'),fmt(s.totalDeposits)],
@@ -32,6 +32,7 @@ export function createLedgerAdmin({api,t,isActive}){
      [t('অপেক্ষমাণ ডিপোজিট','Pending Deposits'),String(s.pendingDeposits)+' · '+t('ব্যাংক: ','Bank: ')+String(s.pendingBankReceipts)],
     ];
     for(const [k,v] of cards){const c=document.createElement('div');c.className='sum-card';c.append(el('small',k),el('strong',v));sumHost.append(c);}
+    const strip=$('admin-summary-strip');if(strip){strip.replaceChildren(...cards.map(([k,v])=>{const c=document.createElement('div');c.className='sum-card';c.append(el('small',k),el('strong',v));return c;}));}
    }
    $('ledger-channels').replaceChildren(...data.providers.map(p=>{
     const visible=!!p.enabled&&['personal','agent'].includes(p.account_type),row=el('article','');row.className='channel-row';
@@ -469,7 +470,10 @@ export function createLedgerAdmin({api,t,isActive}){
   const buttons=list.map(([label,cls,text,run])=>{const b=el('button',label);b.type='button';b.className=cls;b.onclick=()=>{for(const x of buttons)x.disabled=true;card.querySelector('.arb-confirm')?.remove();arbConfirm(card,buttons,text,run);};wrap.append(b);return b;});
   card.append(wrap);
  }
- async function arbDo(fn,okText){try{await fn();$('arb-status').textContent=okText;await loadArb();await load(undefined,true);}catch(e){$('arb-status').textContent=t('পরিবর্তন হয়নি। তালিকা রিফ্রেশ করে যাচাই করুন।','Not changed. Refresh the list and check.');await loadArb();}}
+ async function arbDo(fn,okText){try{await fn();$('arb-status').textContent=okText;arbToast(okText);await loadArb();await load(undefined,true);}catch(e){const m=t('পরিবর্তন হয়নি। তালিকা রিফ্রেশ করে যাচাই করুন।','Not changed. Refresh the list and check.');$('arb-status').textContent=m;arbToast(m,true);await loadArb();}}
+ function arbStatusLabel(row){if(row.status==='completed')return row.kind==='deposit'||row.kind==='bank_deposit'?t('অনুমোদিত','Approved'):t('সম্পন্ন','Completed');return labels[row.status]||row.status;}
+ function arbToast(text,bad=false){document.querySelector('.arb-toast')?.remove();const n=el('div',text);n.className='arb-toast'+(bad?' bad':'');n.setAttribute('role','status');document.body.append(n);setTimeout(()=>n.remove(),5000);}
+ function arbWho(row){return (row.user_name||t('ব্যবহারকারী','User'))+' ('+(row.user_phone||'')+')';}
  function arbOrderCard(row,actionable){
   const card=el('article','');card.className='arb-card';card.dataset.arbId=row.id;
   const head=el('div','');head.className='arb-card-head';
@@ -479,11 +483,11 @@ export function createLedgerAdmin({api,t,isActive}){
   card.append(arbRow(t('মাধ্যম','Method'),providerNames[row.provider]||row.provider));
   if(row.kind==='deposit'){card.append(arbRow(t('প্রেরক নম্বর','Sender number'),row.sender));card.append(arbRow(t('ট্রানজেকশন আইডি','Transaction ID'),row.trx));}
   else{card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));if(row.fee)card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee)));}
-  card.append(arbRow(t('স্ট্যাটাস','Status'),labels[row.status]||row.status));
+  {const line=arbRow(t('স্ট্যাটাস','Status'),'');const badge=line.querySelector('b');badge.textContent=arbStatusLabel(row);badge.className='arb-badge '+row.status;card.append(line);}
   card.append(arbRow(t('সময়','Time'),arbWhen(row.created)));
   if(actionable&&row.kind==='deposit'&&row.status==='pending')arbActions(card,[
-   [t('অ্যাপ্রুভ','Approve'),'arb-approve',(arbTaka(row.amount)+' '+t('অনুমোদন করে ওয়ালেটে যোগ করবেন?','will be approved and credited to the wallet. Continue?')),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'approve',amount:row.amount,confirmed:true}),t('অনুমোদিত — ব্যালেন্সে যোগ হয়েছে।','Approved — credited to balance.'))],
-   [t('বাতিল / ডিক্লাইন','Decline'),'arb-decline',t('এই ডিপোজিট অনুরোধ বাতিল করবেন?','Decline this deposit request?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'reject',amount:row.amount,confirmed:true}),t('অনুরোধ বাতিল হয়েছে।','Request declined.'))]
+   [t('অ্যাপ্রুভ করুন (টাকা যোগ হবে)','Approve (credit wallet)'),'arb-approve',(arbTaka(row.amount)+' '+t('অনুমোদন করে ওয়ালেটে যোগ করবেন?','will be approved and credited to the wallet. Continue?')),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'approve',amount:row.amount,confirmed:true}),arbTaka(row.amount)+' '+t('সফলভাবে ','successfully credited to ')+arbWho(row)+t('-এর অ্যাকাউন্টে যোগ হয়েছে',' '))],
+   [t('বাতিল করুন','Reject'),'arb-decline',t('এই ডিপোজিট অনুরোধ বাতিল করবেন?','Decline this deposit request?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'reject',amount:row.amount,confirmed:true}),t('অনুরোধ বাতিল হয়েছে।','Request declined.'))]
   ]);
   if(actionable&&['external','recharge'].includes(row.kind)&&['pending','processing'].includes(row.status))arbActions(card,[
    [t('বাতিল / ফেরত','Decline / Refund'),'arb-decline',arbTaka(row.amount)+' '+t('ফেরত দিয়ে অনুরোধ বাতিল করবেন?','will be refunded and the request declined. Continue?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'refund',amount:row.amount,confirmed:true}),t('ফেরত দেওয়া হয়েছে।','Refunded.'))]
@@ -497,11 +501,11 @@ export function createLedgerAdmin({api,t,isActive}){
   card.append(arbRow(t('ব্যবহারকারী','User'),(r.user_name||t('নাম নেই','No name'))+' · '+(r.user_phone||'')));
   card.append(arbRow(t('মাধ্যম','Method'),(r.bank_name||'')+' ('+r.currency+' '+showMoney(r.amount_minor)+')'));
   card.append(arbRow(t('ট্রান্সফার রেফারেন্স','Transfer reference'),r.transfer_ref));
-  card.append(arbRow(t('স্ট্যাটাস','Status'),r.status));
+  {const line=arbRow(t('স্ট্যাটাস','Status'),'');const badge=line.querySelector('b');badge.textContent=r.status==='approved'||r.status==='settled'?t('অনুমোদিত','Approved'):r.status==='pending'?t('অপেক্ষমাণ','Pending'):r.status==='rejected'?t('বাতিল','Rejected'):r.status;badge.className='arb-badge '+(r.status==='approved'||r.status==='settled'?'completed':r.status);card.append(line);}
   card.append(arbRow(t('সময়','Time'),arbWhen(r.created)));
   if(actionable&&r.status==='pending')arbActions(card,[
-   [t('অ্যাপ্রুভ','Approve'),'arb-approve',arbTaka(r.bdt_paisa)+' '+t('অনুমোদন করবেন?','will be approved. Continue?'),()=>arbDo(()=>api('ledger-bank-review',{id:r.id,decision:'approve'}),t('ব্যাংক ডিপোজিট অনুমোদিত।','Bank deposit approved.'))],
-   [t('বাতিল / ডিক্লাইন','Decline'),'arb-decline',t('এই ব্যাংক ডিপোজিট বাতিল করবেন?','Decline this bank deposit?'),()=>arbDo(()=>api('ledger-bank-review',{id:r.id,decision:'reject'}),t('বাতিল হয়েছে।','Declined.'))]
+   [t('অ্যাপ্রুভ করুন (টাকা যোগ হবে)','Approve (credit wallet)'),'arb-approve',arbTaka(r.bdt_paisa)+' '+t('অনুমোদন করবেন?','will be approved. Continue?'),()=>arbDo(()=>api('ledger-bank-review',{id:r.id,decision:'approve'}),arbTaka(r.bdt_paisa)+' '+t('সফলভাবে ','successfully credited to ')+arbWho(r)+t('-এর অ্যাকাউন্টে যোগ হয়েছে',' '))],
+   [t('বাতিল করুন','Reject'),'arb-decline',t('এই ব্যাংক ডিপোজিট বাতিল করবেন?','Decline this bank deposit?'),()=>arbDo(()=>api('ledger-bank-review',{id:r.id,decision:'reject'}),t('বাতিল হয়েছে।','Declined.'))]
   ]);
   if(actionable&&r.status==='approved')arbActions(card,[
    [t('সেটেলমেন্ট নিশ্চিত','Confirm settlement'),'arb-approve',t('মূল মালিকের কাছে হস্তান্তর নিশ্চিত?','Confirm owner settlement?'),()=>arbDo(()=>api('ledger-bank-review',{id:r.id,decision:'settle'}),t('সেটেল হয়েছে।','Settled.'))]
@@ -513,6 +517,7 @@ export function createLedgerAdmin({api,t,isActive}){
   if(host.querySelector('.arb-confirm'))return; // don't wipe an open inline confirm
   host.replaceChildren();
   for(const b of document.querySelectorAll('[data-arb-tab]'))b.setAttribute('aria-selected',String(b.dataset.arbTab===arb.tab));
+  document.body.classList.toggle('arb-settings-open',arb.tab==='channels');
   const d=arb.data;
   const deps=d.pending.filter(o=>o.kind==='deposit').map(o=>({at:o.created,node:()=>arbOrderCard(o,true)}))
    .concat(d.bankReceipts.filter(r=>r.status==='pending').map(r=>({at:r.created,node:()=>arbBankCard(r,true)}))).sort((a,b)=>b.at-a.at);

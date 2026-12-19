@@ -125,6 +125,12 @@ await call('wallet-order',{...deposit,nonce:randomUUID()},bb,409);
 // Admin verifies & approves real deposit -> NOW balance credits 10000!
 await call('ledger-action',{id:d.id,decision:'approve',reference:'LOCAL1234',amount:10000,confirmed:true},owner,200);
 assert.equal((await call('wallet-state',{},aa)).balance,10000);
+// 1-tap approval of a ৳10.00 deposit (1000 paisa) credits exactly ৳10.00 — never ৳1,000.
+const dTen=await call('wallet-order',{...deposit,trx:'TEN10TAKA',amount:1000,nonce:randomUUID()},aa);
+assert.equal(dTen.status,'pending');assert.equal((await call('wallet-state',{},aa)).balance,10000);
+await call('ledger-action',{id:dTen.id,decision:'approve',amount:1000,confirmed:true},owner,200);
+assert.equal((await call('wallet-state',{},aa)).balance,11000);
+assert((await call('ledger-queue',{},owner)).all.some(x=>x.id===dTen.id&&x.status==='completed'&&x.amount===1000));
 // Already approved order cannot be re-approved
 await call('ledger-action',{id:d.id,decision:'approve',reference:'LOCAL1234',amount:10000,confirmed:true},owner,409);
 assert((await call('ledger-list',{},owner)).orders.some(x=>x.id===d.id&&x.status==='completed'));
@@ -146,7 +152,7 @@ await call('wallet-order',{...transfer,nonce:nonces[index],amount:100},aa,409);
 assert.equal((await call('wallet-receipt',{id:receipt.id},bb)).receipt.id,receipt.id);
 await call('wallet-receipt',{id:receipt.id},easy.cookie,404);
 assert((await call('ledger-list',{},owner)).orders.some(x=>x.id===receipt.id));
-assert.equal((await call('wallet-state',{},aa)).balance,1000);
+assert.equal((await call('wallet-state',{},aa)).balance,2000);
 assert.equal((await call('wallet-state',{},bb)).balance,9000);
 const history=await call('wallet-history',{},bb);
 assert.equal(history.total,3);assert.equal(history.completed,3);assert.equal(history.rows.filter(row=>row.kind==='incoming').length,3);
@@ -183,8 +189,8 @@ console.log('Per-country international exchange rate save/read, validation and a
 
 // Unified D1 transaction history totals (deposits, withdrawals, balance)
 const histA=await call('wallet-history',{},aa);
-assert.equal(histA.summary.totalDeposits,10000);
-assert.equal(histA.summary.balance,1000);
+assert.equal(histA.summary.totalDeposits,11000);
+assert.equal(histA.summary.balance,2000);
 const histB=await call('wallet-history',{},bb);
 assert.equal(histB.summary.totalWithdrawals,6000);
 assert.equal(histB.summary.totalFees,250);
@@ -252,7 +258,7 @@ assert.equal(lockedRes.pinIsSixDigit,true);
 await call('wallet-pin-unlock',{pin:'000000'},aa,403);
 const unlocked=await call('wallet-pin-unlock',{pin:password},aa);
 assert.equal(unlocked.unlocked,true);
-assert.equal((await call('wallet-state',{},aa)).balance,1000);
+assert.equal((await call('wallet-state',{},aa)).balance,2000);
 
 // Change PIN in Profile (verify current PIN -> set new 6-digit numeric PIN -> old PIN rejected, new PIN works)
 await call('wallet-pin-change',{currentPin:'000000',newPin:'654321',confirmPin:'654321'},aa,403);

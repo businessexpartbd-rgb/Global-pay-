@@ -2,7 +2,7 @@ self.addEventListener("install", (event) =>
   event.waitUntil(self.skipWaiting()),
 );
 self.addEventListener("activate", (event) =>
-  event.waitUntil(self.clients.claim()),
+  event.waitUntil(Promise.all([self.clients.claim(), caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))])),
 );
 self.addEventListener("fetch", (event) => {
   // Pass-through fetch handler ensures Android/Chrome PWA installability.
@@ -50,7 +50,7 @@ async function pending() {
         ? "New registration: " + latestNotif.title + (latestNotif.detail ? " (" + latestNotif.detail + ")" : "")
         : "নতুন রেজিস্ট্রেশন: " + latestNotif.title + (latestNotif.detail ? " (" + latestNotif.detail + ")" : "");
     } else if (latestNotif.amount) {
-      const amt = Number(latestNotif.amount).toLocaleString(en ? "en" : "bn");
+      const amt = (Number(latestNotif.amount) / 100).toLocaleString(en ? "en-BD" : "bn-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       body = en
         ? "New " + latestNotif.kind + " · ৳" + amt + " (" + latestNotif.title + ")"
         : "নতুন লেনদেন (" + latestNotif.kind + ") · ৳" + amt + " (" + latestNotif.title + ")";

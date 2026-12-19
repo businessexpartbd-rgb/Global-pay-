@@ -124,14 +124,16 @@ Astro.response.headers.set(
         <span>Global Pay · {t('অ্যাডমিন', 'Admin')}</span>
       </div>
       <div class="admin-top-actions">
-        <button type="button" id="lock-btn" class="btn-chip">{t('ক্যালকুলেটর', 'Calculator')}</button>
+        <span id="top-unread" class="badge">0</span>
+        <button type="button" id="lock-btn" class="btn-chip">{t('লক', 'Lock')}</button>
+        <button type="button" id="top-logout" class="btn-chip">{t('লগআউট', 'Log out')}</button>
         <a class="btn-chip" href={en ? '?lang=bn' : '?lang=en'}>{en ? 'বাংলা' : 'English'}</a>
       </div>
     </div>
 
     <p id="status" role="status"></p>
 
-    <div class="hero">
+    <div class="hero" hidden>
       <small>Global Pay · {t('লাইভ অ্যাডমিন প্যানেল', 'Live Admin Panel')}</small>
       <h1>{t('ওয়ালেট কার্যক্রম ও নোটিফিকেশন', 'Wallet Activity & Notifications')}</h1>
       <div class="hero-row">
@@ -140,14 +142,15 @@ Astro.response.headers.set(
       </div>
     </div>
 
+    <div id="admin-summary-strip" class="admin-summary-strip" aria-live="polite"></div>
     <!-- Top review board: pending deposits/withdrawals, all transactions, numbers & banks (D1 globalpay_db) -->
     <section id="admin-review-board" class="arb">
       <div class="arb-head"><h2>{t('অপেক্ষমাণ অনুরোধ ও লেনদেন','Pending requests & transactions')}</h2><button type="button" id="arb-refresh">{t('রিফ্রেশ','Refresh')}</button></div>
       <div class="arb-tabs" role="tablist">
-        <button type="button" role="tab" data-arb-tab="deposits" aria-selected="true">{t('ডিপোজিট অনুরোধ','Deposit requests')} <span class="arb-count" id="arb-count-deposits">0</span></button>
-        <button type="button" role="tab" data-arb-tab="withdrawals" aria-selected="false">{t('ক্যাশ আউট / উইথড্র','Cash Out / Withdraw')} <span class="arb-count" id="arb-count-withdrawals">0</span></button>
+        <button type="button" role="tab" data-arb-tab="deposits" aria-selected="true">{t('অপেক্ষমাণ ডিপোজিট','Pending deposits')} <span class="arb-count" id="arb-count-deposits">0</span></button>
+        <button type="button" role="tab" data-arb-tab="withdrawals" aria-selected="false">{t('ক্যাশ আউট','Cash Out')} <span class="arb-count" id="arb-count-withdrawals">0</span></button>
         <button type="button" role="tab" data-arb-tab="all" aria-selected="false">{t('সব লেনদেন হিস্ট্রি','All transactions')}</button>
-        <button type="button" role="tab" data-arb-tab="channels" aria-selected="false">{t('নম্বর ও ব্যাংক','Numbers & Banks')}</button>
+        <button type="button" role="tab" data-arb-tab="channels" aria-selected="false">{t('নম্বর, ব্যাংক ও সেটিংস','Numbers, Banks & Settings')}</button>
       </div>
       <p id="arb-status" role="status" aria-live="polite"></p>
       <div id="arb-list" class="arb-list" aria-live="polite"></div>
@@ -488,6 +491,32 @@ body :is(input,select,textarea){font-size:16px}
 <style is:global>
 body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<style is:global>
+#panel .hero[hidden]{display:none}
+.admin-summary-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch}
+.admin-summary-strip .sum-card{flex:0 0 auto;min-width:118px;background:#fff;border:1px solid #f0d3e1;border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.admin-summary-strip .sum-card small{color:#6b4a5c;font-size:12px}
+.admin-summary-strip .sum-card strong{color:#42152e;font-size:16px}
+#top-unread{background:#c20e5e;color:#fff;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700}
+#panel .arb-actions{display:flex;gap:8px}
+#panel .arb-actions button.arb-approve{flex:1;background:#0f9d58!important;color:#fff!important;font-weight:800;min-height:46px;margin:0}
+#panel .arb-actions button.arb-decline{flex:1;background:#d93025!important;color:#fff!important;font-weight:800;min-height:46px;margin:0}
+#panel .arb-tabs button[aria-selected="true"]{background:#c20e5e!important;color:#fff!important}
+.arb-badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.arb-badge.completed{background:#e3f6ea;color:#0f7a3d}.arb-badge.pending,.arb-badge.processing{background:#fff3d6;color:#8a5a00}.arb-badge.rejected,.arb-badge.refunded{background:#fde5e3;color:#b3261e}
+.arb-toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;background:#0f7a3d;color:#fff;border-radius:14px;padding:14px 16px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.2);text-align:center}
+.arb-toast.bad{background:#b3261e}
+body.arb-settings-open #admin-review-board .arb-list{display:none}
+body:not(.arb-settings-open) #panel > main > :is(nav.admin-quicknav,details,section):not(#admin-review-board):not(#live-notifs){display:none}
+body:not(.arb-settings-open) #panel > main > div:not(.admin-topbar):not(.admin-summary-strip):not(.hero){display:none}
+</style>
+<style is:global>
+#panel .admin-topbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap}
+#panel .admin-brand{white-space:nowrap;font-size:15px;display:flex;align-items:center;gap:6px}
+#panel .admin-top-actions{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+#panel .admin-top-actions .btn-chip{margin:0;padding:8px 10px;min-height:36px;font-size:13px;white-space:nowrap}
+#panel .arb-actions button.arb-approve,#panel .arb-actions button.arb-decline{font-size:14px;padding:10px 6px;line-height:1.25}
 </style>
 </html>
 

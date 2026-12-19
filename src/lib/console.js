@@ -690,6 +690,7 @@ async function feed(older = false) {
       number((data.unread || 0) + (data.notifUnread || 0)) +
       t("টি অপঠিত", " unread");
     renderNotifications(data.notifications, data.notifUnread);
+    if ($("top-unread")) $("top-unread").textContent = number((data.unread || 0) + (data.notifUnread || 0));
     renderOwner(data.owner);
 
     $("stats").replaceChildren();
@@ -712,7 +713,7 @@ async function feed(older = false) {
         title = node(
           "div",
           (labels[row.kind] || row.kind) +
-            (row.amount ? " · ৳ " + number(row.amount) : ""),
+            (row.amount ? " · ৳ " + (row.actor === "ledger" ? taka(row.amount) : number(row.amount)) : ""),
         );
       title.append(
         node(
@@ -953,6 +954,7 @@ $('bill-admin-biller-form').onsubmit=async e=>{
  try{await api('ledger-bill-biller',{id:f.id.value,category:f.category.value,name:f.name.value,logoUrl:f.logoUrl.value,paymentNumber:f.paymentNumber.value.trim(),enabled:f.enabled.checked});await refreshBillAdmin()}catch{billAdminStatus.textContent=t('বিলার সংরক্ষণ হয়নি।','Could not save biller.')}
 };
 
+if ($("top-logout")) $("top-logout").onclick = () => $("logout").click();
 /* ====== Logout & Push Subscription ====== */
 for (const action of ["logout", "revoke"])
   $(action).onclick = async () => {
