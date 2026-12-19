@@ -328,3 +328,52 @@ html[lang^="bn"] :is(.quick-item,.app-suggestion strong,.app-feature-tile strong
   .header{backdrop-filter:none;-webkit-backdrop-filter:none}
   .promo-rail,.service-grid{overscroll-behavior-x:auto}
 }
+
+/* Main website below-hero offer banner slider (7 optimized WebP banners) + website-style centered offer modal. */
+.gp-site-offers{width:100%;max-width:100%;min-width:0;overflow:visible}
+.gp-site-offer-stage{position:relative;width:min(960px,100%);max-width:100%;margin-inline:auto}
+.gp-site-offer-viewport{position:relative;width:100%;aspect-ratio:960/347;overflow:hidden;border-radius:22px;background:#fff;box-shadow:0 14px 38px #7a10401f,0 2px 8px #7a104014;touch-action:pan-y;-webkit-tap-highlight-color:transparent;isolation:isolate}
+.gp-site-offer-track{display:flex;width:100%;height:100%;align-items:stretch;will-change:transform}
+.gp-site-offer-slide{flex:0 0 100%;width:100%;height:100%;min-width:0;display:grid;place-items:center;padding:0;margin:0;border:0;background:#fff;cursor:pointer;line-height:0;border-radius:22px;overflow:hidden}
+.gp-site-offer-slide img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;pointer-events:none;-webkit-user-drag:none;user-select:none}
+.gp-site-offer-slide:focus-visible{outline:3px solid #a70055;outline-offset:-3px}
+.gp-site-offer-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:44px;height:44px;border-radius:50%;border:1px solid #f0c5d9;background:#ffffffee;color:#b60e57;font-size:30px;line-height:1;display:grid;place-items:center;padding:0 0 3px;cursor:pointer;box-shadow:0 6px 18px #43112d26;transition:background .18s,transform .18s}
+.gp-site-offer-arrow:hover{background:#fff0f6}
+.gp-site-offer-prev{left:-22px}
+.gp-site-offer-next{right:-22px}
+.gp-site-offer-arrow:focus-visible,.gp-site-offer-dots button:focus-visible{outline:3px solid #a70055;outline-offset:2px}
+.gp-site-offer-dots{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:12px}
+.gp-site-offer-dots button{display:grid;place-items:center;background:transparent;border:0;width:30px;height:30px;padding:0;border-radius:8px;cursor:pointer}
+.gp-site-offer-dots button:before{content:"";border-radius:20px;background:#d98aae;width:10px;height:10px;transition:width .25s,background .25s}
+.gp-site-offer-dots button[aria-current="true"]:before{background:#e2136e;width:26px}
+@media(max-width:1060px){.gp-site-offer-prev{left:-14px}.gp-site-offer-next{right:-14px}}
+@media(max-width:780px){.gp-site-offer-viewport,.gp-site-offer-slide{border-radius:16px}.gp-site-offer-arrow{display:none}.gp-site-offer-dots{margin-top:8px}.gp-site-offer-dots button{width:26px;height:26px}}
+
+/* Website-style centered showcase modal (distinct from the wallet bottom sheet). */
+.gp-site-offer-modal{width:min(680px,calc(100vw - 32px));max-width:680px;max-height:min(90dvh,900px);margin:auto;padding:0;border:0;border-radius:24px;background:#fff;color:#1e293b;overflow:hidden auto;overscroll-behavior:contain;box-shadow:0 30px 80px #2a061c66,0 4px 14px #2a061c33}
+.gp-site-offer-modal::backdrop{background:#1b0b1bcc;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.gp-site-offer-modal[open]{animation:gp-site-offer-in .28s cubic-bezier(.2,.8,.3,1.1)}
+.gp-site-offer-modal[open]::backdrop{animation:gp-site-offer-fade .25s ease-out}
+@keyframes gp-site-offer-in{from{opacity:0;transform:scale(.92) translateY(12px)}to{opacity:1;transform:none}}
+@keyframes gp-site-offer-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.gp-site-offer-modal[open],.gp-site-offer-modal[open]::backdrop{animation:none}}
+.gp-site-offer-card{display:flex;flex-direction:column}
+.gp-site-offer-media{position:relative;background:linear-gradient(135deg,#fff1f8,#ffe4f0);line-height:0}
+.gp-site-offer-media img{display:block;width:100%;height:auto;max-width:100%}
+.gp-site-offer-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:1px solid #ffffffcc;background:#ffffffee;color:#831145;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px #43112d40;padding:0}
+.gp-site-offer-x:hover{background:#fff0f6}
+.gp-site-offer-x:focus-visible,.gp-site-offer-dismiss:focus-visible{outline:3px solid #a70055;outline-offset:2px}
+.gp-site-offer-body{padding:22px 28px 26px;display:flex;flex-direction:column;gap:14px}
+.gp-site-offer-badge{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#e2136e,#b60e57);color:#fff;font-size:12.5px;font-weight:700;letter-spacing:.2px}
+.gp-site-offer-badge:before{content:"★";font-size:11px;color:#ffd84d}
+.gp-site-offer-title{margin:0;font-size:clamp(20px,2.4vw,26px);line-height:1.4;color:#831145}
+.gp-site-offer-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.gp-site-offer-chips li{padding:6px 12px;border-radius:999px;border:1px solid #f1c9db;background:#fff5fa;color:#9c1355;font-size:14px;font-weight:700}
+.gp-site-offer-terms{padding:14px 16px;border-radius:14px;background:#faf6f8;border:1px solid #f3e1ea}
+.gp-site-offer-terms h3{margin:0 0 6px;font-size:15px;color:#641039}
+.gp-site-offer-details{margin:0;color:#334155;line-height:1.75;font-size:15px}
+.gp-site-offer-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:4px}
+.gp-site-offer-actions .gp-site-offer-cta{margin-top:0;flex:1 1 240px}
+.gp-site-offer-dismiss{flex:0 0 auto;min-height:46px;padding:12px 22px;border-radius:10px;border:1px solid #e9bfd2;background:#fff;color:#831145;font-weight:700;cursor:pointer}
+.gp-site-offer-dismiss:hover{background:#fff0f6}
+@media(max-width:540px){.gp-site-offer-modal{width:calc(100vw - 28px);max-height:88dvh;border-radius:20px}.gp-site-offer-body{padding:16px 16px 18px;gap:12px}.gp-site-offer-title{font-size:19px}.gp-site-offer-chips li{font-size:13px;padding:5px 10px}.gp-site-offer-details{font-size:14px}.gp-site-offer-x{top:8px;right:8px;width:36px;height:36px}.gp-site-offer-actions{flex-direction:column;align-items:stretch}.gp-site-offer-actions .gp-site-offer-cta{flex-basis:auto}.gp-site-offer-dismiss{width:100%}}
