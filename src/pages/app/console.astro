@@ -832,7 +832,7 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 
 .bank-logo-preview-card{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e8c9d8;border-radius:14px;background:#fff;margin:4px 0}
 .bank-logo-btn{position:relative;flex:none;width:56px;height:56px;padding:0;border:2px solid #d91c6e;border-radius:14px;background:#fff;cursor:pointer;overflow:hidden;display:grid;place-items:center}
-.bank-logo-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.bank-logo-btn img{width:100%;height:100%;object-fit:contain;background:#fff;padding:4px;box-sizing:border-box;display:block}
 .bank-logo-btn .logo-edit-tag{position:absolute;bottom:0;left:0;right:0;background:rgba(17,24,39,.78);color:#fff;font-size:9px;font-weight:700;line-height:1.4;text-align:center}
 .bank-preview-meta{min-width:0;display:grid;gap:3px}
 .bank-preview-meta strong{font-size:15px;color:#3d102a;overflow-wrap:anywhere}
@@ -853,7 +853,7 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 .bank-logo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;max-height:46vh;overflow-y:auto;padding:4px}
 .bank-logo-option{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:1.5px solid #ecd6e2;border-radius:12px;background:#fff;cursor:pointer;text-align:center}
 .bank-logo-option:hover,.bank-logo-option.is-selected{border-color:#b70b57;background:#fff2f8}
-.bank-logo-option img{width:44px;height:44px;border-radius:10px;object-fit:cover}
+.bank-logo-option img{width:54px;height:54px;border-radius:10px;object-fit:contain;background:#fff;padding:4px;border:1px solid #e2e8f0;box-sizing:border-box}
 .bank-logo-option span{font-size:11px;font-weight:600;color:#351828;line-height:1.25}
 .gp-privacy-veil{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(10,14,24,.95);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);color:#fff;padding:24px;text-align:center}
 .gp-privacy-veil[hidden]{display:none!important}
