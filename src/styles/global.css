@@ -312,3 +312,19 @@ html[lang^="bn"] :is(.quick-item,.app-suggestion strong,.app-feature-tile strong
 .footer-bottom>.wa-share{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 .footer-bottom>.wa-share:hover{transform:translateY(calc(-50% - 2px))}
 @media(max-width:390px){.footer-bottom{padding-inline:36px}.footer-regulatory{font-size:10px}.footer-copyright{font-size:11px}.footer-bottom>.wa-share{width:30px;height:30px}.footer-bottom>.wa-share img{width:24px;height:24px}}
+
+/* Low-resource browser optimizations: keep native scrolling and avoid costly effects when requested. */
+@media(prefers-reduced-motion:reduce){
+  :root{scroll-behavior:auto}
+  .hero-slide{animation:none}
+  .header{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media(prefers-reduced-data:reduce){
+  :root{scroll-behavior:auto}
+  .header{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .hero-slide{animation:none}
+}
+@media(hover:none) and (pointer:coarse){
+  .header{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .promo-rail,.service-grid{overscroll-behavior-x:auto}
+}
