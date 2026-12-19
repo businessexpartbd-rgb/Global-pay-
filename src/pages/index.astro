@@ -27,6 +27,13 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 <meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content={t(site.title)}/><meta name="twitter:description" content={t(site.description)}/><meta name="twitter:image" content="https://globalpay.agency/global-pay-og.png?v=20261217"/>
 
 
+<style>
+/* Marketing hero: service-specific SVG illustration, preserving existing slider structure. */
+.hero-service-art .hero-service-icon{display:grid;place-items:center;width:clamp(160px,21vw,250px);aspect-ratio:1;border:2px solid #ffffffa8;border-radius:32%;background:linear-gradient(145deg,#fff,#ffe4f0);box-shadow:0 20px 45px #810c4630;transform:rotate(-7deg)}
+.hero-service-art .hero-service-icon svg{width:55%;height:55%;color:#c20e5e;stroke-width:1.45;transform:rotate(7deg)}
+@media(max-width:780px){.hero-service-art{min-height:220px}.hero-service-art .hero-service-icon{width:160px}}
+@media(max-width:540px){.hero-service-art{min-height:160px}.hero-service-art .hero-service-icon{width:128px}}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">{l('মূল কনটেন্টে যান','Skip to content')}</a>
@@ -47,9 +54,9 @@ const appLabel = l('অ্যাপের তথ্য','App details');
         <h1>{t(slide.title)}<br/><span>{t(slide.accent)}</span></h1><p>{t(slide.detail)}</p>
         <div class="actions"><a class="button" href={appHref}>{appLabel}<Icon name="arrow"/></a><a class="button secondary" href="#services">{l('সেবাসমূহ জানুন','Explore services')}</a></div>
       </div>
-      <div class={'hero-art art-'+slide.visual} aria-hidden="true">
+      <div class={'hero-art art-'+slide.visual+(('serviceSlide' in slide && slide.serviceSlide)?' hero-service-art':'')} aria-hidden="true">
         <div class="art-orbit"></div>
-        {slide.visual==='wallet' ? <div class="phone"><div class="phone-head"><span>Global Pay</span><Icon name="wallet"/></div><small>{l('নমুনা ওয়ালেট','Sample wallet')}</small><div class="balance"><span>{l('ব্যালেন্স','Balance')}</span><strong>৳ 0.00</strong><span>{l('শুধু প্রিভিউ','Preview only')}</span></div><div class="phone-tools">{site.services.slice(0,4).map(s=><div><Icon name={s.id}/><small>{t(s.name)}</small></div>)}</div><div class="phone-row"><Icon name="history"/><div>{l('লেনদেনের ইতিহাস','Transaction history')}<small>{l('কোনো লেনদেন নেই','No transactions')}</small></div></div></div> : slide.visual==='history' ? <div class="mock-panel"><div class="mock-heading"><Icon name="history"/><span>{l('নমুনা ড্যাশবোর্ড','Dashboard preview')}</span></div>{[site.services[0],site.services[1],site.services[2]].map(s=><div class="mock-row"><Icon name={s.id}/><span>{t(s.name)}</span><strong>৳ 0</strong></div>)}<div class="mock-chart"><i></i><i></i><i></i><i></i><i></i></div><small>{l('কাল্পনিক ইন্টারফেস, প্রকৃত হিসাব নয়','Illustrative interface, not actual records')}</small></div> : <div class="mock-panel future-panel"><div class="mock-heading"><Icon name="shield"/>{l('আর্থিক পরিকল্পনা','Financial planning')}</div>{site.services.slice(6,9).map(s=><div class="mock-row"><Icon name={s.id}/><span>{t(s.name)}</span><small>{l('পরিকল্পিত','Planned')}</small></div>)}</div>}
+        {'serviceSlide' in slide && slide.serviceSlide ? <div class="hero-service-icon"><Icon name={slide.visual}/></div> : slide.visual==='wallet' ? <div class="phone"><div class="phone-head"><span>Global Pay</span><Icon name="wallet"/></div><small>{l('নমুনা ওয়ালেট','Sample wallet')}</small><div class="balance"><span>{l('ব্যালেন্স','Balance')}</span><strong>৳ 0.00</strong><span>{l('শুধু প্রিভিউ','Preview only')}</span></div><div class="phone-tools">{site.services.slice(0,4).map(s=><div><Icon name={s.id}/><small>{t(s.name)}</small></div>)}</div><div class="phone-row"><Icon name="history"/><div>{l('লেনদেনের ইতিহাস','Transaction history')}<small>{l('কোনো লেনদেন নেই','No transactions')}</small></div></div></div> : slide.visual==='history' ? <div class="mock-panel"><div class="mock-heading"><Icon name="history"/><span>{l('নমুনা ড্যাশবোর্ড','Dashboard preview')}</span></div>{[site.services[0],site.services[1],site.services[2]].map(s=><div class="mock-row"><Icon name={s.id}/><span>{t(s.name)}</span><strong>৳ 0</strong></div>)}<div class="mock-chart"><i></i><i></i><i></i><i></i><i></i></div><small>{l('কাল্পনিক ইন্টারফেস, প্রকৃত হিসাব নয়','Illustrative interface, not actual records')}</small></div> : <div class="mock-panel future-panel"><div class="mock-heading"><Icon name="shield"/>{l('আর্থিক পরিকল্পনা','Financial planning')}</div>{site.services.slice(6,9).map(s=><div class="mock-row"><Icon name={s.id}/><span>{t(s.name)}</span><small>{l('পরিকল্পিত','Planned')}</small></div>)}</div>}
         <div class="art-chip"><Icon name={slide.visual}/>{l('অ্যাপ প্রিভিউ','App preview')}</div>
       </div>
     </article>)}
@@ -211,7 +218,7 @@ const pause=document.querySelector<HTMLButtonElement>('#pause');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let index=0, paused=reduced.matches, hover=false, reading=false, timer:number|undefined;
 const show=(n:number)=>{index=(n+slides.length)%slides.length;slides.forEach((s,i)=>s.hidden=i!==index);dots.forEach((d,i)=>d.setAttribute('aria-current',String(i===index)));};
-const restart=()=>{window.clearInterval(timer);if(!paused&&!hover&&!reading&&!document.hidden)timer=window.setInterval(()=>show(index+1),7000);};
+const restart=()=>{window.clearInterval(timer);if(!paused&&!hover&&!reading&&!document.hidden)timer=window.setInterval(()=>show(index+1),3000);};
 dots.forEach((dot, i) => dot.addEventListener('keydown', event => {
   const keys: Record<string,number> = {
     ArrowLeft: (i + dots.length - 1) % dots.length,
