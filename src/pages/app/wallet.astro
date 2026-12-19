@@ -5,6 +5,7 @@ import "../../styles/wallet-dashboard.css";
 import Icon from "../../components/Icon.astro";
 import WalletArt from "../../components/WalletArt.astro";
 import PasswordField from "../../components/WalletPasswordField.astro";
+import WalletPinBoxes from "../../components/WalletPinBoxes.astro";
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string,english:string)=>en?english:bn
 Astro.response.headers.set('Cache-Control','private, no-store')
@@ -72,7 +73,16 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 </section>
 <div id="wallet-panel" hidden>
 <section id="manual-wallet-messages" aria-label="Wallet notifications" style="padding:12px;margin:12px;border:1px solid #ddd;border-radius:12px" hidden><h3>{t("অ্যাডমিন বার্তা ও ক্রেডিট","Admin messages and credits")}</h3><div id="manual-wallet-message-list"></div></section>
-<div class="wallet-topbar" id="dashboard-identity">
+<div class="wallet-topbar unified-village-header" id="dashboard-identity">
+ <div class="gp-hdr-backdrop" aria-hidden="true">
+  <svg class="gp-hdr-scene" viewBox="0 0 390 140" preserveAspectRatio="none" focusable="false">
+   <defs><linearGradient id="wd-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2136e"/><stop offset=".55" stop-color="#eb2d7f"/><stop offset="1" stop-color="#f468a5"/></linearGradient></defs>
+   <rect width="390" height="140" fill="url(#wd-sky)"/>
+   <path fill="#f77fb1" opacity=".75" d="M0 86c24-10 44-13 64-7 18-11 40-12 58-2 22-10 44-9 62 1 24-11 48-10 68 0 20-9 44-10 64-1 22-9 46-8 74 3v60H0z"/>
+   <path fill="#ec4f97" opacity=".75" d="M0 98c28-8 52-9 76-2 24-9 50-9 72 0 26-8 52-7 76 1 22-7 48-8 72-1 24-8 50-7 72 1 8-2 15-2 22-1v44H0z"/>
+   <path fill="#dc3484" d="M0 112c44-5 86-4 126 2 38 5 74 4 112-1 48-6 98-6 152-1v30H0z"/>
+  </svg>
+ </div>
  <div class="dash-identity">
   <button class="dash-profile" id="open-profile" type="button" aria-label={t('আমার প্রোফাইল','My profile')}><img id="header-avatar" src="/images/customer-avatar.svg" alt="" width="56" height="56"/></button>
   <div class="dash-account"><button id="header-name" class="dash-name" type="button" aria-label={t('আমার প্রোফাইল','My profile')}>{t('আমার ওয়ালেট','My wallet')}</button>
@@ -83,18 +93,22 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
  </div>
 </div>
 <div id="dashboard-home">
-<section class="dash-actions">
-<h2>{t('লেনদেন করুন','Make a transaction')}</h2>
+<section class="dash-actions unified-home-card">
 <div class="choices">
-{[['internal','send',t('টাকা পাঠান','Send money')],['recharge','mobile',t('মোবাইল রিচার্জ','Mobile recharge')],['external','withdraw',t('বাহ্যিক ট্রান্সফার','External transfer')]].map(([mode,icon,label])=><button data-mode={mode} type="button"><span class="service-symbol"><Icon name={icon}/></span><span>{label}</span></button>)}
-<button id="open-international-transfer" type="button"><span class="service-symbol"><Icon name="internationalTransfer"/></span><span>{t('আন্তর্জাতিক ট্রান্সফার','International Transfer')}</span></button>
-<button data-mode="deposit" type="button"><span class="service-symbol"><Icon name="deposit"/></span><span>{t('অ্যাড মানি','Add money')}</span></button>
-<button id="open-bill-pay" type="button"><span class="service-symbol"><Icon name="bill"/></span><span>{t('বিল পে','Bill Pay')}</span></button>
+<button data-mode="deposit" type="button"><span class="service-symbol"><Icon name="deposit"/></span><span>{t('অ্যাড মানি','Add Money')}</span></button>
+<button data-mode="internal" type="button"><span class="service-symbol"><Icon name="send"/></span><span>{t('টাকা পাঠান','Send Money')}</span></button>
+<button data-mode="external" type="button"><span class="service-symbol"><Icon name="withdraw"/></span><span>{t('ক্যাশ আউট','Cash Out')}</span></button>
+<button id="open-international-transfer" type="button"><span class="service-symbol"><Icon name="internationalTransfer"/></span><span>{t('আন্তর্জাতিক লেনদেন','International Transfer')}</span></button>
+<button data-mode="recharge" type="button"><span class="service-symbol"><Icon name="mobile"/></span><span>{t('মোবাইল রিচার্জ','Mobile Recharge')}</span></button>
+<button id="open-bill-pay" type="button"><span class="service-symbol"><Icon name="bill"/></span><span>{t('বিল পে','Pay Bill')}</span></button>
 <button id="dashboard-payment" type="button"><span class="service-symbol"><Icon name="qr"/></span><span>{t('পেমেন্ট','Payment')}</span></button>
+<button id="open-loan-tile" type="button"><span class="service-symbol"><Icon name="bank"/></span><span>{t('ঋণ','Loans')}</span></button>
 </div>
-<details class="dash-more"><summary>{t('আরও সেবা','More services')}</summary><div class="choices disabled-services">
-{[['withdraw',t('ক্যাশ আউট','Cash out')],['shield',t('বীমা','Insurance')],['bank',t('পে লেটার','Pay later')]].map(([icon,label])=><div><span class="service-symbol"><Icon name={icon}/></span><span>{label}</span><small>{t('এখনো চালু হয়নি','Not available')}</small></div>)}
-<div><span class="service-symbol"><Icon name="savings"/></span><span>{t('সঞ্চয়','Savings')}</span><small>{t('এখনো চালু হয়নি','Not available')}</small></div>
+<details class="dash-more"><summary class="unified-home-more-btn">{t('আরও দেখুন','See more')}</summary><div class="choices disabled-services" style="margin-top:8px">
+<div><span class="service-symbol"><Icon name="savings"/></span><span>{t('সঞ্চয়','Savings')}</span><small>{t('শীঘ্রই আসছে','Coming soon')}</small></div>
+<div><span class="service-symbol"><Icon name="shield"/></span><span>{t('বীমা','Insurance')}</span><small>{t('শীঘ্রই আসছে','Coming soon')}</small></div>
+<div><span class="service-symbol"><Icon name="users"/></span><span>{t('রেফারেল','Referral')}</span><small>{t('অফার ট্যাবে','In Offers')}</small></div>
+<div><span class="service-symbol"><Icon name="history"/></span><span>{t('হিসাব','History')}</span><small>{t('নিচের ট্যাবে','Bottom tab')}</small></div>
 </div></details>
 <section id="international-transfer-section" hidden style="padding:16px;border:1px solid #e8dbe2;border-radius:14px;margin:12px 0">
 <h2>{t('বিদেশ থেকে টাকা যোগ করুন','Add money from abroad')}</h2>
@@ -111,9 +125,11 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <label id="international-amount-label">{t('পাঠানো অর্থের পরিমাণ','Amount sent')}<input name="amount" type="number" min="0.01" step="0.01" required/></label>
 <div id="international-conversion" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0" aria-live="polite"><div style="padding:12px;border:1px solid #eee;border-radius:12px"><small id="international-origin-label"></small><strong id="international-origin-value" style="display:block">—</strong></div><div style="padding:12px;border:1px solid #eee;border-radius:12px"><small>🇧🇩 BDT</small><strong id="international-bdt-value" style="display:block">—</strong></div></div>
 <p id="international-quote" aria-live="polite"></p>
-<label>{t('ব্যাংক ট্রান্সফার রেফারেন্স','Bank transfer reference')}<input name="reference" minlength="5" maxlength="100" autocomplete="off" required/></label>
-<PasswordField id="intl-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm')} name="pin" autocomplete="off" pin={true} en={en}/>
-<button type="submit">{t('ট্রান্সফার যাচাইয়ের অনুরোধ','Submit transfer for verification')}</button>
+<label>{t('ব্যাংক ট্রান্সফার রেফারেন্স (ঐচ্ছিক)','Bank transfer reference (optional)')}<input name="reference" maxlength="100" autocomplete="off" placeholder={t('থাকলে দিন, না দিলেও চলবে','Optional transfer ref')}/></label>
+<p class="anti-fake-notice">{t('অ্যাডমিন প্যানেলে প্রকৃত ব্যাংক অর্থপ্রাপ্তি যাচাই ও অনুমোদন সম্পন্ন হলেই ব্যালেন্সে টাকা যোগ হবে — ভুয়া তথ্য গ্রহণযোগ্য নয়।','Balance is credited ONLY after Admin verifies real bank funds — fake submissions are rejected.')}</p>
+<WalletPinBoxes id="intl-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন (বিকাশ স্টাইল)','6-digit PIN to confirm (bKash style)')} name="pin" en={en} biometricButtonId="intl-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/>
+<div class="wallet-captcha tx-captcha" data-captcha-action="wallet-bank-submit"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
+<button type="submit" class="auth-primary">{t('ট্রান্সফার যাচাইয়ের অনুরোধ','Submit transfer for verification')}</button>
 </form>
 </div>
 <p id="international-transfer-status" role="status"></p>
@@ -134,8 +150,9 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
  <p class="bill-steps">{t('ধাপ ১: ক্যাটাগরি → ধাপ ২: বিলার → ধাপ ৩: বিল নম্বর ও পরিমাণ → ধাপ ৪: যাচাই করে অনুরোধ','Step 1: Category → Step 2: Biller → Step 3: Account & amount → Step 4: Review & request')}</p>
 <label>{t('বিল/মিটার/গ্রাহক নম্বর','Bill, meter or account number')}<input name="account" required minlength="4" maxlength="80"/></label>
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" required/></label>
-<PasswordField id="bill-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm')} name="pin" autocomplete="off" pin={true} en={en}/>
-<button type="submit">{t('বিল পরিশোধের অনুরোধ দিন','Submit bill payment request')}</button>
+<WalletPinBoxes id="bill-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm')} name="pin" en={en} biometricButtonId="bill-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/>
+<div class="wallet-captcha tx-captcha" data-captcha-action="wallet-bill-submit"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
+<button type="submit" class="auth-primary">{t('বিল পরিশোধের অনুরোধ দিন','Submit bill payment request')}</button>
 </form>
 <p id="bill-pay-status" role="status"></p><h3>{t('বিলের ইতিহাস','Bill history')}</h3><div id="bill-pay-history"></div>
 <button id="bill-pay-close" type="button">{t('বন্ধ করুন','Close')}</button>
@@ -143,13 +160,15 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <form id="order" hidden>
 <h2 id="order-title"></h2>
 <div id="provider-box"><label>{t('মাধ্যম','Provider')}<select id="provider" name="provider"></select></label><div id="provider-logo"></div><p id="provider-type" class="small" hidden></p></div>
-<div id="deposit-box" hidden><label>{t('পেমেন্ট নম্বর','Payment number')}<input id="payment-number" readonly/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button><p>{t('প্রদর্শিত নম্বরে অনুমোদিত পেমেন্ট পদ্ধতিতে টাকা পাঠিয়ে তথ্য দিন। যাচাই না হওয়া পর্যন্ত ব্যালেন্স যোগ হবে না।','Pay using the authorized method to the displayed number, then submit details. Balance is credited only after verification.')}</p><label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric"/></label><label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off"/></label></div>
+<div id="deposit-box" hidden><label>{t('পেমেন্ট নম্বর','Payment number')}<input id="payment-number" readonly/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button><p class="anti-fake-notice">{t('প্রদর্শিত নম্বরে টাকা পাঠিয়ে আপনার প্রেরক নম্বর ও পরিমাণ দিন। অ্যাডমিন যাচাই ও অনুমোদন সম্পন্ন হলেই ব্যালেন্সে টাকা যোগ হবে — কোনো ভুয়া তথ্য গ্রহণযোগ্য নয়।','Send money to the displayed number and enter your sender number and amount. Balance is credited ONLY after Admin verification — fake entries are never accepted.')}</p><label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" placeholder="01XXXXXXXXX"/></label><label>{t('ট্রানজাকশন আইডি (ঐচ্ছিক)','Transaction ID (optional)')}<input name="trx" maxlength="40" autocomplete="off" placeholder={t('থাকলে দিন, না দিলেও চলবে','Optional TrxID')}/></label></div>
 <label id="destination-box"><span id="destination-label"></span><input name="destination" maxlength="36" autocomplete="off"/></label>
 <label id="plan-box" hidden>{t('সংযোগ','Connection')}<select name="plan"><option value="prepaid">{t('প্রিপেইড','Prepaid')}</option><option value="postpaid">{t('পোস্টপেইড','Postpaid')}</option></select></label>
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step="0.01" inputmode="decimal" required/></label>
 <div id="transfer-check" hidden><button id="recipient-lookup" type="button">{t('প্রাপক যাচাই করুন','Verify recipient')}</button><p id="recipient-preview" role="status"></p></div>
-<div id="order-pin-box"><PasswordField id="order-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন (শুধুমাত্র নাম্বার)','6-digit PIN to confirm transaction (numbers only)')} name="pin" autocomplete="off" pin={true} en={en}/></div>
-<p id="order-hint"></p><button type="submit">{t('অনুরোধ নিশ্চিত করুন','Confirm request')}</button>
+<div id="order-fee-box" class="tx-fee-box" hidden aria-live="polite"></div>
+<div id="order-pin-box"><WalletPinBoxes id="order-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন (বিকাশ স্টাইল)','6-digit PIN to confirm transaction (bKash style)')} name="pin" en={en} biometricButtonId="order-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/></div>
+<div class="wallet-captcha tx-captcha" data-captcha-action="wallet-order"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
+<p id="order-hint"></p><button type="submit" class="auth-primary">{t('অনুরোধ নিশ্চিত করুন','Confirm request')}</button>
 </form>
 <article id="order-receipt" hidden><h3>{t('লেনদেনের রসিদ','Transaction receipt')}</h3><p id="receipt-text"></p><button id="receipt-copy" type="button">{t('রসিদ কপি করুন','Copy receipt')}</button></article>
 </section>
@@ -197,7 +216,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <p id="recovery-state" class="small"></p>
 <form id="recovery-email-form"><label>{t('রিকভারি ইমেইল','Recovery email')}<input type="email" name="email" autocomplete="email" maxlength="254" inputmode="email" placeholder="you@example.com" required/></label><PasswordField id="wallet-password-9" label={t('বর্তমান পিন','Current PIN')} name="password" autocomplete="current-password" flexible={true} en={en}/><button class="auth-secondary" id="recovery-email-save">{t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email')}</button></form>
 <button type="button" id="link-phone">{t('মোবাইল নম্বর যাচাই করুন','Verify mobile number')}</button>
-<form id="passkey-form" hidden><PasswordField id="wallet-password-10" label={t('পিন নিশ্চিত করুন','Confirm PIN')} name="password" autocomplete="current-password" flexible={true} en={en}/><button class="auth-primary" name="intent" value="add">{t('Passkey যুক্ত করুন','Add passkey')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব Passkey বাতিল করুন','Remove all passkeys')}</button><p class="small">{t('সমর্থিত ডিভাইসে ফিঙ্গারপ্রিন্ট, ফেস বা ডিভাইস PIN ব্যবহার করুন।','Use fingerprint, face or device PIN on supported devices.')}</p></form>
+<div id="passkey-card" class="profile-bio-card"><h3 style="margin:0 0 6px;font-size:16px">{t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক নিরাপত্তা','Fingerprint / Biometric Security')}<span id="passkey-status-badge" class="profile-bio-badge is-inactive">{t('সেট করা নেই','Not set')}</span></h3><p class="small" style="margin:0 0 10px">{t('একবার সেট করলে ওয়ালেট আনলক ও লেনদেন নিশ্চিত করতে ফিঙ্গারপ্রিন্ট বা ফেস আনলক ব্যবহার করতে পারবেন — যেকোনো সময় ৬ সংখ্যার পিনও কাজ করবে।','Once enabled, unlock your wallet and confirm transactions with Fingerprint or Face ID — your 6-digit PIN always works as fallback.')}</p><form id="passkey-form" hidden><PasswordField id="wallet-password-10" label={t('নিশ্চিত করতে বর্তমান ৬ সংখ্যার পিন দিন','Enter current 6-digit PIN to confirm')} name="password" autocomplete="current-password" flexible={true} en={en}/><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="auth-primary" name="intent" value="add">{t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক সেট করুন','Set up Fingerprint / Biometric')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব ফিঙ্গারপ্রিন্ট বাতিল করুন','Remove all biometrics')}</button></div></form></div>
 </section>
 <section><button id="wallet-logout">{t('লগআউট','Sign out')}</button><button id="wallet-revoke">{t('সব ডিভাইস থেকে লগআউট','Sign out all devices')}</button></section>
 </div>
@@ -220,7 +239,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
     <p id="pin-lock-user" class="pin-lock-user"></p>
     <p class="small pin-lock-sub">{t('নিরাপত্তার জন্য ৫ মিনিট নিষ্ক্রিয় থাকায় ওয়ালেট লক হয়েছে। আপনার ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Locked after 5 minutes of inactivity for your security. Enter your 6-digit PIN to unlock.')}</p>
     <form id="pin-unlock-form">
-      <PasswordField id="pin-unlock-input" label={t('৬ সংখ্যার পিন','6-digit PIN')} name="pin" autocomplete="current-password" flexible={true} en={en}/>
+      <WalletPinBoxes id="pin-unlock-input" label={t('৬ সংখ্যার পিন দিন','Enter 6-digit PIN')} name="pin" en={en} biometricButtonId="pin-lock-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন','Unlock with Fingerprint')}/>
       <div id="pin-upgrade-fields" hidden>
         <p class="small">{t('এখন থেকে সব লেনদেনের জন্য ৬ সংখ্যার শুধু নাম্বার পিন সেট করুন:','Set your 6-digit numeric PIN for all future transactions:')}</p>
         <PasswordField id="pin-upgrade-new" label={t('নতুন ৬ সংখ্যার পিন','New 6-digit PIN')} name="newPin" autocomplete="new-password" pin={true} en={en}/>

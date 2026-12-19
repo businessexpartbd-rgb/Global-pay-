@@ -167,3 +167,45 @@ body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-loading .b
 .gp-privacy-veil-card p{margin:0;font-size:13px;opacity:.85}
 .gp-privacy-blurred .gp-sensitive,.gp-privacy-blurred #pin-lock-overlay,.gp-privacy-blurred #auth-view{filter:blur(24px)!important}
 @media print{.gp-sensitive,#pin-lock-overlay,#auth-view,#pin-change-form{display:none!important;visibility:hidden!important}}
+
+/* Unified Home + bKash 6-Box PIN + Biometric + Fee Breakdown */
+#wallet-panel button,#wallet-panel .dash-nav *,#wallet-panel .choices *,#wallet-panel .wallet-topbar *,.gp-pin-boxes-wrap *,.gp-pin-boxes-head{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.wallet-topbar.unified-village-header{position:relative;overflow:hidden;border-radius:0 0 22px 22px;padding:14px 16px 18px;margin:-12px -12px 14px;background:linear-gradient(180deg,#e2136e 0%,#eb2d7f 58%,#f468a5 100%);border-bottom:none;box-shadow:0 6px 20px rgba(226,19,110,.22)}
+.wallet-topbar.unified-village-header .gp-hdr-backdrop{position:absolute;inset:0;pointer-events:none;z-index:0}
+.wallet-topbar.unified-village-header .gp-hdr-scene{width:100%;height:100%;display:block}
+.wallet-topbar.unified-village-header .dash-identity{position:relative;z-index:1}
+body.wallet-signed-in .wallet-topbar.unified-village-header .dash-balance #balance-toggle{background:#fff;color:#e2136e;border:none;border-radius:999px;padding:4px 12px 4px 5px;min-height:36px;box-shadow:0 2px 8px rgba(130,10,62,.18)}
+body.wallet-signed-in .wallet-topbar.unified-village-header .dash-balance #balance-toggle strong{color:#e2136e;font-weight:700}
+body.wallet-signed-in .wallet-topbar.unified-village-header .dash-balance .balance-eye{background:#e2136e;color:#fff;border-radius:50%;width:26px;height:26px;font-size:16px}
+.unified-home-card{background:#fff;border:1px solid #f0dbe6;border-radius:18px;padding:14px 10px 10px;margin-bottom:12px;box-shadow:0 4px 16px rgba(45,15,35,.04)}
+.unified-home-more-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:fit-content;margin:10px auto 2px;padding:6px 16px;min-height:34px;border-radius:999px;background:#fff0f6;color:#c20e5e;border:1px solid #f5bfd6;font-size:13px;font-weight:700}
+.unified-section-title{font-size:15px;font-weight:700;color:#251c36;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between}
+.unified-shortcuts-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.unified-shortcut-btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:14px;background:#fff;border:1px solid #f0dbe6;color:#251c36;font-size:12px;font-weight:600;margin:0}
+.unified-shortcut-btn svg{width:24px;height:24px;color:#e2136e}
+
+/* bKash-style 6-box segmented PIN */
+.gp-pin-boxes-wrap{margin:12px 0;padding:12px;border:1.5px solid #f2c6da;border-radius:14px;background:#fff9fc}
+.gp-pin-boxes-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.gp-pin-boxes-head label{font-size:13.5px;font-weight:700;color:#3b1630;margin:0}
+.gp-pin-eye{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;min-height:30px;margin:0;border-radius:999px;background:#fff;color:#b50d56;border:1px solid #e7b5cc;font-size:12px;font-weight:600}
+.gp-pin-boxes-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-width:340px;margin:0 auto}
+.gp-pin-box{width:100%;height:48px;padding:0;margin:0;text-align:center;font-size:22px;font-weight:700;color:#1f1629;background:#fff;border:2px solid #e3c2d3;border-radius:12px;outline:none;transition:border-color .15s ease,box-shadow .15s ease,transform .1s ease;-webkit-appearance:none;appearance:none}
+.gp-pin-box:focus{border-color:#e2136e;box-shadow:0 0 0 3px rgba(226,19,110,.16);transform:translateY(-1px)}
+.gp-pin-box.is-filled{border-color:#b50d56;background:#fff0f6}
+.gp-biometric-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;min-height:44px;padding:9px 14px;border-radius:12px;background:#fff;color:#a3094b;border:1.5px solid #e2136e;font-size:14px;font-weight:700;cursor:pointer}
+.gp-biometric-btn:hover,.gp-biometric-btn:active{background:#fff0f6}
+.gp-biometric-btn.is-verified{background:#d1fae5;color:#065f46;border-color:#10b981}
+
+/* Real Fee Breakdown + Anti-Fake Notice + Compact Tx Turnstile */
+.tx-fee-box{padding:10px 12px;border-radius:12px;margin:8px 0 10px;font-size:13.5px;line-height:1.5;border:1px solid #f0d3e0;background:#fff7fb;color:#2b1627}
+.tx-fee-box.is-free{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;font-weight:600}
+.tx-fee-box.is-warning{background:#fef2f2;border-color:#fecaca;color:#991b1b;font-weight:600}
+.tx-fee-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tx-fee-row.is-total{border-top:1px dashed #e5b8ce;margin-top:5px;padding-top:5px;font-weight:700;font-size:14.5px;color:#a3094b}
+.anti-fake-notice{padding:10px 12px;border-radius:11px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:13px;line-height:1.45;margin:8px 0}
+.tx-captcha{margin:10px 0;padding:8px 10px;border:1px solid #f0dbe6;border-radius:12px;background:#fff}
+.profile-bio-card{padding:14px;border:1.5px solid #f0cde0;border-radius:14px;background:#fff9fc;margin-bottom:12px}
+.profile-bio-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;margin-left:6px}
+.profile-bio-badge.is-active{background:#d1fae5;color:#065f46}
+.profile-bio-badge.is-inactive{background:#f3e8ee;color:#5e4656}

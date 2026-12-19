@@ -17,6 +17,8 @@ const accountTypes=['personal','agent'];
 const sessionCookie = '__Host-gp-wallet';
 const lifetime = 30 * 86400;
 const mode = env => env.GP_WALLET_MODE === 'manual';
+export const CASHOUT_FEE_RATE = 0.05; // 5% real server-enforced Cash Out fee
+export const calcCashoutFee = amount => Math.round(amount * CASHOUT_FEE_RATE);
 function maskPhone(p){
  if(!p||typeof p!=='string')return '';
  const clean=p.replace(/^\+88/,'');
@@ -26,7 +28,7 @@ export async function customerLedger(c) {
  const {b,env,sql,db,cookies,now,reply,digest,random,limited,push}=c;
  const a=b.action;
  if (!mode(env)) return reply(503,{code:'not_enabled'});
- // Turnstile runs ONLY on auth actions (login/signup/recover), NEVER on transactions or PIN unlock.
+ // Enforce Cloudflare Turnstile on auth AND every transaction action.
  if(protectedAction(a)){
    const check=await validateTurnstile(env,c.request,a,b.turnstileToken);
    if(check)return reply(check.status,{code:check.code});
@@ -35,7 +37,7 @@ export async function customerLedger(c) {
  const user=await sql('SELECT s.uid,s.pin_unlocked_at,u.pin_is_six_digit FROM gp_wallet_sessions s JOIN gp_wallet_users u ON u.id=s.uid WHERE s.hash=? AND s.expires>?',token,now).first();
  const setCookie=(value)=>cookies.set(sessionCookie,value,{secure:true,httpOnly:true,sameSite:'lax',path:'/',maxAge:value?lifetime:0});
  if(a==='wallet-register')return reply(410,{code:'phone_required'});
- // Unauthenticated or PIN-lock-exempt auth actions
+ // Unauthenticated or PIN-lock-exempt auth/passkey actions
  if(a!=='wallet-login' && (a.startsWith('wallet-otp-') || a.startsWith('wallet-passkey-') || ['wallet-signup','wallet-phone-login','wallet-easy-signup','wallet-recover-start','wallet-recover-reset','wallet-pin-unlock','wallet-pin-lock'].includes(a)))return walletAuth({...c,user,token});
  if(a==='wallet-login'){
    if(!uuid(b.id)||typeof b.password!=='string'||!b.password)return reply(400);
@@ -54,14 +56,16 @@ export async function customerLedger(c) {
  }
  // bKash-style 5-minute server-side PIN lock enforcement (keeps session logged in, never logs out)
  if(now - Number(user.pin_unlocked_at||0) > PIN_LOCK_MS){
-   const [prof,disp]=await db.batch([
+   const [prof,disp,pk]=await db.batch([
      sql('SELECT name,phone FROM gp_wallet_profiles WHERE uid=?',uid),
      sql('SELECT display_name,avatar FROM gp_wallet_display WHERE uid=?',uid),
+     sql('SELECT count(*) AS n FROM gp_wallet_passkeys WHERE uid=?',uid),
    ]);
    const p=prof.results[0]||{},d=disp.results[0]||{};
    return reply(423,{
      code:'pin_locked',
      pinIsSixDigit:Boolean(user.pin_is_six_digit),
+     passkeyCount:Number(pk.results[0]?.n||0),
      profile:{
        name:(d.display_name||p.name||'').trim(),
        phoneMasked:maskPhone(p.phone),
@@ -86,7 +90,7 @@ export async function customerLedger(c) {
  }
  if(a==='wallet-receipt'){
    if(!uuid(b.id))return reply(400);
-   const row=await sql("SELECT id,kind,provider,destination,amount,status,created,destination_type FROM gp_wallet_order_state WHERE id=? AND (uid=? OR (kind='internal' AND destination=?))",b.id,uid,uid).first();
+   const row=await sql("SELECT id,kind,provider,destination,amount,fee,status,created,destination_type FROM gp_wallet_order_state WHERE id=? AND (uid=? OR (kind='internal' AND destination=?))",b.id,uid,uid).first();
    return row?reply(200,{receipt:row}):reply(404);
  }
  if(a==='wallet-loan-eligibility'){
@@ -96,11 +100,11 @@ export async function customerLedger(c) {
    const limit=eligible?Math.floor(volume/5):0;
    return reply(200,{count,volume,eligible,limit,termMonths:3,ratePercent:20,disbursementEnabled:false});
  }
- const verifyPin=()=>verifyTransactionPin(c,uid,b.pin??b.password);
+ const verifyPin=()=>verifyTransactionPin(c,uid,b.pin??b.password,b.biometricToken);
  if(['wallet-bank-rates','wallet-bank-history','wallet-bank-submit'].includes(a))return customerBank({b,sql,uid,now,reply,limited,verifyPin});
  if(a==='wallet-international-banks'){
-   const rows=await sql("SELECT id,country,bank_name,account_type,beneficiary,account_number,routing_number,iban,swift,branch,instructions,logo_url,logo_key,logo_data,currency FROM gp_wallet_international_banks WHERE enabled=1 ORDER BY CASE WHEN country='BD' THEN 0 ELSE 1 END,country,bank_name").all();
-   return reply(200,{banks:rows.results,automaticCredit:true});
+   const rows=await sql("SELECT id,country,bank_name,account_type,beneficiary,account_number,routing_number,iban,swift,branch,instructions,logo_url,logo_key,logo_data,currency FROM gp_wallet_international_banks WHERE enabled=1 AND deleted=0 ORDER BY CASE WHEN country='BD' THEN 0 ELSE 1 END,country,bank_name").all();
+   return reply(200,{banks:rows.results,automaticCredit:false});
  }
  if(['wallet-bill-catalog','wallet-bill-submit'].includes(a))return billCustomer({b,sql,uid,now,reply,verifyPin});
  if(a==='wallet-referral-code'){
@@ -130,12 +134,13 @@ export async function customerLedger(c) {
  }
  if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply});
  if(a==='wallet-state'){
-   const [balance,reserved,orders,incoming,providers]=await db.batch([
+   const [balance,reserved,orders,incoming,providers,pk]=await db.batch([
      sql('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS amount','user:'+uid),
-     sql("SELECT coalesce(sum(amount),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
-     sql('SELECT id,kind,provider,destination,amount,status,created FROM gp_wallet_order_state WHERE uid=? ORDER BY seq DESC LIMIT 50',uid),
+     sql("SELECT coalesce(sum(amount+fee),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
+     sql('SELECT id,kind,provider,destination,amount,fee,status,created FROM gp_wallet_order_state WHERE uid=? ORDER BY seq DESC LIMIT 50',uid),
      sql("SELECT o.id,o.amount,o.created FROM gp_wallet_orders o WHERE kind='internal' AND destination=? ORDER BY seq DESC LIMIT 50",uid),
-     sql("SELECT provider,destination,account_type FROM gp_wallet_channels WHERE enabled=1 AND account_type IN ('personal','agent') ORDER BY provider")
+     sql("SELECT provider,destination,account_type FROM gp_wallet_channels WHERE enabled=1 AND account_type IN ('personal','agent') ORDER BY provider"),
+     sql('SELECT count(*) AS n FROM gp_wallet_passkeys WHERE uid=?',uid),
    ]);
    return reply(200,{
      id:uid,
@@ -145,42 +150,60 @@ export async function customerLedger(c) {
      incoming:incoming.results,
      providers:providers.results,
      pinIsSixDigit:Boolean(user.pin_is_six_digit),
+     passkeyCount:Number(pk.results[0]?.n||0),
      pinLockMs:PIN_LOCK_MS,
      pinExpiresAt:now+PIN_LOCK_MS,
+     cashoutFeeRate:CASHOUT_FEE_RATE,
    });
  }
  if(a!=='wallet-order')return reply(400);
  const {kind,provider,destination,amount,nonce}=b;
  const destination_type=kind==='deposit'?b.accountType:'';
- const sender=b.sender??'',trx=typeof b.trx==='string'?b.trx.trim().toUpperCase():'',plan=b.plan??'';
+ const sender=typeof b.sender==='string'?b.sender.trim():'';
+ const rawTrx=typeof b.trx==='string'?b.trx.trim().toUpperCase():'';
+ const plan=b.plan??'';
  if(!amountOK(amount)||!uuid(nonce))return reply(400);
+ let trx=rawTrx;
+ let fee=0;
  if(kind==='deposit'){
-   if(!accountTypes.includes(destination_type)||!channels.includes(provider)||!phone(destination,provider)||!phone(sender,provider)||!/^[A-Z0-9]{5,40}$/.test(trx)||plan!=='')return reply(400);
+   if(await limited('wallet-deposit:'+uid,15,3600000))return reply(429);
+   if(!accountTypes.includes(destination_type)||!channels.includes(provider)||!phone(destination,provider)||!phone(sender,provider)||plan!=='')return reply(400);
+   // Transaction ID is OPTIONAL; if supplied, enforce strict format & DB uniqueness; if blank, generate deterministic internal tag tied to nonce.
+   if(rawTrx){
+     if(!/^[A-Z0-9]{5,40}$/.test(rawTrx))return reply(400,{code:'invalid_trx'});
+   }else{
+     trx='DEP'+nonce.replace(/-/g,'').slice(0,12).toUpperCase();
+   }
  }else if(kind==='internal'){
-   if(provider!=='globalpay'||!uuid(destination)||destination===uid||sender||trx||plan||b.confirmed!==true||typeof b.recipientName!=='string')return reply(400,{code:'confirmation_required'});
+   // Send Money: 0% fee (free), instant verified-balance transfer, zero overdraft.
+   fee=0;
+   if(provider!=='globalpay'||!uuid(destination)||destination===uid||sender||rawTrx||plan||b.confirmed!==true||typeof b.recipientName!=='string')return reply(400,{code:'confirmation_required'});
    const receiver=await sql('SELECT name FROM gp_wallet_profiles WHERE uid=?',destination).first();
    if(!receiver||receiver.name!==b.recipientName)return reply(409,{code:'recipient_changed'});
  }else if(kind==='external'){
-   if(!channels.includes(provider)||!phone(destination,provider)||sender||trx||plan)return reply(400);
+   // Cash Out: 5% server-enforced fee, atomically debited (amount + fee) from verified D1 balance.
+   if(!channels.includes(provider)||!phone(destination,provider)||sender||rawTrx||plan)return reply(400);
+   fee=calcCashoutFee(amount);
  }else if(kind==='recharge'){
-   if(!networks.includes(provider)||!phone(destination)||!['prepaid','postpaid'].includes(plan)||sender||trx)return reply(400);
+   fee=0;
+   if(!networks.includes(provider)||!phone(destination)||!['prepaid','postpaid'].includes(plan)||sender||rawTrx)return reply(400);
  }else return reply(400);
- // Mandatory 6-digit numeric PIN verification on EVERY transaction (ZERO Turnstile).
+ // Mandatory 6-digit numeric PIN OR verified Biometric/Passkey on EVERY transaction.
  const pinErr=await verifyPin();
  if(pinErr)return reply(pinErr.status,{code:pinErr.code});
- const sameOrder=row=>row&&Object.entries({kind,provider,destination,sender,trx,plan,amount,destination_type}).every(([k,v])=>row[k]===v);
- const result=row=>reply(200,{id:row.id,status:row.status,receipt:{id:row.id,kind:row.kind,provider:row.provider,destination:row.destination,amount:row.amount,status:row.status,created:row.created,destination_type:row.destination_type}});
+ const sameOrder=row=>row&&Object.entries({kind,provider,destination,sender,trx,plan,amount,fee,destination_type}).every(([k,v])=>row[k]===v);
+ const result=row=>reply(200,{id:row.id,status:row.status,fee:row.fee||0,totalDebit:(row.amount||0)+(row.fee||0),receipt:{id:row.id,kind:row.kind,provider:row.provider,destination:row.destination,amount:row.amount,fee:row.fee||0,status:row.status,created:row.created,destination_type:row.destination_type}});
  const previous=await sql('SELECT * FROM gp_wallet_order_state WHERE uid=? AND nonce=?',uid,nonce).first();
  if(previous)return sameOrder(previous)?result(previous):reply(409,{code:'conflict'});
  const id=crypto.randomUUID();
  try {
-   const inserted=await sql(`INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,destination_type)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)
-    ON CONFLICT(uid,nonce) DO NOTHING RETURNING id`,id,uid,nonce,now,kind,provider,destination,sender,trx,plan,amount,destination_type,token,uid,now).first();
+   const inserted=await sql(`INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,fee,destination_type)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)
+    ON CONFLICT(uid,nonce) DO NOTHING RETURNING id`,id,uid,nonce,now,kind,provider,destination,sender,trx,plan,amount,fee,destination_type,token,uid,now).first();
    if(inserted){
-    if(kind==='deposit'){
-     await sql("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,?,?)",id,'approve',trx,'auto-system',now).run();
-    }else if(kind==='external'||kind==='recharge'){
+    // ANTI-FAKE PROTECTION: Deposits NEVER auto-approve — they stay 'pending' until Admin verifies real funds.
+    // Outgoing verified-balance orders (external Cash Out with 5% fee, recharge) settle immediately from real D1 balance.
+    if(kind==='external'||kind==='recharge'){
      const clmRef=('AUTO-CLM-'+id).toUpperCase(),setRef=('AUTO-SET-'+id).toUpperCase();
      await db.batch([
       sql("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,?,?)",id,'claim',clmRef,'auto-system',now),
@@ -210,8 +233,21 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
  if(['ledger-banners','ledger-banner-save','ledger-banner-delete'].includes(a))return ownerBanners({b,sql,hash,now,reply});
  if(a==='ledger-bank-list'){
-   const rows=await sql("SELECT * FROM gp_wallet_international_banks ORDER BY country,bank_name").all();
+   const rows=await sql("SELECT * FROM gp_wallet_international_banks WHERE deleted=0 ORDER BY CASE WHEN country='BD' THEN 0 ELSE 1 END,country,bank_name").all();
    return reply(200,{banks:rows.results});
+ }
+ if(a==='ledger-bank-delete'){
+   if(typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(b.id.trim()))return reply(400);
+   const id=b.id.trim();
+   const isAuthed=await sql(`SELECT 1 AS ok WHERE ${auth}`,hash,now).first();
+   if(!isAuthed)return reply(401);
+   const refCount=await sql('SELECT count(*) AS n FROM gp_bank_receipts WHERE bank_id=?',id).first();
+   if(Number(refCount?.n||0)>0){
+     const r=await sql('UPDATE gp_wallet_international_banks SET enabled=0,deleted=1,updated=? WHERE id=? RETURNING id',now,id).first();
+     return reply(r?200:404,{ok:true,softDeleted:true});
+   }
+   const r=await sql('DELETE FROM gp_wallet_international_banks WHERE id=? RETURNING id',id).first();
+   return reply(r?200:404,{ok:true,softDeleted:false});
  }
  if(a==='ledger-bank-save'){
    const str=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max;
@@ -228,23 +264,51 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
    const routingOK=routingNumber.length<=40&&/^[A-Za-z0-9 -]*$/.test(routingNumber);
    const logoKeyOK=rawLogoKey===''||isValidLogoKey(rawLogoKey);
    const logoDataOK=logoData===''||validImage(logoData,150000,512,512,true);
-   const valid=str(b.id,1,64)&&/^[a-zA-Z0-9_-]+$/.test(b.id.trim())&&BANK_CURRENCIES[b.country]===b.currency&&['savings','current'].includes(accountType)&&str(b.bankName,2,100)&&str(b.beneficiary,2,150)&&str(b.accountNumber,4,80)&&/^[A-Za-z0-9 -]+$/.test(b.accountNumber.trim())&&routingOK&&swiftOK&&iban.length<=250&&branch.length<=250&&instructions.length<=1000&&logoUrl.length<=250&&(!logoUrl||/^https:\/\/[^\s]+$/i.test(logoUrl))&&logoKeyOK&&logoDataOK&&typeof b.enabled==='boolean';
-   if(!valid)return reply(400,{code:'invalid_bank_details'});
    const resolvedLogoKey=rawLogoKey||matchBankLogoKey(b.bankName);
-   const row=await sql(`INSERT INTO gp_wallet_international_banks(id,country,bank_name,account_type,beneficiary,account_number,routing_number,iban,swift,branch,instructions,logo_url,logo_key,logo_data,currency,enabled,updated)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${auth}
-    ON CONFLICT(id) DO UPDATE SET country=excluded.country,bank_name=excluded.bank_name,account_type=excluded.account_type,beneficiary=excluded.beneficiary,account_number=excluded.account_number,routing_number=excluded.routing_number,iban=excluded.iban,swift=excluded.swift,branch=excluded.branch,instructions=excluded.instructions,logo_url=excluded.logo_url,logo_key=excluded.logo_key,logo_data=excluded.logo_data,currency=excluded.currency,enabled=excluded.enabled,updated=excluded.updated RETURNING id`,
-    b.id.trim(),b.country,b.bankName.trim(),accountType,b.beneficiary.trim(),b.accountNumber.trim(),routingNumber,iban,swift,branch,instructions,logoUrl,resolvedLogoKey,logoData,b.currency,b.enabled?1:0,now,hash,now).first();
-   return reply(row?200:401);
+   const rawId=typeof b.id==='string'?b.id.trim():'';
+   const bankId=rawId||(String(b.country||'bd').toLowerCase()+'-'+resolvedLogoKey+'-'+crypto.randomUUID().slice(0,6));
+   const valid=/^[a-zA-Z0-9_-]{1,64}$/.test(bankId)&&BANK_CURRENCIES[b.country]===b.currency&&['savings','current'].includes(accountType)&&str(b.bankName,2,100)&&str(b.beneficiary,2,150)&&str(b.accountNumber,4,80)&&/^[A-Za-z0-9 -]+$/.test(b.accountNumber.trim())&&routingOK&&swiftOK&&iban.length<=250&&branch.length<=250&&instructions.length<=1000&&logoUrl.length<=250&&(!logoUrl||/^https:\/\/[^\s]+$/i.test(logoUrl))&&logoKeyOK&&logoDataOK&&typeof b.enabled==='boolean';
+   if(!valid)return reply(400,{code:'invalid_bank_details'});
+   const row=await sql(`INSERT INTO gp_wallet_international_banks(id,country,bank_name,account_type,beneficiary,account_number,routing_number,iban,swift,branch,instructions,logo_url,logo_key,logo_data,currency,enabled,deleted,updated)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,? WHERE ${auth}
+    ON CONFLICT(id) DO UPDATE SET country=excluded.country,bank_name=excluded.bank_name,account_type=excluded.account_type,beneficiary=excluded.beneficiary,account_number=excluded.account_number,routing_number=excluded.routing_number,iban=excluded.iban,swift=excluded.swift,branch=excluded.branch,instructions=excluded.instructions,logo_url=excluded.logo_url,logo_key=excluded.logo_key,logo_data=excluded.logo_data,currency=excluded.currency,enabled=excluded.enabled,deleted=0,updated=excluded.updated RETURNING id`,
+    bankId,b.country,b.bankName.trim(),accountType,b.beneficiary.trim(),b.accountNumber.trim(),routingNumber,iban,swift,branch,instructions,logoUrl,resolvedLogoKey,logoData,b.currency,b.enabled?1:0,now,hash,now).first();
+   return reply(row?200:401,{id:row?.id||bankId});
  }
  if(a==='ledger-list'){
    const before=Number.isSafeInteger(b.before)?b.before:Number.MAX_SAFE_INTEGER;
-   const [orders,providers,audit]=await db.batch([
-      sql("SELECT s.*, (SELECT reference FROM gp_wallet_actions WHERE order_id=s.id ORDER BY seq DESC LIMIT 1) AS review_ref FROM gp_wallet_order_state s WHERE seq<? ORDER BY seq DESC LIMIT 50",before),
+   const [orders,providers,audit,orderTotals,bankTotals,balTotals]=await db.batch([
+      sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone, (SELECT reference FROM gp_wallet_actions WHERE order_id=s.id ORDER BY seq DESC LIMIT 1) AS review_ref FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE seq<? ORDER BY seq DESC LIMIT 50",before),
       sql('SELECT * FROM gp_wallet_channels ORDER BY provider'),
-      sql('SELECT * FROM gp_wallet_audit ORDER BY seq DESC LIMIT 50')
+      sql('SELECT * FROM gp_wallet_audit ORDER BY seq DESC LIMIT 50'),
+      sql(`SELECT
+        coalesce(sum(CASE WHEN kind='deposit' AND status='completed' THEN amount ELSE 0 END),0) AS deposits,
+        coalesce(sum(CASE WHEN kind='deposit' AND status='pending' THEN 1 ELSE 0 END),0) AS pending_deposits,
+        coalesce(sum(CASE WHEN kind IN ('external','recharge') AND status='completed' THEN amount ELSE 0 END),0) AS withdrawals,
+        coalesce(sum(CASE WHEN kind='external' AND status='completed' THEN fee ELSE 0 END),0) AS total_fees,
+        coalesce(sum(CASE WHEN kind='internal' AND status='completed' THEN amount ELSE 0 END),0) AS internal_volume
+        FROM gp_wallet_order_state`),
+      sql(`SELECT
+        coalesce(sum(CASE WHEN status IN ('approved','settled') THEN bdt_paisa ELSE 0 END),0) AS bank_deposits,
+        coalesce(sum(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) AS pending_banks
+        FROM gp_bank_receipts`),
+      sql("SELECT coalesce(sum(balance),0) AS user_balances FROM gp_wallet_balances WHERE account LIKE 'user:%'"),
    ]);
-   return reply(200,{orders:orders.results,providers:providers.results,audit:audit.results});
+   const ot=orderTotals.results[0]||{},bt=bankTotals.results[0]||{},bl=balTotals.results[0]||{};
+   return reply(200,{
+     orders:orders.results,
+     providers:providers.results,
+     audit:audit.results,
+     summary:{
+       totalDeposits:Number(ot.deposits||0)+Number(bt.bank_deposits||0),
+       totalWithdrawals:Number(ot.withdrawals||0),
+       totalFees:Number(ot.total_fees||0),
+       internalVolume:Number(ot.internal_volume||0),
+       totalUserBalances:Number(bl.user_balances||0),
+       pendingDeposits:Number(ot.pending_deposits||0),
+       pendingBankReceipts:Number(bt.pending_banks||0),
+     }
+   });
  }
  if(a==='ledger-channel'){
    if(!channels.includes(b.provider)||!phone(b.destination,b.provider)||typeof b.enabled!=='boolean'||!accountTypes.includes(b.accountType))return reply(400);
@@ -252,6 +316,11 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
      ON CONFLICT(provider) DO UPDATE SET destination=excluded.destination,enabled=excluded.enabled,changed=excluded.changed,account_type=excluded.account_type RETURNING provider`,
      b.provider,b.destination,b.enabled?1:0,now,b.accountType,hash,now).first();
    return reply(r?200:401);
+ }
+ if(a==='ledger-channel-delete'){
+   if(!channels.includes(b.provider))return reply(400);
+   const r=await sql(`DELETE FROM gp_wallet_channels WHERE provider=? AND ${auth} RETURNING provider`,b.provider,hash,now).first();
+   return reply(r?200:404,{ok:true});
  }
  if(a!=='ledger-action'||!uuid(b.id)||!['approve','reject','claim','settle','refund'].includes(b.decision)||!ref(b.reference))return reply(400);
  if(!amountOK(b.amount)||b.confirmed!==true)return reply(400);

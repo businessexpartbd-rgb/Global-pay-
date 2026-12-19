@@ -1,7 +1,7 @@
 // Never keep authenticated wallet data or replay transactions offline.
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(Promise.all([
-  caches.delete('gp-pwa-shell-v1'),
+  caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))),
   self.clients.claim()
 ])));
 self.addEventListener('fetch', event => {

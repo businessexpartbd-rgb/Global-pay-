@@ -19,15 +19,37 @@ export function createLedgerAdmin({api,t,isActive}){
    const data=await api('ledger-list',{before});if(n!==rev||!isActive())return;
    configured=true;$('ledger-channel-form').hidden=false;
    if(!quiet)note('');
+   const sumHost=$('ledger-live-summary');
+   if(sumHost&&data.summary){
+    const s=data.summary,fmt=v=>'৳'+(Number(v||0)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    sumHost.replaceChildren();
+    const cards=[
+     [t('মোট ডিপোজিট (D1)','Total Deposits'),fmt(s.totalDeposits)],
+     [t('মোট উইথড্র','Total Withdrawals'),fmt(s.totalWithdrawals)],
+     [t('৫% ক্যাশ আউট ফি','5% Cash Out Fees'),fmt(s.totalFees)],
+     [t('সকল ইউজারের ব্যালেন্স','Verified Balances'),fmt(s.totalUserBalances)],
+     [t('অপেক্ষমাণ ডিপোজিট','Pending Deposits'),String(s.pendingDeposits)+' · '+t('ব্যাংক: ','Bank: ')+String(s.pendingBankReceipts)],
+    ];
+    for(const [k,v] of cards){const c=document.createElement('div');c.className='sum-card';c.append(el('small',k),el('strong',v));sumHost.append(c);}
+   }
    $('ledger-channels').replaceChildren(...data.providers.map(p=>{
     const visible=!!p.enabled&&['personal','agent'].includes(p.account_type),row=el('article','');row.className='channel-row';
     row.append(el('strong',(providerNames[p.provider]||p.provider)+' · '+p.destination),
       el('small',visible?t('গ্রাহকের অ্যাড মানিতে প্রকাশিত','Published in customer Add Money'):t('গ্রাহকের অ্যাড মানিতে দৃশ্যমান নয়','Not visible in customer Add Money')),
       el('small',p.account_type==='agent'?'Agent · Cash Out':p.account_type==='personal'?'Personal · Send Money':t('ধরন নির্ধারিত নয়','Account type not set')));
     addProviderIcon(row,p.provider);
+    const acts=document.createElement('div');acts.className='admin-card-actions';
     const copy=el('button',t('নম্বর কপি','Copy number'));copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.destination);note(t('নম্বর কপি হয়েছে।','Number copied.'))}catch{note(t('কপি করা যায়নি।','Could not copy.'))}};
+    const del=el('button',t('মুছুন','Delete'));del.type='button';del.className='btn-danger-delete';
+    del.onclick=async()=>{
+     if(!confirm(t((providerNames[p.provider]||p.provider)+' ('+p.destination+') নম্বরটি মুছে ফেলবেন? এরপর নতুন নম্বর দিতে পারবেন।','Delete '+(providerNames[p.provider]||p.provider)+' ('+p.destination+')? You can add a new number right after.')))return;
+     del.disabled=true;
+     try{await api('ledger-channel-delete',{provider:p.provider});$('ledger-channel-feedback').textContent=t('নম্বরটি মুছে ফেলা হয়েছে। এখন নতুন নম্বর দিন।','Number deleted. You can add a new number now.');await load(undefined,true);}
+     catch{$('ledger-channel-feedback').textContent=t('মুছে ফেলা যায়নি।','Delete failed.');del.disabled=false;}
+    };
+    acts.append(copy,del);
     const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;f.accountType.focus()};
-    row.append(copy,edit);return row;
+    acts.append(edit);row.append(acts);return row;
    }));
    if(!data.providers.length)$('ledger-channels').textContent=t('এখনো কোনো নম্বর সংরক্ষিত নেই।','No recipient number has been saved.');
 
@@ -215,7 +237,102 @@ export function createLedgerAdmin({api,t,isActive}){
  bankForm.elements.accountNumber.addEventListener('input',bankGuidance);
  bankForm.elements.routingNumber.addEventListener('input',bankGuidance);
  bankForm.elements.logoUrl.addEventListener('input',bankGuidance);
+ 
+ // === Bangladesh Bank Dropdown (ALL 25 BD banks with REAL official logos) ===
+ const bdSelect=$('bd-bank-select'),bdSelectWrap=$('bd-bank-select-wrap'),customBankWrap=$('custom-bank-name-wrap');
+ const bdBanks=BANK_LOGOS.filter(b=>b.cat==='bd'&&b.key!=='generic-bank');
+ if(bdSelect){
+  bdSelect.replaceChildren();
+  for(const item of bdBanks){
+   const opt=new Option(document.documentElement.lang==='en'?item.name:(item.bn+' ('+item.name+')'),item.key);
+   bdSelect.append(opt);
+  }
+  bdSelect.append(new Option(t('অন্যান্য ব্যাংক (নিজে লিখুন)','Other bank (type manually)'),'__other__'));
+ }
+ function syncBdBankDropdown(existingName){
+  if(!bdSelect||!bdSelectWrap||!customBankWrap)return;
+  const isBd=bankForm.elements.country.value==='BD';
+  bdSelectWrap.hidden=!isBd;
+  const ibanWrap=$('bank-iban-wrap'),swiftWrap=$('bank-swift-wrap');
+  if(ibanWrap)ibanWrap.hidden=isBd;
+  if(swiftWrap)swiftWrap.hidden=isBd;
+  if(isBd){
+   const matched=existingName?bdBanks.find(b=>b.name.toLowerCase()===existingName.toLowerCase()||b.key===matchBankLogoKey(existingName)):bdBanks.find(b=>b.key===bdSelect.value);
+   if(matched){
+    bdSelect.value=matched.key;
+    bankForm.elements.bankName.value=matched.name;
+    if(!logoManuallyChosen){bankForm.elements.logoKey.value=matched.key;bankForm.elements.logoData.value='';}
+    customBankWrap.hidden=true;
+   }else if(existingName){
+    bdSelect.value='__other__';
+    bankForm.elements.bankName.value=existingName;
+    customBankWrap.hidden=false;
+   }else{
+    bdSelect.value=bdBanks[0]?.key||'islami-bank';
+    bankForm.elements.bankName.value=bdBanks[0]?.name||'Islami Bank Bangladesh';
+    bankForm.elements.logoKey.value=bdBanks[0]?.key||'islami-bank';
+    customBankWrap.hidden=true;
+   }
+  }else{
+   customBankWrap.hidden=false;
+  }
+ }
+ if(bdSelect){
+  bdSelect.addEventListener('change',()=>{
+   logoManuallyChosen=false;
+   if(bdSelect.value==='__other__'){
+    customBankWrap.hidden=false;
+    bankForm.elements.bankName.value='';
+    bankForm.elements.logoKey.value='';
+    bankForm.elements.bankName.focus();
+   }else{
+    const found=bdBanks.find(b=>b.key===bdSelect.value);
+    if(found){
+     customBankWrap.hidden=true;
+     bankForm.elements.bankName.value=found.name;
+     bankForm.elements.logoKey.value=found.key;
+     bankForm.elements.logoData.value='';
+    }
+   }
+   bankGuidance();
+  });
+ }
+ bankForm.elements.country.addEventListener('change',()=>{logoManuallyChosen=false;syncBdBankDropdown('');bankGuidance();});
+ bankForm.elements.beneficiary.addEventListener('input',bankGuidance);
+ if($('international-bank-reset')){
+  $('international-bank-reset').onclick=()=>{
+   bankForm.reset();bankForm.elements.id.value='';bankForm.elements.logoKey.value='';bankForm.elements.logoData.value='';
+   logoManuallyChosen=false;syncBdBankDropdown('');bankGuidance();
+  };
+ }
+ syncBdBankDropdown('');
  bankGuidance();
+
+ // === Live Preview for MFS Payment Numbers (bKash / Nagad / Rocket) ===
+ const chanForm=$('ledger-channel-form'),chanPreview=$('channel-live-preview');
+ function renderChannelLivePreview(){
+  if(!chanForm||!chanPreview)return;
+  const p=chanForm.elements.provider.value||'bkash';
+  const num=(chanForm.elements.destination.value||'01XXXXXXXXX').trim()||'01XXXXXXXXX';
+  const at=chanForm.elements.accountType.value||'personal';
+  const on=chanForm.elements.enabled.checked;
+  chanPreview.replaceChildren();
+  const tag=el('span',t('ওয়ালেট লাইভ প্রিভিউ (গ্রাহক এভাবে দেখবে)','Wallet Live Preview (how customers see it)'));tag.className='admin-live-preview-tag';
+  const row=document.createElement('div');row.className='admin-live-preview-row';
+  const img=document.createElement('img');img.src=providerIcons[p]||'/images/bkash.svg';img.alt=providerNames[p]||p;
+  const info=document.createElement('div');info.style.flex='1';
+  info.append(
+   el('strong',(providerNames[p]||p)+' · '+num),
+   el('div',(at==='agent'?'Agent · Cash Out':'Personal · Send Money')+' · '+(on?t('লাইভ চালু','Live'):t('বন্ধ','Hidden')))
+  );
+  const fakeCopy=el('span',t('কপি','Copy'));fakeCopy.style.cssText='padding:4px 10px;border-radius:8px;background:#fff0f6;color:#a3094b;border:1px solid #e2136e;font-size:12px;font-weight:700';
+  row.append(img,info,fakeCopy);
+  chanPreview.append(tag,row);
+ }
+ if(chanForm){
+  for(const ev of ['input','change'])chanForm.addEventListener(ev,renderChannelLivePreview);
+  renderChannelLivePreview();
+ }
 
  async function loadBanks(){
   if(!isActive())return;
@@ -239,6 +356,7 @@ export function createLedgerAdmin({api,t,isActive}){
     const details=[b.beneficiary,b.account_number,b.routing_number?'Routing: '+b.routing_number:'',b.swift?'SWIFT: '+b.swift:'',b.enabled?t('চালু (লাইভ)','Live'):t('বন্ধ','Disabled')].filter(Boolean).join(' · ');
     body.append(title,el('p',details));
     if(b.instructions)body.append(el('small',b.instructions));
+    const cardActs=document.createElement('div');cardActs.className='admin-card-actions';
     const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';
     edit.onclick=()=>{
      const x=bankForm.elements;
@@ -247,10 +365,19 @@ export function createLedgerAdmin({api,t,isActive}){
       const field=x.namedItem(k);if(field)field.value=v;
      }
      x.enabled.checked=!!b.enabled;
+     syncBdBankDropdown(b.bank_name);
      bankGuidance();
      bankForm.scrollIntoView({behavior:'smooth'});
     };
-    body.append(edit);
+    const delBank=el('button',t('মুছুন','Delete'));delBank.type='button';delBank.className='btn-danger-delete';
+    delBank.onclick=async()=>{
+     if(!confirm(t(b.bank_name+' ('+b.account_number+') মুছে ফেলবেন? এরপর নতুন ব্যাংক অ্যাকাউন্ট যোগ করতে পারবেন।','Delete '+b.bank_name+' ('+b.account_number+')? You can add a new bank account right after.')))return;
+     delBank.disabled=true;
+     try{await api('ledger-bank-delete',{id:b.id});bankStatus.textContent=t('ব্যাংক অ্যাকাউন্ট মুছে ফেলা হয়েছে। এখন নতুন অ্যাকাউন্ট যোগ করতে পারেন।','Bank account deleted. You can add a new one now.');await loadBanks();}
+     catch{bankStatus.textContent=t('ব্যাংক মুছে ফেলা যায়নি।','Could not delete bank.');delBank.disabled=false;}
+    };
+    cardActs.append(edit,delBank);
+    body.append(cardActs);
     row.append(logoBtn,body);
     bankList.append(row);
    }
@@ -262,7 +389,7 @@ export function createLedgerAdmin({api,t,isActive}){
   const x=bankForm.elements,button=$('international-bank-save');button.disabled=true;
   try{
    const resolvedKey=x.logoKey.value.trim()||matchBankLogoKey(x.bankName.value);
-   await api('ledger-bank-save',{
+   const saveRes=await api('ledger-bank-save',{
     id:x.id.value.trim(),country:x.country.value,currency:bankCurrencies[x.country.value],
     bankName:x.bankName.value,accountType:x.accountType.value||'savings',
     beneficiary:x.beneficiary.value,accountNumber:x.accountNumber.value,
@@ -272,8 +399,9 @@ export function createLedgerAdmin({api,t,isActive}){
     enabled:x.enabled.checked
    });
    const verified=await api('ledger-bank-list');
-   const saved=verified.banks.find(b=>b.id===x.id.value.trim());
-   bankStatus.textContent=saved&&saved.account_number===x.accountNumber.value.trim()?t('ব্যাংকের তথ্য ও লোগো সংরক্ষিত এবং ওয়ালেটে লাইভ হয়েছে।','Bank details and logo saved and live in Wallet.'):t('সংরক্ষণের অবস্থা নিশ্চিত হয়নি।','Save could not be confirmed.');
+   const saved=verified.banks.find(b=>b.id===(saveRes.id||x.id.value.trim()));
+   bankStatus.textContent=saved&&saved.account_number===x.accountNumber.value.trim()?t('ব্যাংকের তথ্য ও অরিজিনাল লোগো সংরক্ষিত এবং ওয়ালেটে লাইভ হয়েছে।','Bank details and official logo saved and live in Wallet.'):t('সংরক্ষণের অবস্থা নিশ্চিত হয়নি।','Save could not be confirmed.');
+   if(saved){x.id.value='';}
    await loadBanks();
   }catch{bankStatus.textContent=t('সংরক্ষণ হয়নি। তথ্য ও ডেটাবেস যাচাই করুন।','Save failed. Check details and database.')}
   finally{button.disabled=false}

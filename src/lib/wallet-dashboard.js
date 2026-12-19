@@ -107,13 +107,13 @@ export async function customerDashboard({b,sql,db,uid,token,now,reply}){
     totalsBill,
   ]=await db.batch([
     sql('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS amount','user:'+uid),
-    sql("SELECT coalesce(sum(amount),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
+    sql("SELECT coalesce(sum(amount+fee),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
     sql("SELECT coalesce(sum(amount),0) AS amount FROM gp_bill_orders WHERE uid=? AND status IN ('pending','processing')",uid),
-    sql(`SELECT seq,id,kind,provider,destination,trx AS reference,amount,status,created,
+    sql(`SELECT seq,id,kind,provider,destination,trx AS reference,amount,fee,status,created,
         CASE WHEN kind='deposit' THEN 'credit' ELSE 'debit' END AS direction
         FROM gp_wallet_order_state WHERE uid=? AND seq<?
       UNION ALL
-      SELECT seq,id,'incoming' AS kind,'globalpay' AS provider,'' AS destination,'' AS reference,amount,'completed' AS status,created,'credit' AS direction
+      SELECT seq,id,'incoming' AS kind,'globalpay' AS provider,'' AS destination,'' AS reference,amount,0 AS fee,'completed' AS status,created,'credit' AS direction
         FROM gp_wallet_orders WHERE kind='internal' AND destination=? AND seq<?
       ORDER BY seq DESC LIMIT 100`,uid,before,uid,before),
     sql(`SELECT r.id,'bank_deposit' AS kind,coalesce(k.bank_name,r.country) AS provider,r.currency AS destination,r.transfer_ref AS reference,
@@ -130,6 +130,7 @@ export async function customerDashboard({b,sql,db,uid,token,now,reply}){
     sql(`SELECT
         coalesce(sum(CASE WHEN kind='deposit' AND status='completed' THEN amount ELSE 0 END),0) AS deposits,
         coalesce(sum(CASE WHEN kind IN ('external','recharge') AND status='completed' THEN amount ELSE 0 END),0) AS withdrawals,
+        coalesce(sum(CASE WHEN kind='external' AND status='completed' THEN fee ELSE 0 END),0) AS fees,
         coalesce(sum(CASE WHEN kind='internal' AND status='completed' THEN amount ELSE 0 END),0) AS sent,
         count(*) AS total,
         coalesce(sum(status='completed'),0) AS completed
@@ -172,6 +173,7 @@ export async function customerDashboard({b,sql,db,uid,token,now,reply}){
     reserved:Number(orderResRow.results[0]?.amount||0)+Number(billResRow.results[0]?.amount||0),
     totalDeposits:Number(oT.deposits)+Number(bT.deposits)+Number(mT.deposits),
     totalWithdrawals:Number(oT.withdrawals)+Number(billT.withdrawals),
+    totalFees:Number(oT.fees||0),
     totalSent:Number(oT.sent),
     totalReceived:Number(incomingAgg?.received||0),
     totalCount,

@@ -69,7 +69,7 @@ function mountCaptcha(form){
  loadCaptcha().then(api=>{
    st.api=api;
    st.widget=api.render(st.box.querySelector('.captcha-widget'),{
-     sitekey,action:st.box.dataset.captchaAction,size:st.box.clientWidth<300?'compact':'flexible',theme:'light',appearance:'interaction-only',execution:'render','refresh-expired':'auto',language:en?'en':'auto','response-field':false,
+     sitekey,action:st.box.dataset.captchaAction,size:st.box.clientWidth<300?'compact':'flexible',theme:'light',appearance:st.box.classList.contains('tx-captcha')?'always':'interaction-only',execution:'render','refresh-expired':'auto',language:en?'en':'auto','response-field':false,
      callback:token=>captchaStatus(st,token,t('মানব যাচাই সম্পন্ন।','Human verification complete.')),
      'expired-callback':()=>resetCaptcha(st),
      'error-callback':()=>captchaStatus(st,'',t('যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।','Verification failed. Try again.')),
@@ -306,15 +306,15 @@ $('passkey-login').onclick=async()=>{
  try{const {options}=await api('wallet-passkey-login-options');const response=await startAuthentication({optionsJSON:options});await api('wallet-passkey-login',{response});msg('');await refresh()}catch{msg(t('Passkey পাওয়া যায়নি। পাসওয়ার্ড দিয়ে সাইন ইন করুন।','Passkey unavailable. Sign in with your password.'))}finally{busy=false;$('passkey-login').disabled=false}
 };
 $('passkey-form').onsubmit=e=>submitForm(e,async(body,form)=>{
- if(e.submitter?.value==='revoke'){if(!confirm(t('সব Passkey বাতিল করবেন?','Remove all passkeys?')))return;await api('wallet-passkey-revoke',{password:body.password});form.reset();msg(t('Passkey বাতিল হয়েছে।','Passkeys removed.'));return} const {options}=await api('wallet-passkey-register-options',body);form.reset();
- const response=await startRegistration({optionsJSON:options});await api('wallet-passkey-register',{response});msg(t('Passkey যুক্ত হয়েছে।','Passkey added.'));
+ if(e.submitter?.value==='revoke'){if(!confirm(t('সব Passkey বাতিল করবেন?','Remove all passkeys?')))return;await api('wallet-passkey-revoke',{password:body.password});form.reset();msg(t('সব ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক বাতিল হয়েছে।','All biometrics removed.'));void loadProfile();return} const {options}=await api('wallet-passkey-register-options',body);form.reset();
+ const response=await startRegistration({optionsJSON:options});await api('wallet-passkey-register',{response});msg(t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক সফলভাবে সক্রিয় হয়েছে।','Fingerprint / Biometric enabled successfully.'));void loadProfile();
 });
 async function loadProfile(){
  try{const uid=state?.id,data=await api('wallet-profile'),profile=data.profile;if(!uid||state?.id!==uid)return;identity=profile;renderIdentity();
  $('recovery-state').textContent=data.recoveryEmail?t('রিকভারি ইমেইল: ','Recovery email: ')+data.recoveryEmail:t('রিকভারি ইমেইল যুক্ত করা নেই। পাসওয়ার্ড রিকভারির জন্য একটি ইমেইল যুক্ত করুন।','No recovery email yet. Add one so you can recover your password.');
  $('recovery-email-save').textContent=data.recoveryEmail?t('রিকভারি ইমেইল পরিবর্তন করুন','Change recovery email'):t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email');
  $('profile-state').textContent=profile?(profile.phone_verified?t('মোবাইল যাচাইকৃত: ','Mobile verified: '):t('মোবাইল নম্বর: ','Mobile number: '))+profile.phone:t('এখনো মোবাইল নম্বর যাচাই হয়নি।','Mobile number not yet verified.');
- $('link-phone').hidden=!!profile;$('passkey-form').hidden=!profile||!supportsPasskey;
+ $('link-phone').hidden=!!profile;$('passkey-form').hidden=!profile||!supportsPasskey;updateBiometricButtons(Number(data.passkeyCount||0));
  }catch{$('profile-state').textContent=t('অ্যাকাউন্ট যাচাই এখনো প্রস্তুত নয়।','Account verification is not available yet.');$('passkey-form').hidden=true}
 }
 function providerChange(){
@@ -336,10 +336,10 @@ for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>
  const providers=kind==='deposit'?state.providers.map(x=>x.provider):kind==='internal'?['globalpay']:kind==='external'?['bkash','nagad','rocket']:['gp','robi','airtel','banglalink','teletalk'];
  $('provider').replaceChildren(...providers.map(p=>new Option(names[p]+(kind==='deposit'?' · '+(state.providers.find(x=>x.provider===p)?.account_type==='agent'?'Agent':'Personal'):''),p)));
  $('provider-box').hidden=kind==='internal';$('deposit-box').hidden=kind!=='deposit';$('destination-box').hidden=kind==='deposit';$('plan-box').hidden=kind!=='recharge';
- $('transfer-check').hidden=kind!=='internal';form.elements.pin.required=true;form.elements.pin.disabled=false;form.elements.sender.required=form.elements.trx.required=kind==='deposit';form.elements.destination.required=kind!=='deposit';
+ $('transfer-check').hidden=kind!=='internal';form.elements.pin.required=false;form.elements.pin.disabled=false;form.elements.sender.required=kind==='deposit';form.elements.trx.required=false;form.elements.destination.required=kind!=='deposit';clearPinBoxes(form);clearBiometric('order');
  $('destination-label').textContent=kind==='internal'?t('প্রাপকের ওয়ালেট আইডি','Recipient wallet ID'):t('প্রাপকের নম্বর','Recipient number');
- $('order-hint').textContent=kind==='internal'?t('আইডি নিশ্চিত করুন। ট্রান্সফার সঙ্গে সঙ্গে সম্পন্ন হবে।','Verify the wallet ID. Internal transfers complete immediately.'):kind==='deposit'?t('অ্যাডমিন প্রকৃত পেমেন্ট যাচাই করবেন।','Admin verifies the actual payment.'):t('টাকা সংরক্ষিত থাকবে; প্রকৃত সেটেলমেন্ট যাচাইয়ের পরে সম্পন্ন হবে।','Funds are reserved until actual settlement is verified.');
- providerChange();form.hidden=false;form.scrollIntoView({block:'nearest',behavior:'instant'});form.querySelector('[type=submit]').disabled=!providers.length;if(!providers.length)msg(t('কোনো পেমেন্ট নম্বর চালু নেই।','No payment number is enabled.'));
+ $('order-hint').textContent=kind==='internal'?t('আইডি নিশ্চিত করুন। চার্জ ০% (সম্পূর্ণ ফ্রি) — ট্রান্সফার সঙ্গে সঙ্গে সম্পন্ন হবে।','Verify the wallet ID. 0% fee (free) — completes immediately.'):kind==='deposit'?t('ট্রানজাকশন আইডি ঐচ্ছিক। অ্যাডমিন প্রকৃত অর্থপ্রাপ্তি যাচাই ও অনুমোদন করলেই ব্যালেন্স যোগ হবে।','Transaction ID is optional. Balance credits ONLY after Admin verifies real payment.'):kind==='external'?t('ক্যাশ আউটে ৫% চার্জ প্রযোজ্য এবং তা আপনার যাচাইকৃত ব্যালেন্স থেকে কাটা হবে।','5% Cash Out fee applies and is debited from your verified balance.'):t('যাচাইকৃত ব্যালেন্স থেকে মোবাইল রিচার্জ সম্পন্ন হবে।','Mobile recharge is debited from your verified balance.');
+ providerChange();updateOrderFeeBox();updateBiometricButtons();form.hidden=false;mountCaptcha(form);form.scrollIntoView({block:'nearest',behavior:'instant'});const subBtn=form.querySelector('[type=submit]');if(!providers.length){subBtn.disabled=true;msg(t('কোনো পেমেন্ট নম্বর চালু নেই।','No payment number is enabled.'));}else if(captchaStates.has(form)&&sitekey){subBtn.disabled=!captchaStates.get(form).token;}else{subBtn.disabled=false;}
 };
 $('order').onsubmit=async e=>{
  e.preventDefault();if(busy||!state)return;
@@ -350,20 +350,29 @@ $('order').onsubmit=async e=>{
  if(kind==='deposit')body.accountType=state.providers.find(x=>x.provider===body.provider&&x.destination===body.destination)?.account_type;
  busy=true;const button=form.querySelector('[type=submit]');button.disabled=true;
  try{
+  const orderCap=captchaStates.get(form);
+  if(orderCap&&sitekey&&!orderCap.token){msg(t('নিচের নিরাপত্তা যাচাই (Cloudflare) সম্পন্ন করুন।','Complete the Cloudflare verification below.'));return}
   if(kind==='internal'){
    const recipient=await resolveRecipient(body.destination);
    if(!recipient)return;
    body.recipientName=recipient.name;body.confirmed=true;
-   if(!confirm(labels[kind]+' · '+money(body.amount)+'\n'+recipient.name+'\n'+recipient.id))return;
+   if(!confirm(labels[kind]+' · '+money(body.amount)+' ('+t('চার্জ ০% ফ্রি','0% fee')+')\n'+recipient.name+'\n'+recipient.id))return;
+  }else if(kind==='external'){
+   const fee=Math.round(body.amount*0.05),total=body.amount+fee;
+   if(!confirm(labels[kind]+' · '+money(body.amount)+'\n'+t('৫% চার্জ: ','5% fee: ')+money(fee)+'\n'+t('মোট কর্তন: ','Total debit: ')+money(total)+'\n'+body.destination))return;
   }else if(!confirm(labels[kind]+' · '+money(body.amount)+'\n'+body.destination))return;
   const sig=JSON.stringify(body);if(sig!==signature){nonce=crypto.randomUUID();signature=sig}
-  const txPin=normalizePinInput(f.pin.value);if(!/^[0-9]{6}$/.test(txPin)){msg(t('লেনদেন নিশ্চিত করতে সঠিক ৬ সংখ্যার নাম্বার পিন দিন।','Enter your 6-digit numeric PIN to confirm.'));return}const r=await api('wallet-order',{...body,nonce,pin:txPin,password:txPin});
-  msg(statuses[r.status]);form.reset();form.hidden=true;nonce=signature=undefined;showReceipt(r.receipt);await refresh();void updateCount();
+  const bioTok=biometricTokens.get('order')||'';
+  const txPin=normalizePinInput(f.pin.value);
+  if(!bioTok&&!/^[0-9]{6}$/.test(txPin)){msg(t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন দিন অথবা ফিঙ্গারপ্রিন্ট ব্যবহার করুন।','Enter your 6-digit PIN or use Fingerprint to confirm.'));return}
+  const r=await api('wallet-order',{...body,nonce,pin:txPin,password:txPin,biometricToken:bioTok||undefined,turnstileToken:orderCap?.token||''});
+  msg(kind==='deposit'?t('অ্যাড মানি আবেদন জমা হয়েছে — অ্যাডমিন যাচাই ও অনুমোদন করলেই ব্যালেন্স যোগ হবে।','Add Money submitted — balance will be credited after Admin verification.'):statuses[r.status]);
+  form.reset();clearPinBoxes(form);clearBiometric('order');form.hidden=true;nonce=signature=undefined;showReceipt(r.receipt);await refresh();void updateCount();
  }catch(e){
   if(e.code==='wrong_pin'||e.code==='wrong_password')msg(t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'));else if(e.code==='pin_setup_required')msg(t('প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।','Set a 6-digit PIN in your Profile first.'));
   else if(e.code==='recipient_changed')msg(t('প্রাপকের তথ্য পরিবর্তিত হয়েছে। আবার যাচাই করুন।','Recipient changed. Verify again.'));
   else fail(e);
- }finally{if(f.pin)f.pin.value='';busy=false;button.disabled=false}
+ }finally{clearPinBoxes(form);clearBiometric('order');if(captchaStates.has(form))resetCaptcha(captchaStates.get(form));busy=false;button.disabled=false}
 };
 for(const action of ['logout','revoke'])$('wallet-'+action).onclick=async()=>{try{await api('wallet-'+action);revision++;hide();msg('')}catch(e){fail(e)}};
 window.addEventListener('pageshow',e=>{if(e.persisted){checkPinLockOnReturn();if(!pinLocked)refresh()}});
@@ -728,7 +737,7 @@ function showBillForm(id){
  $('bill-category').value=id;
  renderBillers();
  $('bill-category-grid').hidden=true;
- $('bill-pay-form').hidden=false;
+ $('bill-pay-form').hidden=false;mountCaptcha($('bill-pay-form'));updateBiometricButtons();
  $('bill-pay-form').inert=false;
  $('bill-pay-form').removeAttribute('aria-hidden');
  $('bill-step-title').textContent=t('বিলার নির্বাচন করে বিলের তথ্য দিন','Choose a biller, then enter bill details');
@@ -789,9 +798,13 @@ $('bill-pay-form').onsubmit=async e=>{
  const confirmed=confirm(t('বিলার: ','Biller: ')+selected.name+'\n'+t('বিল নম্বর: ','Bill account: ')+f.elements.account.value.trim()+'\n'+t('পরিমাণ: ৳','Amount: BDT ')+(amount/100).toFixed(2)+'\n'+(selected.payment_number?t('বিলারের নম্বর: ','Recipient number: ')+selected.payment_number+'\n':'')+t('আপনার ৬ সংখ্যার পিন দিয়ে বিল পেমেন্ট সম্পন্ন করবেন?','Confirm bill payment with your 6-digit PIN?'));
  if(!confirmed)return;
  if(!billNonce)billNonce=crypto.randomUUID();
- const billPin=normalizePinInput(f.elements.pin.value);if(!/^[0-9]{6}$/.test(billPin)){billStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার নাম্বার পিন দিন।','Enter your 6-digit numeric PIN to confirm.');return}
- try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce,pin:billPin});f.elements.pin.value='';billStatus.textContent=t('বিল পেমেন্ট সম্পন্ন হয়েছে — ব্যালেন্স ও হিসাব আপডেট হয়েছে।','Bill payment completed — balance and history updated.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
- catch(e){billStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করুন।','Submission uncertain. Check history before retrying.');}
+ const billCap=captchaStates.get(f);
+ if(billCap&&sitekey&&!billCap.token){billStatus.textContent=t('নিচের নিরাপত্তা যাচাই সম্পন্ন করুন।','Complete the security check below.');return}
+ const bioTok=biometricTokens.get('bill')||'';
+ const billPin=normalizePinInput(f.elements.pin.value);if(!bioTok&&!/^[0-9]{6}$/.test(billPin)){billStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন দিন অথবা ফিঙ্গারপ্রিন্ট ব্যবহার করুন।','Enter your 6-digit PIN or use Fingerprint.');return}
+ try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce,pin:billPin,biometricToken:bioTok||undefined,turnstileToken:billCap?.token||''});clearPinBoxes(f);clearBiometric('bill');billStatus.textContent=t('বিল পেমেন্ট সম্পন্ন হয়েছে — ব্যালেন্স ও হিসাব আপডেট হয়েছে।','Bill payment completed — balance and history updated.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
+ catch(e){billStatus.textContent=e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient verified balance.'):e.code==='wrong_pin'?t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'):t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করুন।','Submission uncertain. Check history before retrying.');}
+ finally{if(billCap)resetCaptcha(billCap);}
 };
 
 
@@ -847,7 +860,7 @@ function internationalSelectBank(bank){
  selectedInternationalBank=bank;internationalNonce=null;
  const country=internationalCountries.find(c=>c.code===bank.country);
  $('international-amount-label').firstChild.textContent=(country?.flag||'')+' '+t('পাঠানো অর্থের পরিমাণ','Amount sent')+' ('+bank.currency+')';
- $('international-bank-step').hidden=true;$('international-payment-step').hidden=false;
+ $('international-bank-step').hidden=true;$('international-payment-step').hidden=false;mountCaptcha($('international-transfer-form'));updateBiometricButtons();
  const box=$('international-bank-details');box.replaceChildren();
 
  const header=document.createElement('div');header.className='intl-bank-header';
@@ -948,16 +961,19 @@ $('international-transfer-form').onsubmit=async event=>{
  const form=event.currentTarget,amountMinor=internationalPaisa(form.elements.amount.value);
  if(!amountMinor||amountMinor<1||amountMinor>1000000000){internationalStatus.textContent=t('পরিমাণ সঠিক নয়।','Invalid amount.');return}
  const transferRef=form.elements.reference.value.trim();
- if(!/^[A-Za-z0-9 .:_/-]{5,100}$/.test(transferRef)){internationalStatus.textContent=t('সঠিক ট্রান্সফার রেফারেন্স দিন।','Enter a valid transfer reference.');return}
+ if(transferRef&&!/^[A-Za-z0-9 .:_/-]{5,100}$/.test(transferRef)){internationalStatus.textContent=t('সঠিক ট্রান্সফার রেফারেন্স দিন (অথবা ফাঁকা রাখুন)।','Enter a valid transfer reference (or leave blank).');return}
+ const intlCap=captchaStates.get(form);
+ if(intlCap&&sitekey&&!intlCap.token){internationalStatus.textContent=t('নিচের নিরাপত্তা যাচাই সম্পন্ন করুন।','Complete the security check below.');return}
  if(!internationalNonce)internationalNonce=crypto.randomUUID();
  const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
  try{
-  const intlPin=normalizePinInput(form.elements.pin.value);if(!/^[0-9]{6}$/.test(intlPin)){internationalStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার নাম্বার পিন দিন।','Enter your 6-digit numeric PIN to confirm.');submit.disabled=false;return}
-  const result=await api('wallet-bank-submit',{id:internationalNonce,bankId:selectedInternationalBank.id,amountMinor,transferRef,pin:intlPin});
-  internationalStatus.textContent=t('লেনদেন সম্পন্ন হয়েছে! অ্যাডমিন অনুমোদন ছাড়াই আপনার ওয়ালেটে টাকা যুক্ত হয়েছে।','Transaction completed! Credited to your wallet immediately without admin approval.')+' · '+money(result.bdtPaisa);
-  internationalNonce=null;form.reset();await internationalRefresh();await refresh();if(typeof loadHistory==='function')void loadHistory(true);
- }catch(e){internationalStatus.textContent=e.code==='wrong_pin'||e.code==='wrong_password'?t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'):t('লেনদেন নিশ্চিত হয়নি। রেফারেন্স ও ইতিহাস যাচাই করে আবার চেষ্টা করুন।','Submission not confirmed. Check reference and history before retrying.')}
- finally{submit.disabled=false}
+  const bioTok=biometricTokens.get('intl')||'';
+  const intlPin=normalizePinInput(form.elements.pin.value);if(!bioTok&&!/^[0-9]{6}$/.test(intlPin)){internationalStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন দিন অথবা ফিঙ্গারপ্রিন্ট ব্যবহার করুন।','Enter your 6-digit PIN or use Fingerprint.');submit.disabled=false;return}
+  const result=await api('wallet-bank-submit',{id:internationalNonce,bankId:selectedInternationalBank.id,amountMinor,transferRef,pin:intlPin,biometricToken:bioTok||undefined,turnstileToken:intlCap?.token||''});
+  internationalStatus.textContent=t('ব্যাংক ট্রান্সফার আবেদন জমা হয়েছে! অ্যাডমিন প্রকৃত অর্থপ্রাপ্তি যাচাই ও অনুমোদন করলেই ব্যালেন্সে টাকা যোগ হবে।','Bank transfer submitted! Balance will be credited after Admin verifies real bank funds.')+' · '+money(result.bdtPaisa);
+  internationalNonce=null;form.reset();clearPinBoxes(form);clearBiometric('intl');await internationalRefresh();await refresh();if(typeof loadHistory==='function')void loadHistory(true);
+ }catch(e){internationalStatus.textContent=e.code==='wrong_pin'||e.code==='wrong_password'?t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'):e.code==='duplicate_reference'?t('এই রেফারেন্স আগে ব্যবহৃত হয়েছে।','This transfer reference was already used.'):t('লেনদেন নিশ্চিত হয়নি। রেফারেন্স ও ইতিহাস যাচাই করে আবার চেষ্টা করুন।','Submission not confirmed. Check reference and history before retrying.')}
+ finally{if(intlCap)resetCaptcha(intlCap);submit.disabled=false}
 };
 
 // bKash-style 5-minute PIN Unlock handler (NO Turnstile)
@@ -1020,3 +1036,170 @@ initPrivacyShield({
   return Boolean(authVisible || lockVisible || pinFocused);
  },
 });
+
+
+// === bKash-style 6-Box Segmented PIN Controller ===
+function syncPinBoxes(root){
+ const boxes=[...root.querySelectorAll('[data-pin-box]')];
+ const hidden=root.querySelector('[data-pin-boxes-hidden]');
+ if(!hidden)return;
+ let val='';
+ for(const b of boxes){
+  const ch=normalizePinInput(b.value).replace(/[^0-9]/g,'').slice(-1);
+  b.value=ch;
+  b.classList.toggle('is-filled',!!ch);
+  val+=ch;
+ }
+ hidden.value=val;
+}
+function clearPinBoxes(scope){
+ if(!scope)return;
+ for(const root of scope.querySelectorAll('[data-pin-boxes-root]')){
+  for(const b of root.querySelectorAll('[data-pin-box]')){b.value='';b.classList.remove('is-filled');}
+  const hidden=root.querySelector('[data-pin-boxes-hidden]');
+  if(hidden)hidden.value='';
+ }
+}
+for(const root of document.querySelectorAll('[data-pin-boxes-root]')){
+ const boxes=[...root.querySelectorAll('[data-pin-box]')];
+ const toggle=root.querySelector('[data-pin-boxes-toggle]');
+ boxes.forEach((box,idx)=>{
+  box.addEventListener('input',()=>{
+   const digits=normalizePinInput(box.value).replace(/[^0-9]/g,'');
+   if(digits.length>1){
+    digits.slice(0,6).split('').forEach((d,i)=>{if(boxes[i])boxes[i].value=d;});
+    syncPinBoxes(root);
+    boxes[Math.min(digits.length,5)].focus();
+    return;
+   }
+   box.value=digits;
+   syncPinBoxes(root);
+   if(digits&&boxes[idx+1])boxes[idx+1].focus();
+  });
+  box.addEventListener('keydown',e=>{
+   if(e.key==='Backspace'&&!box.value&&boxes[idx-1]){
+    boxes[idx-1].value='';syncPinBoxes(root);boxes[idx-1].focus();e.preventDefault();
+   }else if(e.key==='ArrowLeft'&&boxes[idx-1]){boxes[idx-1].focus();e.preventDefault();}
+   else if(e.key==='ArrowRight'&&boxes[idx+1]){boxes[idx+1].focus();e.preventDefault();}
+  });
+  box.addEventListener('paste',e=>{
+   e.preventDefault();
+   const txt=normalizePinInput((e.clipboardData||window.clipboardData).getData('text')||'').replace(/[^0-9]/g,'').slice(0,6);
+   if(!txt)return;
+   txt.split('').forEach((d,i)=>{if(boxes[i])boxes[i].value=d;});
+   syncPinBoxes(root);
+   boxes[Math.min(txt.length,5)].focus();
+  });
+ });
+ if(toggle){
+  toggle.onclick=()=>{
+   const show=toggle.getAttribute('aria-pressed')!=='true';
+   toggle.setAttribute('aria-pressed',String(show));
+   for(const b of boxes)b.type=show?'text':'password';
+   const sp=toggle.querySelector('span');
+   if(sp)sp.textContent=show?t('লুকান','Hide'):t('দেখুন','Show');
+  };
+ }
+}
+
+// === Live Fee Calculator (Send Money = 0% Free, Cash Out = 5% Fee) ===
+function updateOrderFeeBox(){
+ const box=$('order-fee-box');if(!box)return;
+ if(kind==='internal'){
+  box.hidden=false;box.className='tx-fee-box is-free';
+  box.textContent=t('চার্জ: ৳০.০০ (০% ফ্রি) — প্রাপকের ওয়ালেটে সাথে সাথে যোগ হবে।','Fee: BDT 0.00 (0% free) — credited to recipient immediately.');
+  return;
+ }
+ if(kind==='external'){
+  const val=$('order')?.elements?.amount?.value||'';
+  const m=/^(\d+)(?:\.(\d{1,2}))?$/.exec(val.trim());
+  const paisa=m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):0;
+  const fee=Math.round(paisa*0.05);
+  const total=paisa+fee;
+  const over=state&&total>state.balance;
+  box.hidden=false;
+  box.className='tx-fee-box'+(over?' is-warning':'');
+  box.replaceChildren();
+  const r1=document.createElement('div');r1.className='tx-fee-row';r1.innerHTML='<span>'+t('ক্যাশ আউট পরিমাণ','Cash Out amount')+'</span><strong>'+money(paisa)+'</strong>';
+  const r2=document.createElement('div');r2.className='tx-fee-row';r2.innerHTML='<span>'+t('ক্যাশ আউট চার্জ (৫%)','Cash Out fee (5%)')+'</span><strong>'+money(fee)+'</strong>';
+  const r3=document.createElement('div');r3.className='tx-fee-row is-total';r3.innerHTML='<span>'+t('মোট কর্তন','Total debit')+'</span><strong>'+money(total)+'</strong>';
+  box.append(r1,r2,r3);
+  if(over){
+   const w=document.createElement('small');w.style.display='block';w.style.marginTop='4px';
+   w.textContent=t('আপনার যাচাইকৃত ব্যালেন্স পর্যাপ্ত নয় (বর্তমান ব্যালেন্স: ','Insufficient verified balance (current: ')+money(state.balance)+')';
+   box.append(w);
+  }
+  return;
+ }
+ box.hidden=true;box.textContent='';
+}
+$('order')?.elements?.amount?.addEventListener('input',updateOrderFeeBox);
+
+// === Biometric / Fingerprint Confirmation & PIN Lock Unlock (with 6-box PIN always as fallback) ===
+const biometricTokens=new Map();
+function clearBiometric(slot){
+ biometricTokens.delete(slot);
+ const btn=$(slot+'-biometric-btn');
+ if(btn){
+  btn.classList.remove('is-verified');
+  const sp=btn.querySelector('span');
+  if(sp)sp.textContent=t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint');
+ }
+}
+function updateBiometricButtons(countOverride){
+ const count=countOverride!==undefined?countOverride:Number(state?.passkeyCount||0);
+ const active=supportsPasskey&&count>0;
+ const badge=$('passkey-status-badge');
+ if(badge){
+  badge.className='profile-bio-badge '+(count>0?'is-active':'is-inactive');
+  badge.textContent=count>0?t('সক্রিয় ('+count+'টি ডিভাইস)','Active ('+count+' device'+(count>1?'s':'')+')'):t('সেট করা নেই','Not set');
+ }
+ for(const id of ['order-biometric-btn','intl-biometric-btn','bill-biometric-btn','pin-lock-biometric-btn']){
+  const btn=$(id);if(btn)btn.hidden=!active;
+ }
+}
+async function runBiometricTx(slot){
+ const btn=$(slot+'-biometric-btn');if(!btn||busy)return;
+ btn.disabled=true;
+ try{
+  const {options}=await api('wallet-passkey-tx-options');
+  const response=await startAuthentication({optionsJSON:options});
+  const res=await api('wallet-passkey-tx-verify',{response});
+  biometricTokens.set(slot,res.biometricToken);
+  btn.classList.add('is-verified');
+  const sp=btn.querySelector('span');
+  if(sp)sp.textContent=t('ফিঙ্গারপ্রিন্ট যাচাই সম্পন্ন ✓','Fingerprint verified ✓');
+ }catch{
+  clearBiometric(slot);
+  msg(t('ফিঙ্গারপ্রিন্ট যাচাই হয়নি — আপনার ৬ সংখ্যার পিন দিয়ে এগিয়ে যান।','Fingerprint unavailable — continue with your 6-digit PIN.'));
+ }finally{btn.disabled=false}
+}
+for(const slot of ['order','intl','bill']){
+ const btn=$(slot+'-biometric-btn');
+ if(btn)btn.onclick=()=>void runBiometricTx(slot);
+}
+if($('pin-lock-biometric-btn')){
+ $('pin-lock-biometric-btn').onclick=async()=>{
+  const err=$('pin-lock-error'),btn=$('pin-lock-biometric-btn');
+  err.textContent='';btn.disabled=true;
+  try{
+   const {options}=await api('wallet-passkey-unlock-options');
+   const response=await startAuthentication({optionsJSON:options});
+   await api('wallet-passkey-unlock',{response});
+   hidePinLock();lastActivityAt=Date.now();await refresh();
+  }catch{
+   err.textContent=t('ফিঙ্গারপ্রিন্ট যাচাই হয়নি — ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Fingerprint failed — unlock with your 6-digit PIN.');
+  }finally{btn.disabled=false}
+ };
+}
+// Update biometric badge on profile load & state refresh
+const _origPasskeySubmit=$('passkey-form')?.onsubmit;
+if($('open-loan-tile')){
+ $('open-loan-tile').onclick=async()=>{
+  if(!state||busy)return;
+  try{
+   const d=await api('wallet-loan-eligibility');
+   msg(d.eligible?t('আপনার ঋণযোগ্য সীমা: ','Your eligible loan limit: ')+money(d.limit):t('ঋণের জন্য কমপক্ষে ৩টি সম্পন্ন লেনদেন এবং ৳১০,০০০ লেনদেন ভলিউম প্রয়োজন।','Loans require at least 3 completed transactions and BDT 10,000 volume.'));
+  }catch{msg(t('ঋণের তথ্য লোড হয়নি।','Could not load loan info.'))}
+ };
+}

@@ -7,12 +7,15 @@ export async function customerBank({b,sql,uid,now,reply,limited,verifyPin}){
  if(b.action==="wallet-bank-history"){const x=await sql("SELECT r.*,k.bank_name,k.account_type,k.routing_number,k.logo_url,k.logo_key,k.logo_data FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id WHERE r.uid=? ORDER BY r.created DESC LIMIT 100",uid).all();return reply(200,{receipts:x.results});}
  if(b.action!=="wallet-bank-submit")return reply(400);
  if(await limited("bank-submit:"+uid,20,3600000))return reply(429);
- if(!idOK(b.id)||!Number.isSafeInteger(b.amountMinor)||b.amountMinor<1||b.amountMinor>1000000000||!refOK(b.transferRef))return reply(400);
+ const rawRef=typeof b.transferRef==="string"?b.transferRef.trim():"";
+ if(!idOK(b.id)||!Number.isSafeInteger(b.amountMinor)||b.amountMinor<1||b.amountMinor>1000000000)return reply(400);
+ if(rawRef&&!refOK(rawRef))return reply(400);
  if(verifyPin){
   const pinErr=await verifyPin();
   if(pinErr)return reply(pinErr.status,{code:pinErr.code});
  }
- const cleanRef=b.transferRef.trim().toUpperCase();
+ // Transfer reference is OPTIONAL; if omitted, generate an internal deterministic ref tied to the idempotency UUID.
+ const cleanRef=(rawRef||("BNK-"+b.id.replace(/-/g,"").slice(0,10))).toUpperCase();
  const existing=await sql("SELECT id,bank_id,amount_minor,transfer_ref,status,bdt_paisa FROM gp_bank_receipts WHERE id=? AND uid=?",b.id,uid).first();
  if(existing){
   if(existing.bank_id===b.bankId&&existing.amount_minor===b.amountMinor&&existing.transfer_ref===cleanRef){
@@ -20,7 +23,7 @@ export async function customerBank({b,sql,uid,now,reply,limited,verifyPin}){
   }
   return reply(409,{code:"conflict"});
  }
- const bank=await sql("SELECT * FROM gp_wallet_international_banks WHERE id=? AND enabled=1",b.bankId).first();if(!bank||currencies[bank.country]!==bank.currency)return reply(404);
+ const bank=await sql("SELECT * FROM gp_wallet_international_banks WHERE id=? AND enabled=1 AND deleted=0",b.bankId).first();if(!bank||currencies[bank.country]!==bank.currency)return reply(404);
  let rate=await sql("SELECT rate_paisa FROM gp_bank_rates WHERE country=?",bank.country).first();
  if(!rate&&bank.country==="BD")rate={rate_paisa:100};
  if(!rate)return reply(409,{code:"rate_unavailable"});
@@ -28,9 +31,9 @@ export async function customerBank({b,sql,uid,now,reply,limited,verifyPin}){
  try{
   await sql("INSERT INTO gp_bank_receipts(id,uid,bank_id,country,currency,amount_minor,rate_paisa,bdt_paisa,transfer_ref,created) VALUES(?,?,?,?,?,?,?,?,?,?)",b.id,uid,bank.id,bank.country,bank.currency,b.amountMinor,rate.rate_paisa,bdt,cleanRef,now).run();
  }catch{return reply(409,{code:"duplicate_reference"});}
- const approvalRef=("AUTO-BNK-"+b.id).toUpperCase();
- await sql("UPDATE gp_bank_receipts SET status='approved',reviewed=?,reviewer='auto-system',approval_ref=? WHERE id=? AND status='pending'",now,approvalRef,b.id).run();
- return reply(200,{id:b.id,status:"completed",receiptStatus:"approved",bdtPaisa:bdt});
+ // ANTI-FAKE PROTECTION: Bank receipts ALWAYS stay 'pending' until Admin verifies real bank funds and approves.
+ // ZERO fake balance can ever be credited on submit.
+ return reply(200,{id:b.id,status:"pending",receiptStatus:"pending",bdtPaisa:bdt,transferRef:cleanRef});
 }
 export async function adminBank({b,sql,now,reply,hash,limited}){
  if(b.action==="ledger-bank-rates"){const x=await sql("SELECT * FROM gp_bank_rates").all();return reply(200,{rates:x.results});}
@@ -39,7 +42,7 @@ export async function adminBank({b,sql,now,reply,hash,limited}){
   if(currencies[b.country]!==b.currency||!Number.isSafeInteger(b.ratePaisa)||b.ratePaisa<1||b.ratePaisa>10000000)return reply(400);
   await sql("INSERT INTO gp_bank_rates(country,currency,rate_paisa,updated) VALUES(?,?,?,?) ON CONFLICT(country) DO UPDATE SET rate_paisa=excluded.rate_paisa,updated=excluded.updated",b.country,b.currency,b.ratePaisa,now).run();return reply(200,{ok:true});
  }
- if(b.action==="ledger-bank-receipts"){const x=await sql("SELECT r.*,k.bank_name,k.account_type,k.routing_number,k.logo_url,k.logo_key,k.logo_data FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id ORDER BY r.created DESC LIMIT 100").all();return reply(200,{receipts:x.results});}
+ if(b.action==="ledger-bank-receipts"){const x=await sql("SELECT r.*,k.bank_name,k.account_type,k.routing_number,k.logo_url,k.logo_key,k.logo_data,p.name AS user_name,p.phone AS user_phone FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id LEFT JOIN gp_wallet_profiles p ON p.uid=r.uid ORDER BY r.created DESC LIMIT 100").all();return reply(200,{receipts:x.results});}
  if(b.action!=="ledger-bank-review")return reply(400);
  if(await limited("bank-review:"+hash,30,600000))return reply(429);
  if(!idOK(b.id)||!["approve","reject","settle"].includes(b.decision)||!refOK(b.reference))return reply(400);

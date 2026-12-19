@@ -192,7 +192,7 @@ export async function POST({ request, cookies, locals }) {
     }
     if (
       received > 32768 &&
-      !["wallet-display-save", "ledger-banner-save"].includes(a)
+      !["wallet-display-save", "ledger-banner-save", "ledger-bank-save"].includes(a)
     )
       return reply(413);
     if (
@@ -200,7 +200,10 @@ export async function POST({ request, cookies, locals }) {
       ![
         "wallet-passkey-register",
         "wallet-passkey-login",
+        "wallet-passkey-unlock",
+        "wallet-passkey-tx-verify",
         "wallet-display-save",
+        "ledger-bank-save",
         "ledger-banner-save",
       ].includes(a)
     )

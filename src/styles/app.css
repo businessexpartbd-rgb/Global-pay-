@@ -770,3 +770,6 @@ header.landscape-header{background-image:none;background-color:#e2136e}
 .landscape-header>.brand,.landscape-header>.home-search-launch,.landscape-header>.wallet-company-menu{position:relative;z-index:2}
 @media(max-width:540px){header.landscape-header{height:calc(39.4vw + 30px);min-height:calc(39.4vw + 30px)}}
 @media(min-width:541px){header.landscape-header{height:auto;min-height:200px;padding-bottom:64px}}
+
+/* Prevent accidental Android/iOS text selection popup on home tiles & nav */
+.gp-service,.gp-service *,.nav-item,.nav-item *,.hdr-balance,.shortcut-card,.more-card,header.landscape-header button,header.landscape-header a{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}

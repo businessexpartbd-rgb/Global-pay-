@@ -224,7 +224,9 @@ Astro.response.headers.set(
       <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
        <p class="small">{t('অ্যাড মানিতে যে নম্বর দেখাতে চান, সেটি সঠিক মাধ্যম ও অ্যাকাউন্টের ধরনসহ সংরক্ষণ করুন। চালু থাকলেই গ্রাহক দেখতে পাবেন।','Save the recipient number with the correct provider and account type. Only enabled numbers appear in customer Add Money.')}</p>
       <p id="ledger-status" role="status"></p>
-      <form id="ledger-channel-form" method="post">
+      <div id="ledger-live-summary" class="admin-live-summary" aria-live="polite"></div>
+<form id="ledger-channel-form" method="post">
+<div id="channel-live-preview" class="admin-live-preview" aria-live="polite"></div>
         <label>{t('পেমেন্ট মাধ্যম', 'Payment provider')}
           <select name="provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option></select>
         </label>
@@ -249,25 +251,28 @@ Astro.response.headers.set(
         <summary>{t('ব্যাংক অ্যাকাউন্ট · বাংলাদেশ ও আন্তর্জাতিক (৭ দেশ)', 'Bank accounts · Bangladesh & International (7 countries)')}</summary>
         <p>{t('বাংলাদেশ, মালয়েশিয়া, সৌদি আরব, সংযুক্ত আরব আমিরাত, ওমান, কাতার ও কুয়েত। সেভিংস/কারেন্ট অ্যাকাউন্ট, রাউটিং নম্বর, টাকা পাঠানোর নিয়মাবলি এবং অটো/কাস্টম ব্যাংক লোগো যোগ করুন—সর্বনিম্ন কোনো সীমা ছাড়াই লাইভ কাজ করবে।', 'Bangladesh, Malaysia, Saudi Arabia, UAE, Oman, Qatar and Kuwait. Add Savings/Current accounts, routing number, transfer rules, and auto or custom bank logos — limit-free and live in Wallet.')}</p>
         <form id="international-bank-form" method="post">
-           <p class="bank-help">{t('ব্যাংকের নাম লিখলেই বাম পাশে অরিজিনাল ব্যাংক লোগো অটো-সেট হবে। লোগোতে ক্লিক করে যেকোনো ব্যাংকের লোগো বাছাই বা নিজের লোগো আপলোড করতে পারবেন।','Typing a bank name automatically matches its logo on the left. Click the logo to pick any bank emblem or upload your own logo.')}</p>
-           <div id="bank-country-guidance" class="bank-help" role="status" aria-live="polite"></div>
-           <div id="bank-logo-preview" class="bank-logo-preview-card" aria-live="polite"></div>
-           <input type="hidden" name="logoKey" value=""/>
-           <input type="hidden" name="logoData" value=""/>
-          <label>{t('ব্যাংক রেকর্ড আইডি', 'Bank record ID')}<input name="id" pattern="[A-Za-z0-9_-]+" maxlength="64" placeholder="bd-islami-01" required/></label>
+          <input type="hidden" name="id" value=""/>
+          <input type="hidden" name="logoKey" value=""/>
+          <input type="hidden" name="logoData" value=""/>
+          <input type="hidden" name="logoUrl" value=""/>
+          <div id="bank-logo-preview" class="bank-logo-preview-card" aria-live="polite"></div>
+          <div id="bank-country-guidance" class="bank-help" role="status" aria-live="polite"></div>
           <label>{t('দেশ', 'Country')}<select name="country" required><option value="BD">🇧🇩 Bangladesh · BDT</option><option value="MY">🇲🇾 Malaysia · MYR</option><option value="SA">🇸🇦 Saudi Arabia · SAR</option><option value="AE">🇦🇪 UAE / Dubai · AED</option><option value="OM">🇴🇲 Oman · OMR</option><option value="QA">🇶🇦 Qatar · QAR</option><option value="KW">🇰🇼 Kuwait · KWD</option></select></label>
-          <label>{t('ব্যাংকের নাম', 'Bank name')}<input name="bankName" maxlength="100" placeholder="Islami Bank Bangladesh / DBBL / BRAC Bank" required/></label>
+          <label id="bd-bank-select-wrap">{t('বাংলাদেশের ব্যাংক নির্বাচন করুন', 'Select Bangladesh Bank')}<select id="bd-bank-select"></select></label>
+          <label id="custom-bank-name-wrap" hidden>{t('ব্যাংকের নাম', 'Bank name')}<input name="bankName" maxlength="100" placeholder="Bank name" required/></label>
           <label>{t('অ্যাকাউন্টের ধরন', 'Account type')}<select name="accountType" required><option value="savings">{t('সেভিংস অ্যাকাউন্ট (Savings)', 'Savings Account')}</option><option value="current">{t('কারেন্ট অ্যাকাউন্ট (Current)', 'Current Account')}</option></select></label>
-          <label>{t('অ্যাকাউন্টধারীর নাম', 'Beneficiary name')}<input name="beneficiary" maxlength="150" required/></label>
-          <label>{t('অ্যাকাউন্ট নম্বর', 'Account number')}<input name="accountNumber" maxlength="80" required/></label>
+          <label>{t('অ্যাকাউন্টধারীর নাম', 'Beneficiary name')}<input name="beneficiary" maxlength="150" placeholder={t('অ্যাকাউন্ট হোল্ডারের পূর্ণ নাম','Full account holder name')} required/></label>
+          <label>{t('অ্যাকাউন্ট নম্বর', 'Account number')}<input name="accountNumber" maxlength="80" placeholder={t('ব্যাংক অ্যাকাউন্ট নম্বর','Bank account number')} required/></label>
           <label>{t('রাউটিং নম্বর (Routing Number)', 'Routing number')}<input name="routingNumber" maxlength="40" autocomplete="off" placeholder="090273884"/></label>
-          <label>IBAN <input name="iban" maxlength="80" autocomplete="off" placeholder="IBAN (optional for BD)"/></label>
-          <label>SWIFT / BIC ({t('ঐচ্ছিক','optional')}) <input name="swift" maxlength="11" autocomplete="off" placeholder="IBBLBDDH"/></label>
-          <label>{t('শাখা', 'Branch')}<input name="branch" maxlength="250"/></label>
-          <label>{t('অফিসিয়াল লোগো URL (ঐচ্ছিক HTTPS)', 'Official logo URL (optional HTTPS)')}<input name="logoUrl" type="url" maxlength="250" placeholder="https://..."/></label>
-          <label>{t('টাকা পাঠানোর নিয়মাবলি ও নির্দেশনা', 'Transfer rules & instructions')}<textarea name="instructions" maxlength="1000" rows="3" placeholder="যেমন: অ্যাকাউন্ট নম্বর ও রাউটিং নম্বর মিলিয়ে পাঠান, রেফারেন্সে আপনার নাম দিন..."></textarea></label>
-          <label><input type="checkbox" name="enabled" checked/> {t('গ্রাহকদের দেখান (লাইভ)', 'Visible to customers (live)')}</label>
-          <button type="submit" id="international-bank-save">{t('ব্যাংকের তথ্য সংরক্ষণ ও লাইভ করুন', 'Save and publish bank details')}</button>
+          <label id="bank-iban-wrap">IBAN ({t('বিদেশি ব্যাংকের জন্য ঐচ্ছিক','optional')}) <input name="iban" maxlength="80" autocomplete="off" placeholder="IBAN"/></label>
+          <label id="bank-swift-wrap">SWIFT / BIC ({t('ঐচ্ছিক','optional')}) <input name="swift" maxlength="11" autocomplete="off" placeholder="IBBLBDDH"/></label>
+          <label>{t('শাখা (Branch)', 'Branch')}<input name="branch" maxlength="250" placeholder={t('যেমন: মতিঝিল / সাভার শাখা','e.g. Motijheel / Savar Branch')}/></label>
+          <label>{t('টাকা পাঠানোর নিয়মাবলি (ঐচ্ছিক)', 'Transfer instructions (optional)')}<textarea name="instructions" maxlength="1000" rows="2" placeholder={t('অ্যাকাউন্ট নম্বর ও রাউটিং নম্বর মিলিয়ে পাঠান','Verify account & routing number before transfer')}></textarea></label>
+          <label><input type="checkbox" name="enabled" checked/> {t('গ্রাহকদের ওয়ালেটে লাইভ দেখান', 'Show live in customer Wallet')}</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="submit" id="international-bank-save">{t('ব্যাংক সংরক্ষণ ও লাইভ করুন', 'Save & publish bank live')}</button>
+            <button type="button" id="international-bank-reset" class="btn-ghost">{t('নতুন ব্যাংক ফর্ম', 'Clear / New bank')}</button>
+          </div>
         </form>
         <dialog id="bank-logo-picker-dialog" class="bank-logo-picker-dialog" aria-labelledby="bank-logo-picker-title">
           <div class="bank-logo-picker-head">
@@ -864,6 +869,19 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 .gp-privacy-blurred .modal-card,.gp-privacy-blurred #owner-security{filter:blur(22px)!important}
 .modal-card,#owner-security{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @media print{.modal-backdrop,.modal-card,#owner-security,.gp-sensitive{display:none!important;visibility:hidden!important}}
+
+.admin-live-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 14px}
+.admin-live-summary .sum-card{padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #f0cde0}
+.admin-live-summary .sum-card small{display:block;font-size:11.5px;color:#6c4f61;margin-bottom:2px}
+.admin-live-summary .sum-card strong{font-size:15px;color:#2b1024;font-weight:700}
+.admin-live-preview{padding:12px;border:1.5px dashed #e2136e;border-radius:14px;background:#fff7fb;margin:0 0 12px}
+.admin-live-preview-tag{display:inline-block;font-size:11px;font-weight:700;color:#b50d56;background:#ffe0ef;padding:2px 8px;border-radius:999px;margin-bottom:8px}
+.admin-live-preview-row{display:flex;align-items:center;gap:12px;background:#fff;padding:10px 12px;border-radius:12px;border:1px solid #f0d7e3}
+.admin-live-preview-row img{width:44px;height:44px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid #f0d7e3;padding:3px;flex:none}
+.btn-danger-delete{background:#dc2626!important;color:#fff!important;border:none!important;padding:6px 12px!important;border-radius:8px!important;font-size:13px!important;font-weight:700!important;cursor:pointer}
+.btn-danger-delete:hover{background:#b91c1c!important}
+.admin-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
 </style>
 
 <style is:global>.password-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}.password-actions button,#setup-toggle-confirm,#passcode-toggle{font-size:12px;padding:8px 10px;min-height:36px}.modal-card label{overflow-wrap:anywhere}</style>

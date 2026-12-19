@@ -44,8 +44,14 @@ export async function checkCredential(c,uid,rawSecret){
  const actual=await c.verifier(secret,'wallet-v1',row?.salt||'wallet-invalid');
  return {ok:Boolean(row&&c.equal(actual,row.verifier)),row};
 }
-export async function verifyTransactionPin(c,uid,rawPin){
+export async function verifyTransactionPin(c,uid,rawPin,biometricToken){
  if(await c.limited('wallet-tx-pin:'+uid,20,300000))return {status:429,code:'too_many_attempts'};
+ if(typeof biometricToken==='string'&&biometricToken.length>=20&&biometricToken.length<=128){
+   const hash=await c.digest(biometricToken);
+   const consumed=await c.sql("DELETE FROM gp_wallet_passkey_challenges WHERE hash=? AND purpose='tx_verified' AND uid=? AND expires>? RETURNING hash",hash,uid,c.now).first();
+   if(consumed)return null;
+   return {status:403,code:'biometric_expired'};
+ }
  const row=await c.sql('SELECT salt,verifier,pin_is_six_digit FROM gp_wallet_users WHERE id=?',uid).first();
  if(!row)return {status:401,code:'unauthorized'};
  if(!row.pin_is_six_digit)return {status:403,code:'pin_setup_required'};
@@ -248,9 +254,12 @@ export async function walletAuth(c){
  }
  if(a==='wallet-profile'){
    if(!user)return reply(401);
-   const row=await sql('SELECT name,phone,phone_verified FROM gp_wallet_profiles WHERE uid=?',user.uid).first();
-   const rec=await sql('SELECT email FROM gp_wallet_recovery_emails WHERE uid=?',user.uid).first();
-   return reply(200,{profile:row||null,recoveryEmail:rec?.email||null,pinIsSixDigit:Boolean(user.pin_is_six_digit)});
+   const [row,rec,pk]=await db.batch([
+     sql('SELECT name,phone,phone_verified FROM gp_wallet_profiles WHERE uid=?',user.uid),
+     sql('SELECT email FROM gp_wallet_recovery_emails WHERE uid=?',user.uid),
+     sql('SELECT count(*) AS n FROM gp_wallet_passkeys WHERE uid=?',user.uid),
+   ]);
+   return reply(200,{profile:row.results[0]||null,recoveryEmail:rec.results[0]?.email||null,pinIsSixDigit:Boolean(user.pin_is_six_digit),passkeyCount:Number(pk.results[0]?.n||0)});
  }
  if(a==='wallet-phone-login'){
    const phone=normalize(b.phone);
@@ -305,6 +314,43 @@ export async function walletAuth(c){
      const update=await sql('UPDATE gp_wallet_passkeys SET counter=? WHERE id=? AND counter=? RETURNING id',result.authenticationInfo.newCounter,row.id,row.counter).first();
      if(!update)return reply(409);
      await createSession(c,row.uid);return reply(200,{id:row.uid});
+   }catch{return reply(401)}
+ }
+ if(a==='wallet-passkey-unlock-options'||a==='wallet-passkey-tx-options'){
+   if(!user)return reply(401);
+   if(await limited('passkey-bio-req:'+user.uid,30,900000))return reply(429);
+   const existing=await sql('SELECT id FROM gp_wallet_passkeys WHERE uid=? AND rp=?',user.uid,rpID).all();
+   if(!existing.results.length)return reply(404,{code:'no_passkey'});
+   const options=await generateAuthenticationOptions({rpID,userVerification:'required',allowCredentials:existing.results.map(r=>({id:r.id}))});
+   const purpose=a==='wallet-passkey-unlock-options'?'unlock':'tx';
+   const secret=random(),hash=await digest(secret);
+   await db.batch([
+     sql('DELETE FROM gp_wallet_passkey_challenges WHERE expires<=? OR hash=?',now,await digest(cookies.get(PASSKEY)?.value||'')),
+     sql('INSERT INTO gp_wallet_passkey_challenges VALUES(?,?,?,?,?,?,?)',hash,options.challenge,origin,purpose,user.uid,token,now+180000),
+   ]);
+   set(cookies,PASSKEY,secret,180);return reply(200,{options});
+ }
+ if(a==='wallet-passkey-unlock'||a==='wallet-passkey-tx-verify'){
+   if(!user)return reply(401);
+   const purpose=a==='wallet-passkey-unlock'?'unlock':'tx';
+   const hash=await digest(cookies.get(PASSKEY)?.value||'');
+   const challenge=await sql('DELETE FROM gp_wallet_passkey_challenges WHERE hash=? AND purpose=? AND origin=? AND expires>? AND uid=? AND session_hash=? RETURNING *',hash,purpose,origin,now,user.uid,token).first();
+   set(cookies,PASSKEY,'',0);
+   if(!challenge||!b.response||typeof b.response.id!=='string')return reply(401);
+   try{
+     const row=await sql('SELECT * FROM gp_wallet_passkeys WHERE id=? AND uid=? AND rp=?',b.response.id,user.uid,rpID).first();
+     if(!row)return reply(401);
+     const result=await verifyAuthenticationResponse({response:b.response,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:rpID,credential:{id:row.id,publicKey:decode(row.public_key),counter:row.counter},requireUserVerification:true});
+     if(!result.verified)return reply(401);
+     const update=await sql('UPDATE gp_wallet_passkeys SET counter=? WHERE id=? AND counter=? RETURNING id',result.authenticationInfo.newCounter,row.id,row.counter).first();
+     if(!update)return reply(409);
+     if(purpose==='unlock'){
+       await sql('UPDATE gp_wallet_sessions SET pin_unlocked_at=? WHERE hash=? AND uid=?',now,token,user.uid).run();
+       return reply(200,{unlocked:true,expiresAt:now+PIN_LOCK_MS,pinIsSixDigit:Boolean(user.pin_is_six_digit)});
+     }
+     const bioSecret=random(),bioHash=await digest(bioSecret);
+     await sql("INSERT INTO gp_wallet_passkey_challenges VALUES(?,?,'','tx_verified',?,?,?)",bioHash,bioHash,user.uid,token,now+60000).run();
+     return reply(200,{biometricToken:bioSecret,expiresInMs:60000});
    }catch{return reply(401)}
  }
  return reply(400);

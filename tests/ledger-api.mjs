@@ -6,7 +6,7 @@ const base='http://localhost:8796';
 const secret=process.env.LOCAL_TEST_TOKEN;
 assert(secret && secret.length>=32);
 async function call(action,data={},cookie='',status=200,origin=base,ip){
- if(['wallet-login','wallet-phone-login','wallet-easy-signup','wallet-signup','wallet-recover-reset'].includes(action)&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|'+action+'|'+randomUUID()};
+ if(['wallet-login','wallet-phone-login','wallet-easy-signup','wallet-signup','wallet-recover-reset','wallet-order','wallet-bill-submit','wallet-bank-submit'].includes(action)&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|'+action+'|'+randomUUID()};
  if(action==='setup'&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|admin-setup|'+randomUUID()};
  if(action==='calc-unlock'&&data.fromModal&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|admin-login|'+randomUUID()};
  const r=await (globalThis.__ledgerTestFetch||fetch)(base+'/app/control',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-GP':'1',...(ip?{'cf-connecting-ip':ip}:{})},body:JSON.stringify({action,...data})});
@@ -107,15 +107,25 @@ await call('wallet-order',{...deposit,pin:''},aa,400);
 await call('wallet-order',{...deposit,pin:'999999'},aa,403);
 const d=await call('wallet-order',deposit,aa);
 // 100% Auto-complete deposit WITHOUT Admin approval + atomic balance credit
-assert.equal(d.status,'completed');
-assert.equal((await call('wallet-state',{},aa)).balance,10000);
-// Idempotent replay with same nonce never double-credits
+// ANTI-FAKE: Deposit stays pending (ZERO fake balance until Admin approves!)
+assert.equal(d.status,'pending');
+assert.equal((await call('wallet-state',{},aa)).balance,0);
+// Turnstile is enforced on transactions (missing token rejected with 400)
+await call('wallet-order',{...deposit,nonce:randomUUID(),turnstileToken:''},aa,400);
+// Idempotent replay with same nonce returns same pending order
 const dReplay=await call('wallet-order',deposit,aa);
 assert.equal(dReplay.id,d.id);
-assert.equal((await call('wallet-state',{},aa)).balance,10000);
+assert.equal((await call('wallet-state',{},aa)).balance,0);
+// Optional TrxID works on deposits (still stays pending, zero fake credit!)
+const dOpt=await call('wallet-order',{...deposit,trx:'',nonce:randomUUID()},bb);
+assert.equal(dOpt.status,'pending');
+assert.equal((await call('wallet-state',{},bb)).balance,0);
 // Duplicate trx with new nonce is rejected
 await call('wallet-order',{...deposit,nonce:randomUUID()},bb,409);
-// Already auto-completed order cannot be re-approved by admin
+// Admin verifies & approves real deposit -> NOW balance credits 10000!
+await call('ledger-action',{id:d.id,decision:'approve',reference:'LOCAL1234',amount:10000,confirmed:true},owner,200);
+assert.equal((await call('wallet-state',{},aa)).balance,10000);
+// Already approved order cannot be re-approved
 await call('ledger-action',{id:d.id,decision:'approve',reference:'LOCAL1234',amount:10000,confirmed:true},owner,409);
 assert((await call('ledger-list',{},owner)).orders.some(x=>x.id===d.id&&x.status==='completed'));
 const recipient=(await call('wallet-recipient',{destination:b.id},aa)).recipient;
@@ -139,19 +149,24 @@ assert((await call('ledger-list',{},owner)).orders.some(x=>x.id===receipt.id));
 assert.equal((await call('wallet-state',{},aa)).balance,1000);
 assert.equal((await call('wallet-state',{},bb)).balance,9000);
 const history=await call('wallet-history',{},bb);
-assert.equal(history.total,3);assert.equal(history.completed,3);assert(history.rows.every(row=>row.kind==='incoming'));
-assert.equal((await call('wallet-history',{before:history.rows[0].seq},bb)).rows.length,2);
+assert.equal(history.total,4);assert.equal(history.completed,3);assert.equal(history.rows.filter(row=>row.kind==='incoming').length,3);
+assert.equal((await call('wallet-history',{before:history.rows[0].seq},bb)).rows.length,3);
 assert(!(await call('wallet-history',{},aa)).rows.some(row=>row.kind==='incoming'));
 
 await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID()},bb,400);
+// Cash Out 5% fee: 5000 paisa + 250 paisa (5% fee) = 5250 total debit from 9000 -> balance 3750
 const payout=await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID(),pin:password},bb);
 assert.equal(payout.status,'completed');
+assert.equal(payout.fee,250);
+assert.equal(payout.totalDebit,5250);
 assert.equal((await call('wallet-state',{},bb)).reserved,0);
-assert.equal((await call('wallet-state',{},bb)).balance,4000);
+assert.equal((await call('wallet-state',{},bb)).balance,3750);
+// Cash Out overdraft rejection when balance < amount + 5% fee (3750 < 3600 + 180 = 3780)
+await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:3600,nonce:randomUUID(),pin:password},bb,409);
 await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID(),pin:'000000'},bb,403);
 const recharge=await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID(),pin:password},bb);
 assert.equal(recharge.status,'completed');
-assert.equal((await call('wallet-state',{},bb)).balance,3000);
+assert.equal((await call('wallet-state',{},bb)).balance,2750);
 // Per-country international exchange rates: admin save (validated, owner-only) and customer read.
 assert.equal((await call('wallet-bank-rates',{},bb,200,base,'203.0.113.77')).rates.some(r=>r.country==='BD'&&r.rate_paisa===100),true);
 await call('ledger-bank-rate-save',{country:'MY',currency:'MYR',ratePaisa:3050},bb,401);
@@ -172,13 +187,14 @@ assert.equal(histA.summary.totalDeposits,10000);
 assert.equal(histA.summary.balance,1000);
 const histB=await call('wallet-history',{},bb);
 assert.equal(histB.summary.totalWithdrawals,6000);
-assert.equal(histB.summary.balance,3000);
+assert.equal(histB.summary.totalFees,250);
+assert.equal(histB.summary.balance,2750);
 
 // Bangladesh + International bank save (Savings/Current, Routing, optional SWIFT, Auto Logo & Custom Logo upload)
 await call('ledger-bank-save',{id:'bd-islami',country:'BD',currency:'BDT',bankName:'Islami Bank Bangladesh',accountType:'savings',beneficiary:'Global Pay BD',accountNumber:'01700000000',routingNumber:'125270123',iban:'',swift:'',branch:'Motijheel',instructions:'Send any amount from 1 BDT',logoUrl:'',logoKey:'',logoData:raster,enabled:true},owner);
 await call('ledger-bank-save',{id:'sa-alrajhi',country:'SA',currency:'SAR',bankName:'Al Rajhi Bank',accountType:'current',beneficiary:'Global Pay Ltd',accountNumber:'01700000000',routingNumber:'800123',iban:'SA0380000000608010167519',swift:'RJHISARI',branch:'Riyadh',instructions:'Send exact amount',logoUrl:'',enabled:true},owner);
 const pubBanks=await call('wallet-international-banks',{},bb);
-assert.equal(pubBanks.automaticCredit,true);
+assert.equal(pubBanks.automaticCredit,false);
 const bdBank=pubBanks.banks.find(x=>x.id==='bd-islami');
 assert.equal(bdBank.account_type,'savings');
 assert.equal(bdBank.routing_number,'125270123');
@@ -188,32 +204,45 @@ const saBank=pubBanks.banks.find(x=>x.id==='sa-alrajhi');
 assert.equal(saBank.account_type,'current');
 assert.equal(saBank.logo_key,'al-rajhi');
 
-// Limit-free BD bank transfer (1 BDT = 100 paisa) auto-completes and credits balance immediately WITHOUT Admin approval
+// ANTI-FAKE: Limit-free BD bank transfer with OPTIONAL transferRef stays 'pending' (ZERO fake balance!)
 const bdTxId=randomUUID();
-const bdSub=await call('wallet-bank-submit',{id:bdTxId,bankId:'bd-islami',amountMinor:100,transferRef:'BDREF0001',pin:password},bb);
-assert.equal(bdSub.status,'completed');
+const bdSub=await call('wallet-bank-submit',{id:bdTxId,bankId:'bd-islami',amountMinor:100,transferRef:'',pin:password},bb);
+assert.equal(bdSub.status,'pending');
 assert.equal(bdSub.bdtPaisa,100);
-assert.equal((await call('wallet-state',{},bb)).balance,3100);
-// Idempotent replay with same ID never double-credits
-await call('wallet-bank-submit',{id:bdTxId,bankId:'bd-islami',amountMinor:100,transferRef:'BDREF0001',pin:password},bb);
-assert.equal((await call('wallet-state',{},bb)).balance,3100);
+assert.equal((await call('wallet-state',{},bb)).balance,2750);
+// Admin approves real BD bank transfer -> NOW balance credits +100 -> 2850!
+await call('ledger-bank-review',{id:bdTxId,decision:'approve',reference:'BANK-OK-01'},owner);
+assert.equal((await call('wallet-state',{},bb)).balance,2850);
 
-// International SA bank submit requiring 6-digit PIN -> auto-completes & credits balance immediately
+// International SA bank submit requiring 6-digit PIN + Turnstile -> stays pending until Admin approves
 const bankId=randomUUID();
+await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001',pin:password,turnstileToken:''},bb,400); // missing Turnstile
 await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001'},bb,400); // missing PIN
 await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001',pin:'999999'},bb,403); // wrong PIN
 const bankSub=await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001',pin:password},bb);
-assert.equal(bankSub.status,'completed');
-assert.equal(bankSub.bdtPaisa,320000);
-assert.equal((await call('wallet-state',{},bb)).balance,323100);
+assert.equal(bankSub.status,'pending');
+assert.equal((await call('wallet-state',{},bb)).balance,2850);
+await call('ledger-bank-review',{id:bankId,decision:'approve',reference:'SA-OK-001'},owner);
+assert.equal((await call('wallet-state',{},bb)).balance,322850);
 const histBAfterBank=await call('wallet-history',{},bb);
 assert(histBAfterBank.rows.some(r=>r.kind==='bank_deposit'&&r.reference==='SARREF001'),'bank receipt appears in unified wallet history');
 
-// Bill Pay auto-completes immediately WITHOUT Admin approval
+// Delete & re-add MFS channel + Delete bank (both soft-delete when referenced & hard-delete when unreferenced) + auto-generated bank ID
+await call('ledger-channel-delete',{provider:'bkash'},owner);
+assert(!(await call('ledger-list',{},owner)).providers.some(p=>p.provider==='bkash'));
+await call('ledger-channel',{provider:'bkash',destination:'01711111111',enabled:true,accountType:'personal'},owner);
+assert((await call('ledger-list',{},owner)).providers.some(p=>p.provider==='bkash'&&p.destination==='01711111111'));
+const autoBank=await call('ledger-bank-save',{id:'',country:'BD',currency:'BDT',bankName:'BRAC Bank',accountType:'savings',beneficiary:'Global Pay',accountNumber:'150120220001',routingNumber:'060260123',iban:'',swift:'',branch:'Gulshan',instructions:'',logoUrl:'',logoKey:'brac-bank',logoData:'',enabled:true},owner);
+assert(autoBank.id && autoBank.id.startsWith('bd-brac-bank-'));
+await call('ledger-bank-delete',{id:autoBank.id},owner); // hard delete (no receipts)
+await call('ledger-bank-delete',{id:'bd-islami'},owner); // soft delete (has receipts, ZERO FK error!)
+assert(!(await call('wallet-international-banks',{},bb)).banks.some(x=>x.id==='bd-islami'||x.id===autoBank.id));
+
+// Bill Pay debits real verified balance
 await call('ledger-bill-biller',{id:'desco-test',category:'electricity',name:'DESCO Test',logoUrl:'',paymentNumber:'01711000000',enabled:true},owner);
 const billRes=await call('wallet-bill-submit',{billerId:'desco-test',account:'BILL12345',amount:500,nonce:randomUUID(),pin:password},bb);
 assert.equal(billRes.status,'completed');
-assert.equal((await call('wallet-state',{},bb)).balance,322600);
+assert.equal((await call('wallet-state',{},bb)).balance,322350);
 
 // bKash-style 5-minute PIN Lock (423 pin_locked without logging out -> unlock with 6-digit PIN, ZERO Turnstile)
 await call('wallet-pin-lock',{},aa);
