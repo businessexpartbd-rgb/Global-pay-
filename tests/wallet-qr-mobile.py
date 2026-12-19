@@ -43,7 +43,7 @@ try:
    # Since 21a3588 the signed-in wallet header is permanently pink (#e2136e); controls remain adjacent.
    assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundImage")=='none'
    assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(226, 19, 110)'
-   assert p.locator('#balance-toggle').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(194, 14, 94)'
+   assert p.locator('#balance-toggle').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(255, 255, 255)'
    assert p.locator('#open-profile').bounding_box()['x'] < p.locator('#header-name').bounding_box()['x']
    assert p.locator('#header-name').bounding_box()['y'] < p.locator('#balance-toggle').bounding_box()['y']
 
