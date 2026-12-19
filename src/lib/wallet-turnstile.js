@@ -1,5 +1,6 @@
 // Tokens are short-lived and single use. Never trust a client-side checkbox.
-const actions=new Set(['wallet-phone-login','wallet-login','wallet-easy-signup','wallet-signup','wallet-recover-reset']);
+// Turnstile is used ONLY on Wallet auth and Admin Panel auth — NEVER on transactions or PIN unlock.
+const actions=new Set(['wallet-phone-login','wallet-login','wallet-easy-signup','wallet-signup','wallet-recover-reset','admin-setup','admin-login']);
 export const protectedAction=action=>actions.has(action);
 export async function validateTurnstile(env,request,action,token){
  if(!env.GP_TURNSTILE_SITE_KEY||!env.GP_TURNSTILE_SECRET_KEY)return {status:503,code:'captcha_unavailable'};

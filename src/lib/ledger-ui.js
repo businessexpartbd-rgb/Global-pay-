@@ -24,62 +24,130 @@ for(const field of document.querySelectorAll('[data-password-field]')){
  });
  input.form.addEventListener('reset',()=>reveal(false));
 }
+const normalizePinInput=v=>String(v||'').replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[^0-9]/g,'').slice(0,6);
+for(const pinEl of document.querySelectorAll('[data-pin-input]')){
+ pinEl.addEventListener('input',()=>{const clean=normalizePinInput(pinEl.value);if(pinEl.value!==clean)pinEl.value=clean});
+}
 const captchaStates=new Map();
 const sitekey=document.body.dataset.turnstileSitekey;
 let captchaScript;
 function loadCaptcha(){
+ if(window.turnstile)return Promise.resolve(window.turnstile);
  if(!captchaScript)captchaScript=new Promise((resolve,reject)=>{
-   const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.defer=true;
-   const timeout=setTimeout(()=>reject(new Error('Turnstile loading timeout')),15000);
-   script.onload=()=>{clearTimeout(timeout);window.turnstile?resolve(window.turnstile):reject(new Error('Turnstile unavailable'))};
-   script.onerror=()=>{clearTimeout(timeout);reject(new Error('Turnstile unavailable'))};document.head.append(script);
+   const deadline=Date.now()+12000;
+   const poll=()=>{
+     if(window.turnstile){resolve(window.turnstile);return}
+     if(Date.now()>deadline){reject(new Error('Turnstile loading timeout'));return}
+     setTimeout(poll,40);
+   };
+   let script=document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+   if(!script){
+     script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.defer=true;
+     script.onerror=()=>reject(new Error('Turnstile unavailable'));
+     document.head.append(script);
+   }
+   script.addEventListener('load',()=>{if(window.turnstile)resolve(window.turnstile)},{once:true});
+   poll();
  });
  return captchaScript;
 }
-function captchaStatus(state,token,message){
- state.token=token;state.status.textContent=message;state.submit.disabled=busy||!token;
+function captchaStatus(st,token,message){
+ st.token=token;st.status.textContent=message;st.submit.disabled=busy||!token;
 }
-function resetCaptcha(state){
- captchaStatus(state,'',t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.'));
- if(state.api&&state.widget!==undefined)state.api.reset(state.widget);
+function resetCaptcha(st){
+ captchaStatus(st,'',t('যাচাই প্রস্তুত হচ্ছে…','Preparing verification…'));
+ if(st.api&&st.widget!==undefined){try{st.api.reset(st.widget)}catch{}}
 }
-const captchaObserver=new IntersectionObserver(entries=>{
- for(const entry of entries){
-   if(!entry.isIntersecting)continue;
-   const state=captchaStates.get(entry.target.closest('form'));captchaObserver.unobserve(entry.target);
-   if(!sitekey){captchaStatus(state,'',t('মানব যাচাই এখনও চালু হয়নি।','Human verification is not configured.'));continue}
-   loadCaptcha().then(api=>{
-     state.api=api;
-     state.widget=api.render(state.box.querySelector('.captcha-widget'),{
-       sitekey,action:state.box.dataset.captchaAction,size:state.box.clientWidth<300?'compact':'flexible',theme:'light',language:en?'en':'auto','response-field':false,
-       callback:token=>captchaStatus(state,token,t('মানব যাচাই সম্পন্ন।','Human verification complete.')),
-       'expired-callback':()=>resetCaptcha(state),
-       'error-callback':()=>captchaStatus(state,'',t('যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।','Verification failed. Try again.')),
-       'timeout-callback':()=>resetCaptcha(state)
-     });
-   }).catch(()=>captchaStatus(state,'',t('যাচাই লোড হয়নি। পেজটি আবার খুলুন।','Verification could not load. Reload the page.')));
- }
-});
+function mountCaptcha(form){
+ const st=captchaStates.get(form);
+ if(!st||st.mounted)return;
+ if(!sitekey){captchaStatus(st,'',t('মানব যাচাই এখনও চালু হয়নি।','Human verification is not configured.'));return}
+ st.mounted=true;
+ captchaStatus(st,'',t('যাচাই প্রস্তুত হচ্ছে…','Preparing verification…'));
+ loadCaptcha().then(api=>{
+   st.api=api;
+   st.widget=api.render(st.box.querySelector('.captcha-widget'),{
+     sitekey,action:st.box.dataset.captchaAction,size:st.box.clientWidth<300?'compact':'flexible',theme:'light',appearance:'interaction-only',execution:'render','refresh-expired':'auto',language:en?'en':'auto','response-field':false,
+     callback:token=>captchaStatus(st,token,t('মানব যাচাই সম্পন্ন।','Human verification complete.')),
+     'expired-callback':()=>resetCaptcha(st),
+     'error-callback':()=>captchaStatus(st,'',t('যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।','Verification failed. Try again.')),
+     'timeout-callback':()=>resetCaptcha(st)
+   });
+ }).catch(()=>{st.mounted=false;captchaStatus(st,'',t('যাচাই লোড হয়নি। পেজটি আবার খুলুন।','Verification could not load. Reload the page.'))});
+}
+function warmAuthCaptchas(){
+ for(const form of captchaStates.keys())mountCaptcha(form);
+}
 for(const box of document.querySelectorAll('[data-captcha-action]')){
- const form=box.closest('form'),state={box,status:box.querySelector('.captcha-status'),submit:form.querySelector('.auth-primary'),token:''};
- captchaStates.set(form,state);captchaObserver.observe(box);
+ const form=box.closest('form'),st={box,status:box.querySelector('.captcha-status'),submit:form.querySelector('.auth-primary'),token:'',mounted:false};
+ captchaStates.set(form,st);
 }
+if(sitekey)void loadCaptcha().catch(()=>{});
 const amountText=n=>(n/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const money=n=>'৳ '+amountText(n);
 let state,kind,nonce,signature,busy=false,revision=0,rechargeDirect=false,sendDirect=false;
 let initialMode=new URLSearchParams(location.search).get("mode");
 // A deep-linked action is one-time; refresh must return to the wallet home.
 if(initialMode){const url=new URL(location.href);url.searchParams.delete('mode');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
-const labels={deposit:t('অ্যাড মানি','Add money'),internal:t('ওয়ালেট ট্রান্সফার','Wallet transfer'),external:t('সেন্ড মানি','Send money'),recharge:t('রিচার্জ','Recharge'),incoming:t('টাকা পেয়েছেন','Received')};
+const labels={deposit:t('অ্যাড মানি','Add money'),bank_deposit:t('আন্তর্জাতিক ডিপোজিট','International deposit'),manual_credit:t('অ্যাডমিন ক্রেডিট','Admin credit'),internal:t('ওয়ালেট ট্রান্সফার','Wallet transfer'),external:t('উইথড্র / ক্যাশ আউট','Withdrawal'),recharge:t('মোবাইল রিচার্জ','Mobile recharge'),bill:t('বিল পে','Bill Pay'),incoming:t('টাকা পেয়েছেন','Received')};
 const statuses={pending:t('যাচাইয়ের অপেক্ষায়','Pending verification'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('সম্পন্ন','Completed'),rejected:t('বাতিল','Rejected'),refunded:t('ফেরত দেওয়া হয়েছে','Refunded')};
 const names={bkash:'bKash',nagad:'Nagad',rocket:'Rocket',globalpay:'Global Pay',gp:'Grameenphone',robi:'Robi',airtel:'Airtel',banglalink:'Banglalink',teletalk:'Teletalk'};
 const logos={bkash:'/images/bkash.svg',nagad:'/images/nagad.png',rocket:'/images/rocket.svg'};
+const PIN_LOCK_MS=300000;
+let pinLocked=false,lastActivityAt=Date.now(),pinLockTimer=null;
+function showPinLock(info={}){
+ pinLocked=true;clearTimeout(pinLockTimer);concealBalance();
+ const overlay=$('pin-lock-overlay');if(!overlay)return;
+ const p=info.profile||{};
+ const name=p.name||custom?.display_name||identity?.name||t('আমার ওয়ালেট','My wallet');
+ $('pin-lock-user').textContent=p.phoneMasked?(name+' · '+p.phoneMasked):name;
+ const av=$('pin-lock-avatar');if(av)av.src=p.avatar||custom?.avatar||defaultAvatar;
+ const needsUpgrade=info.pinIsSixDigit===false;
+ $('pin-upgrade-fields').hidden=!needsUpgrade;
+ for(const inp of $('pin-upgrade-fields').querySelectorAll('input')){inp.required=needsUpgrade;inp.disabled=!needsUpgrade}
+ $('pin-lock-error').textContent='';
+ $('pin-unlock-form').reset();
+ $('auth').hidden=true;$('wallet-panel').hidden=true;
+ document.body.classList.remove('wallet-booting','wallet-signed-out');
+ overlay.hidden=false;
+ setTimeout(()=>$('pin-unlock-input')?.focus(),60);
+}
+function hidePinLock(){
+ pinLocked=false;
+ const overlay=$('pin-lock-overlay');if(overlay)overlay.hidden=true;
+}
+function resetPinIdleTimer(){
+ lastActivityAt=Date.now();
+ clearTimeout(pinLockTimer);
+ if(!state||pinLocked)return;
+ pinLockTimer=setTimeout(()=>{
+   if(!state||pinLocked)return;
+   if(Date.now()-lastActivityAt>=PIN_LOCK_MS-1000){
+     void api('wallet-pin-lock').catch(()=>{});
+     showPinLock({pinIsSixDigit:state.pinIsSixDigit!==false,profile:{name:custom?.display_name||identity?.name||'',phoneMasked:identity?.phone||'',avatar:custom?.avatar||null}});
+   }
+ },PIN_LOCK_MS);
+}
+for(const ev of ['pointerdown','keydown','touchstart','input']){
+ document.addEventListener(ev,()=>{if(state&&!pinLocked)resetPinIdleTimer()},{passive:true});
+}
+function checkPinLockOnReturn(){
+ if(!state||pinLocked)return;
+ if(Date.now()-lastActivityAt>=PIN_LOCK_MS){
+   void api('wallet-pin-lock').catch(()=>{});
+   showPinLock({pinIsSixDigit:state.pinIsSixDigit!==false,profile:{name:custom?.display_name||identity?.name||'',phoneMasked:identity?.phone||'',avatar:custom?.avatar||null}});
+ }
+}
 async function api(action,body={}){
  const r=await fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({...body,action})});
- const data=await r.json();if(!r.ok)throw {status:r.status,code:data.code};return data;
+ const data=await r.json();
+ if(r.status===423&&data.code==='pin_locked'){showPinLock(data);throw {status:423,code:'pin_locked'}}
+ if(!r.ok)throw {status:r.status,code:data.code};
+ if(state&&!pinLocked&&action!=='wallet-pin-lock')resetPinIdleTimer();
+ return data;
 }
-function fail(e){msg(e.code==='not_enabled'?t('ওয়ালেট এখনো চালু হয়নি।','Wallet is not enabled yet.'):e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient balance.'):e.status===409?t('অনুরোধটি দ্বন্দ্বপূর্ণ। হিসাব যাচাই করুন।','Request conflict. Check your history.'):e.status===429?t('কিছুক্ষণ পর আবার চেষ্টা করুন।','Try again later.'):e.status===401?t('লগইন প্রয়োজন বা তথ্য ভুল।','Sign in required or incorrect credentials.'):t('কাজটি হয়নি। সংযোগ ও তথ্য যাচাই করুন।','Unable to continue. Check details and connection.'))}
-function hide(){document.body.classList.add('wallet-signed-out');document.body.classList.remove('wallet-service-open');clearDashboard();state=null;linking=false;$('auth').hidden=false;$('wallet-panel').hidden=true;$('order').hidden=true;$('wallet-history').replaceChildren();$('wallet-id').value='';nonce=signature=undefined}
+function fail(e){if(e?.code==='pin_locked')return;msg(e.code==='pin_required'||e.code==='invalid_pin'?t('সঠিক ৬ সংখ্যার শুধু নাম্বার পিন দিন।','Enter a valid 6-digit numeric PIN.'):e.code==='wrong_pin'||e.code==='wrong_password'?t('পিন সঠিক নয়। আবার চেষ্টা করুন।','Incorrect PIN. Try again.'):e.code==='pin_setup_required'?t('প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।','Set a 6-digit PIN from your Profile first.'):e.code==='not_enabled'?t('ওয়ালেট এখনো চালু হয়নি।','Wallet is not enabled yet.'):e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient balance.'):e.status===409?t('অনুরোধটি দ্বন্দ্বপূর্ণ। হিসাব যাচাই করুন।','Request conflict. Check your history.'):e.status===429?t('কিছুক্ষণ পর আবার চেষ্টা করুন।','Try again later.'):e.status===401?t('লগইন প্রয়োজন বা তথ্য ভুল।','Sign in required or incorrect credentials.'):t('কাজটি হয়নি। সংযোগ ও তথ্য যাচাই করুন।','Unable to continue. Check details and connection.'))}
+function hide(){hidePinLock();clearTimeout(pinLockTimer);document.body.classList.add('wallet-signed-out');document.body.classList.remove('wallet-service-open');clearDashboard();state=null;linking=false;$('auth').hidden=false;$('wallet-panel').hidden=true;$('order').hidden=true;$('wallet-history').replaceChildren();$('wallet-id').value='';nonce=signature=undefined;warmAuthCaptchas()}
 function entry(row){
  const el=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('div');
  title.textContent=(labels[row.kind]||row.kind)+' · '+money(row.amount);
@@ -90,7 +158,7 @@ async function refresh(){
  const rev=++revision;
  try{
  const data=await api('wallet-state');if(rev!==revision)return;
- const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-signed-out','wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
+ hidePinLock();const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;resetPinIdleTimer();$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-signed-out','wallet-booting');applyTheme();if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();void loadManualMessages();void loadReferral();
  if(first||view==='home')void updateCount();
  if(initialMode==='referral'){switchView('profile');initialMode=null;setTimeout(()=>$('referral-card')?.scrollIntoView({behavior:'smooth',block:'start'}),80)}
@@ -98,11 +166,26 @@ async function refresh(){
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
  if(initialMode==='international'){initialMode=null;setTimeout(()=>$('open-international-transfer')?.click(),0)}
  if(initialMode){const selected=[...document.querySelectorAll('[data-mode]')].find(b=>b.dataset.mode===initialMode);initialMode=null;setTimeout(()=>selected?.click(),0);}
- }catch(e){if(rev!==revision)return;document.body.classList.remove('wallet-booting');if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
+ }catch(e){if(rev!==revision)return;document.body.classList.remove('wallet-booting');if(e.code==='pin_locked')return;if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
 }
-function copy(value){navigator.clipboard.writeText(value).then(()=>msg(t('কপি হয়েছে','Copied'))).catch(()=>msg(t('ম্যানুয়ালি কপি করুন','Copy manually')))}
+async function copy(text,btn){
+ const val=String(text||'');if(!val)return false;
+ let ok=false;
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(val);ok=true}}catch{}
+ if(!ok){
+   try{const ta=document.createElement('textarea');ta.value=val;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0';document.body.append(ta);ta.focus();ta.select();ta.setSelectionRange(0,val.length);ok=document.execCommand('copy');ta.remove()}catch{}
+ }
+ if(btn){
+   const orig=btn.dataset.origLabel||btn.textContent;btn.dataset.origLabel=orig;
+   btn.textContent=ok?t('কপি হয়েছে!','Copied!'):t('ম্যানুয়ালি কপি করুন','Copy manually');
+   btn.classList.toggle('is-copied',ok);
+   setTimeout(()=>{btn.textContent=orig;btn.classList.remove('is-copied')},1800);
+ }
+ msg(ok?t('কপি হয়েছে।','Copied.'):t('ম্যানুয়ালি কপি করুন।','Copy manually.'));
+ return ok;
+}
 $('copy-id').onclick=()=>copy($('wallet-id').value);
-$('copy-number').onclick=()=>copy($('payment-number').value);
+$('copy-number').onclick=e=>copy($('payment-number').value,e.currentTarget);
 $('refresh-wallet').onclick=async()=>{await refresh();if(state){void loadDashboard();if(view==='history')void loadHistory(true)}};
 let linking=false;
 const supportsPasskey=browserSupportsWebAuthn();
@@ -140,7 +223,7 @@ async function submitForm(e,handler){
   else if(e.code==='email_unavailable')msg(t('ইমেইল OTP এখন পাঠানো যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।','Email OTP cannot be sent right now. Please try again later.'));
   else if(e.code==='email_exists')msg(t('এই ইমেইলটি অন্য অ্যাকাউন্টে ব্যবহৃত হয়েছে। অন্য ইমেইল দিন।','This email is already used by another account. Use a different email.'));
   else if(e.code==='invalid_email')msg(t('সঠিক ইমেইল ঠিকানা দিন।','Enter a valid email address.'));
-  else if(e.code==='invalid_details')msg(t('তথ্যগুলো সঠিকভাবে পূরণ করুন। পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।','Check your details. The password must be at least 8 characters.'));
+  else if(e.code==='invalid_details'||e.code==='invalid_pin')msg(t('তথ্যগুলো সঠিকভাবে পূরণ করুন। পিন ঠিক ৬ সংখ্যার শুধু নাম্বার হতে হবে।','Check your details. PIN must be exactly 6 numeric digits.'));
   else if(e.code==='account_exists')msg(t('নম্বরটি ইতোমধ্যে নিবন্ধিত। সাইন ইন করুন।','Number already registered. Sign in.'));
   else fail(e);
  }finally{busy=false;for(const b of form.querySelectorAll('button'))b.disabled=false;if(captcha)resetCaptcha(captcha)}
@@ -177,7 +260,7 @@ if(savedRef.code){
  $('signup-referral').value=savedRef.code;
 }
 $('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
- if(body.password!==body.confirm){msg(t('দুটি পাসওয়ার্ড মিলছে না।','Passwords do not match.'));return}
+ const pinVal=normalizePinInput(body.password),confirmVal=normalizePinInput(body.confirm);if(!/^[0-9]{6}$/.test(pinVal)){msg(t('পিন ঠিক ৬ সংখ্যার শুধু নাম্বার হতে হবে।','PIN must be exactly 6 numeric digits.'));return}if(pinVal!==confirmVal){msg(t('দুটি পিন মিলছে না।','PINs do not match.'));return}body.password=pinVal;body.confirm=confirmVal;
  const refCode=(body.referral||readStoredReferral().code||'').trim().toUpperCase();
  await api('wallet-easy-signup',{name:body.name,phone:body.phone,email:body.email,referral:refCode,password:body.password,confirm:body.confirm,accepted:body.accepted==='on',turnstileToken:body.turnstileToken});
  clearStoredReferral();
@@ -251,7 +334,7 @@ for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>
  const providers=kind==='deposit'?state.providers.map(x=>x.provider):kind==='internal'?['globalpay']:kind==='external'?['bkash','nagad','rocket']:['gp','robi','airtel','banglalink','teletalk'];
  $('provider').replaceChildren(...providers.map(p=>new Option(names[p]+(kind==='deposit'?' · '+(state.providers.find(x=>x.provider===p)?.account_type==='agent'?'Agent':'Personal'):''),p)));
  $('provider-box').hidden=kind==='internal';$('deposit-box').hidden=kind!=='deposit';$('destination-box').hidden=kind==='deposit';$('plan-box').hidden=kind!=='recharge';
- $('transfer-check').hidden=kind!=='internal';form.elements.transferPassword.required=kind==='internal';form.elements.transferPassword.disabled=kind!=='internal';form.elements.sender.required=form.elements.trx.required=kind==='deposit';form.elements.destination.required=kind!=='deposit';
+ $('transfer-check').hidden=kind!=='internal';form.elements.pin.required=true;form.elements.pin.disabled=false;form.elements.sender.required=form.elements.trx.required=kind==='deposit';form.elements.destination.required=kind!=='deposit';
  $('destination-label').textContent=kind==='internal'?t('প্রাপকের ওয়ালেট আইডি','Recipient wallet ID'):t('প্রাপকের নম্বর','Recipient number');
  $('order-hint').textContent=kind==='internal'?t('আইডি নিশ্চিত করুন। ট্রান্সফার সঙ্গে সঙ্গে সম্পন্ন হবে।','Verify the wallet ID. Internal transfers complete immediately.'):kind==='deposit'?t('অ্যাডমিন প্রকৃত পেমেন্ট যাচাই করবেন।','Admin verifies the actual payment.'):t('টাকা সংরক্ষিত থাকবে; প্রকৃত সেটেলমেন্ট যাচাইয়ের পরে সম্পন্ন হবে।','Funds are reserved until actual settlement is verified.');
  providerChange();form.hidden=false;form.scrollIntoView({block:'nearest',behavior:'instant'});form.querySelector('[type=submit]').disabled=!providers.length;if(!providers.length)msg(t('কোনো পেমেন্ট নম্বর চালু নেই।','No payment number is enabled.'));
@@ -272,17 +355,18 @@ $('order').onsubmit=async e=>{
    if(!confirm(labels[kind]+' · '+money(body.amount)+'\n'+recipient.name+'\n'+recipient.id))return;
   }else if(!confirm(labels[kind]+' · '+money(body.amount)+'\n'+body.destination))return;
   const sig=JSON.stringify(body);if(sig!==signature){nonce=crypto.randomUUID();signature=sig}
-  const r=await api('wallet-order',{...body,nonce,...(kind==='internal'?{password:f.transferPassword.value}:{})});
+  const txPin=normalizePinInput(f.pin.value);if(!/^[0-9]{6}$/.test(txPin)){msg(t('লেনদেন নিশ্চিত করতে সঠিক ৬ সংখ্যার নাম্বার পিন দিন।','Enter your 6-digit numeric PIN to confirm.'));return}const r=await api('wallet-order',{...body,nonce,pin:txPin,password:txPin});
   msg(statuses[r.status]);form.reset();form.hidden=true;nonce=signature=undefined;showReceipt(r.receipt);await refresh();void updateCount();
  }catch(e){
-  if(e.code==='wrong_password')msg(t('পাসওয়ার্ড সঠিক নয়।','Incorrect password.'));
+  if(e.code==='wrong_pin'||e.code==='wrong_password')msg(t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'));else if(e.code==='pin_setup_required')msg(t('প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।','Set a 6-digit PIN in your Profile first.'));
   else if(e.code==='recipient_changed')msg(t('প্রাপকের তথ্য পরিবর্তিত হয়েছে। আবার যাচাই করুন।','Recipient changed. Verify again.'));
   else fail(e);
- }finally{f.transferPassword.value='';busy=false;button.disabled=false}
+ }finally{if(f.pin)f.pin.value='';busy=false;button.disabled=false}
 };
 for(const action of ['logout','revoke'])$('wallet-'+action).onclick=async()=>{try{await api('wallet-'+action);revision++;hide();msg('')}catch(e){fail(e)}};
-window.addEventListener('pageshow',e=>{if(e.persisted){hide();refresh()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)concealBalance();if(!document.hidden&&state&&!linking&&!busy)refresh()});
+window.addEventListener('pageshow',e=>{if(e.persisted){checkPinLockOnReturn();if(!pinLocked)refresh()}});
+window.addEventListener('focus',()=>{checkPinLockOnReturn()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)concealBalance();else{checkPinLockOnReturn();if(state&&!pinLocked&&!linking&&!busy)refresh()}});
 setInterval(()=>{if(state&&!linking&&!document.hidden&&!busy)refresh()},20000);
 // Authenticated dashboard state is never persisted to browser storage.
 let view='home',identity=null,custom=null,visibleBalance=false,balanceTimer,historyCursor=null,historyRev=0,historyLoading=false;
@@ -507,16 +591,67 @@ $('banner-prev').onclick=()=>advanceBanner(-1);$('banner-next').onclick=()=>adva
 $('banner-pause').onclick=()=>{bannerPaused=!bannerPaused;$('banner-pause').setAttribute('aria-pressed',String(bannerPaused));$('banner-pause').textContent=bannerPaused?'▶':'Ⅱ';$('banner-pause').setAttribute('aria-label',bannerPaused?t('স্লাইড চালু করুন','Resume slides'):t('স্লাইড বন্ধ করুন','Pause slides'));scheduleBanner()};
 document.addEventListener('visibilitychange',scheduleBanner);
 async function updateCount(){const uid=state?.id;try{const data=await api('wallet-history');if(uid&&state?.id===uid)$('completed-count').textContent=data.completed.toLocaleString(en?'en':'bn')}catch{}}
+let historyFilter='all',historyCache=[];
+function formatDhakaTime(ms){
+ try{return new Date(ms).toLocaleString(en?'en-GB':'bn-BD',{timeZone:'Asia/Dhaka',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}
+ catch{return new Date(ms).toLocaleString(en?'en-GB':'bn-BD')}
+}
+function matchHistoryFilter(row){
+ if(historyFilter==='all')return true;
+ if(historyFilter==='deposits')return ['deposit','bank_deposit','manual_credit'].includes(row.kind);
+ if(historyFilter==='withdrawals')return ['external','recharge','bill'].includes(row.kind);
+ if(historyFilter==='transfers')return ['internal','incoming'].includes(row.kind);
+ return true;
+}
+function renderHistoryList(){
+ const list=$('wallet-history');list.replaceChildren();
+ const filtered=historyCache.filter(matchHistoryFilter);
+ if(!filtered.length){list.textContent=t('এই বিভাগে এখনো কোনো লেনদেন নেই।','No transactions in this category yet.');return}
+ for(const row of filtered){
+  const card=document.createElement('article');card.className='hist-item';
+  const main=document.createElement('div');main.className='hist-item-main';
+  const title=document.createElement('p');title.className='hist-item-title';title.textContent=labels[row.kind]||row.kind;
+  const meta=document.createElement('p');meta.className='hist-item-meta';
+  meta.textContent=[names[row.provider]||row.provider,row.destination,row.reference,formatDhakaTime(row.created)].filter(Boolean).join(' · ');
+  main.append(title,meta);
+  const right=document.createElement('div');right.className='hist-item-right';
+  const isCredit=row.direction==='credit'||['deposit','bank_deposit','manual_credit','incoming'].includes(row.kind);
+  const amt=document.createElement('span');amt.className='hist-item-amt '+(isCredit?'is-credit':'is-debit');
+  amt.textContent=(isCredit?'+':'-')+money(row.amount);
+  const st=document.createElement('span');st.className='hist-status is-'+(row.status||'pending');
+  st.textContent=statuses[row.status]||row.status;
+  right.append(amt,st);
+  card.append(main,right);
+  if(['deposit','internal','external','recharge','incoming'].includes(row.kind)){
+   const receipt=document.createElement('button');receipt.type='button';receipt.className='intl-copy-btn';receipt.style.marginTop='6px';receipt.textContent=t('রসিদ','Receipt');
+   receipt.onclick=async()=>{try{const result=await api('wallet-receipt',{id:row.id});if(!state)return;switchView('home');$('order').hidden=true;showReceipt(result.receipt)}catch(e){fail(e)}};
+   main.append(receipt);
+  }
+  list.append(card);
+ }
+}
+for(const btn of document.querySelectorAll('[data-hist-filter]')){
+ btn.onclick=()=>{
+  historyFilter=btn.dataset.histFilter;
+  for(const b of document.querySelectorAll('[data-hist-filter]'))b.setAttribute('aria-pressed',String(b===btn));
+  renderHistoryList();
+ };
+}
 async function loadHistory(reset){
  if(!state||(!reset&&(!historyCursor||historyLoading)))return;
  const uid=state.id,rev=++historyRev;historyLoading=true;$('history-more').disabled=true;
- if(reset){historyCursor=null;$('wallet-history').replaceChildren()}
+ if(reset){historyCursor=null;historyCache=[];$('wallet-history').replaceChildren()}
  try{
-  const data=await api('wallet-history',historyCursor?{before:historyCursor}:{});
+  const data=await api('wallet-history',historyCursor?{offset:historyCursor}:{});
   if(rev!==historyRev||state?.id!==uid||view!=='history')return;
+  if(data.summary){
+   if($('hist-total-deposits'))$('hist-total-deposits').textContent=money(data.summary.totalDeposits);
+   if($('hist-total-withdrawals'))$('hist-total-withdrawals').textContent=money(data.summary.totalWithdrawals);
+   if($('hist-current-balance'))$('hist-current-balance').textContent=money(data.summary.balance);
+  }
   $('history-count').textContent=t('মোট লেনদেন: ','Total transactions: ')+data.total.toLocaleString(en?'en':'bn')+' · '+t('সম্পন্ন: ','Completed: ')+data.completed.toLocaleString(en?'en':'bn');
-  for(const row of data.rows){const card=entry(row),meta=document.createElement('div');meta.className='history-entry-meta';meta.textContent=[names[row.provider]||row.provider,row.destination,row.id].filter(Boolean).join(' · ');card.append(meta);const receipt=document.createElement('button');receipt.type='button';receipt.textContent=t('রসিদ দেখুন','View receipt');receipt.onclick=async()=>{try{const result=await api('wallet-receipt',{id:row.id});if(!state)return;switchView('home');$('order').hidden=true;showReceipt(result.receipt)}catch(e){fail(e)}};card.append(receipt);$('wallet-history').append(card)}
-  if(!data.rows.length&&reset)$('wallet-history').textContent=t('এখনো লেনদেন নেই।','No transactions yet.');
+  historyCache.push(...(data.rows||[]));
+  renderHistoryList();
   historyCursor=data.next;$('history-more').hidden=!historyCursor;
  }catch(e){if(rev===historyRev)fail(e)}finally{if(rev===historyRev){historyLoading=false;$('history-more').disabled=false}}
 }
@@ -652,7 +787,8 @@ $('bill-pay-form').onsubmit=async e=>{
  const confirmed=confirm(t('বিলার: ','Biller: ')+selected.name+'\n'+t('বিল নম্বর: ','Bill account: ')+f.elements.account.value.trim()+'\n'+t('পরিমাণ: ৳','Amount: BDT ')+(amount/100).toFixed(2)+'\n'+(selected.payment_number?t('বিলারের নম্বর: ','Recipient number: ')+selected.payment_number+'\n':'')+t('এটি বিল পরিশোধের অনুরোধ; সরাসরি বিল পরিশোধ নয়। নিশ্চিত করবেন?','This submits a request, not an automatic bill payment. Continue?'));
  if(!confirmed)return;
  if(!billNonce)billNonce=crypto.randomUUID();
- try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce});billStatus.textContent=t('অনুরোধ জমা হয়েছে। বিল এখনো পরিশোধিত নয়।','Request submitted. Bill is not yet paid.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
+ const billPin=normalizePinInput(f.elements.pin.value);if(!/^[0-9]{6}$/.test(billPin)){billStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার নাম্বার পিন দিন।','Enter your 6-digit numeric PIN to confirm.');return}
+ try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce,pin:billPin});f.elements.pin.value='';billStatus.textContent=t('অনুরোধ জমা হয়েছে। বিল এখনো পরিশোধিত নয়।','Request submitted. Bill is not yet paid.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
  catch(e){billStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করুন।','Submission uncertain. Check history before retrying.');}
 };
 
@@ -703,7 +839,25 @@ function internationalSelectBank(bank){
   ['IBAN',bank.iban],['SWIFT / BIC',bank.swift],
   [t('শাখা','Branch'),bank.branch],[t('নির্দেশনা','Instructions'),bank.instructions]
  ];
- for(const [label,value] of fields){if(!value)continue;const row=document.createElement('p');const strong=document.createElement('strong');strong.textContent=label+': ';const span=document.createElement('span');span.textContent=value;row.append(strong,span);box.append(row)}
+ const copyableLabels=new Set([t('অ্যাকাউন্ট নম্বর','Account number'),'IBAN','SWIFT / BIC',t('প্রাপকের নাম','Beneficiary')]);
+ for(const [label,value] of fields){
+  if(!value)continue;
+  const row=document.createElement('div');row.className='intl-detail-row';
+  const left=document.createElement('div');
+  const strong=document.createElement('strong');strong.textContent=label+': ';
+  const span=document.createElement('span');span.textContent=value;
+  left.append(strong,span);row.append(left);
+  if(copyableLabels.has(label)){
+   const cp=document.createElement('button');cp.type='button';cp.className='intl-copy-btn';cp.textContent=t('কপি','Copy');
+   cp.onclick=()=>void copy(value,cp);
+   row.append(cp);
+  }
+  box.append(row);
+ }
+ const copyAllBtn=document.createElement('button');copyAllBtn.type='button';copyAllBtn.className='intl-copy-btn';copyAllBtn.style.marginBottom='10px';
+ copyAllBtn.textContent=t('সব ব্যাংক তথ্য কপি করুন','Copy all bank details');
+ copyAllBtn.onclick=()=>void copy(fields.filter(([,v])=>v).map(([l,v])=>l+': '+v).join('\n'),copyAllBtn);
+ box.append(copyAllBtn);
  const note=document.createElement('p');note.textContent=t('নিজের ব্যাংক অ্যাপ বা ব্যাংকের মাধ্যমে অর্থ পাঠান। এখানে ব্যাংক থেকে স্বয়ংক্রিয়ভাবে টাকা পাঠানো হয় না।','Send through your own bank. This screen does not initiate an external bank transfer.');box.append(note);
  internationalQuote();
 }
@@ -758,9 +912,59 @@ $('international-transfer-form').onsubmit=async event=>{
  if(!internationalNonce)internationalNonce=crypto.randomUUID();
  const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
  try{
-  const result=await api('wallet-bank-submit',{id:internationalNonce,bankId:selectedInternationalBank.id,amountMinor,transferRef});
+  const intlPin=normalizePinInput(form.elements.pin.value);if(!/^[0-9]{6}$/.test(intlPin)){internationalStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার নাম্বার পিন দিন।','Enter your 6-digit numeric PIN to confirm.');submit.disabled=false;return}
+  const result=await api('wallet-bank-submit',{id:internationalNonce,bankId:selectedInternationalBank.id,amountMinor,transferRef,pin:intlPin});
   internationalStatus.textContent=t('অনুরোধ জমা হয়েছে। ব্যাংক যাচাইয়ের পর ওয়ালেটে টাকা যোগ হবে।','Request submitted. Wallet credit awaits verified bank receipt.')+' · '+money(result.bdtPaisa);
   internationalNonce=null;form.reset();await internationalRefresh();await refresh();
  }catch{internationalStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করে আবার চেষ্টা করুন।','Submission not confirmed. Check history before retrying.')}
  finally{submit.disabled=false}
+};
+
+// bKash-style 5-minute PIN Unlock handler (NO Turnstile)
+$('pin-unlock-form').onsubmit=async e=>{
+ e.preventDefault();
+ const f=e.currentTarget,err=$('pin-lock-error'),btn=$('pin-unlock-submit');
+ err.textContent='';btn.disabled=true;
+ const rawPin=f.elements.pin.value;
+ const upgradeOpen=!$('pin-upgrade-fields').hidden;
+ const payload={pin:rawPin};
+ if(upgradeOpen){
+  const np=normalizePinInput(f.elements.newPin.value),cp=normalizePinInput(f.elements.confirmPin.value);
+  if(!/^[0-9]{6}$/.test(np)){err.textContent=t('নতুন পিন ঠিক ৬ সংখ্যার শুধু নাম্বার হতে হবে।','New PIN must be exactly 6 numeric digits.');btn.disabled=false;return}
+  if(np!==cp){err.textContent=t('নতুন পিন দুটি মিলছে না।','New PINs do not match.');btn.disabled=false;return}
+  payload.newPin=np;payload.confirmPin=cp;
+ }
+ try{
+  await api('wallet-pin-unlock',payload);
+  f.reset();hidePinLock();lastActivityAt=Date.now();
+  await refresh();
+ }catch(ex){
+  err.textContent=ex.code==='wrong_pin'?t('ভুল পিন। আবার চেষ্টা করুন।','Incorrect PIN. Try again.'):ex.status===429?t('অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।','Too many attempts. Try again later.'):t('আনলক করা যায়নি। আবার চেষ্টা করুন।','Could not unlock. Try again.');
+ }finally{btn.disabled=false}
+};
+$('pin-lock-logout').onclick=async()=>{
+ try{await api('wallet-logout')}catch{}
+ revision++;hide();msg('');
+};
+
+// Change PIN in User Profile (NO Turnstile)
+$('pin-change-form').onsubmit=async e=>{
+ e.preventDefault();
+ const f=e.currentTarget,st=$('pin-change-status'),btn=$('pin-change-submit');
+ st.textContent='';
+ const currentPin=f.elements.currentPin.value;
+ const newPin=normalizePinInput(f.elements.newPin.value);
+ const confirmPin=normalizePinInput(f.elements.confirmPin.value);
+ if(!currentPin){st.textContent=t('বর্তমান পিন লিখুন।','Enter your current PIN.');return}
+ if(!/^[0-9]{6}$/.test(newPin)){st.textContent=t('নতুন পিন ঠিক ৬ সংখ্যার শুধু নাম্বার হতে হবে।','New PIN must be exactly 6 numeric digits.');return}
+ if(newPin!==confirmPin){st.textContent=t('নতুন পিন দুটি মিলছে না।','New PINs do not match.');return}
+ btn.disabled=true;
+ try{
+  await api('wallet-pin-change',{currentPin,newPin,confirmPin});
+  f.reset();
+  if(state)state.pinIsSixDigit=true;
+  st.textContent=t('আপনার ৬ সংখ্যার পিন সফলভাবে পরিবর্তিত হয়েছে।','Your 6-digit PIN has been updated.');
+ }catch(ex){
+  st.textContent=ex.code==='wrong_pin'?t('বর্তমান পিন সঠিক নয়।','Current PIN is incorrect.'):ex.status===429?t('অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।','Too many attempts. Try again later.'):t('পিন পরিবর্তন করা যায়নি।','Could not change PIN.');
+ }finally{btn.disabled=false}
 };

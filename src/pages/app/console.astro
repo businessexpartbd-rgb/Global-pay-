@@ -1,4 +1,5 @@
 ---
+import { env } from 'cloudflare:workers';
 const en = Astro.url.searchParams.get('lang') === 'en';
 const t = (bn: string, english: string) => (en ? english : bn);
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -6,7 +7,7 @@ Astro.response.headers.set('X-Frame-Options', 'DENY');
 Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 Astro.response.headers.set(
   'Content-Security-Policy',
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+  "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
 );
 ---
 <!doctype html>
@@ -23,9 +24,12 @@ Astro.response.headers.set(
 <link rel="icon" type="image/svg+xml" href="/images/calc-icon.svg"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/images/calc-192.png"/>
 <link rel="apple-touch-icon" sizes="180x180" href="/images/calc-180.png"/>
+<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin/>
+<link rel="dns-prefetch" href="https://challenges.cloudflare.com"/>
+<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <title>Calculator</title>
 </head>
-<body class="locked">
+<body class="locked" data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 
 <!-- Full-screen 3D Professional Calculator Cover -->
 <div id="calc-shell" aria-label="Calculator">
@@ -82,6 +86,7 @@ Astro.response.headers.set(
       <input type="password" name="confirmCode" autocomplete="new-password" required minlength="6" maxlength="128"/>
       <button type="button" id="setup-toggle-confirm" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button>
     </label>
+    <div class="admin-captcha" data-captcha-action="admin-setup"><div class="captcha-widget"></div><p class="modal-msg captcha-status" role="status"></p></div>
     <p id="setup-msg" class="modal-msg" role="status"></p>
     <div class="modal-actions">
       <button type="submit" id="setup-submit" class="btn-primary">{t('সাইন-আপ সম্পন্ন করুন', 'Complete sign up')}</button>
@@ -100,6 +105,7 @@ Astro.response.headers.set(
       <input type="password" name="code" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="••••••"/>
       <button type="button" id="passcode-toggle" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button>
     </label>
+    <div class="admin-captcha" data-captcha-action="admin-login"><div class="captcha-widget"></div><p class="modal-msg captcha-status" role="status"></p></div>
     <p id="passcode-msg" class="modal-msg" role="status"></p>
     <button type="button" id="open-signup" class="btn-ghost">{t("নতুন অ্যাডমিন? সাইন আপ করুন","New administrator? Sign up")}</button>
     <div class="modal-actions">
@@ -791,6 +797,13 @@ body.unlocked { background: #fff6fa; color: #272134; overflow: auto; height: aut
 #panel .channel-enable { display:flex; align-items:center; gap:8px; }
 @media (max-width:390px) { #panel section { padding:12px; } #panel button { max-width:100%; white-space:normal; } #panel .admin-nav-grid { min-width:0; } }
 @media (max-width: 540px) { #stats { grid-template-columns: 1fr 1fr; } .admin-main { padding: 10px; } }
+
+input,select,textarea{font-size:16px!important;-webkit-appearance:none;appearance:none}
+button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
+#calc-shell,.modal-backdrop{min-height:100vh;min-height:100dvh;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.admin-main{padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+.admin-captcha{margin:8px 0 4px}
+.admin-captcha .captcha-status{margin:4px 0 0;font-size:12px;opacity:.85}
 </style>
 
 <style is:global>.password-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}.password-actions button,#setup-toggle-confirm,#passcode-toggle{font-size:12px;padding:8px 10px;min-height:36px}.modal-card label{overflow-wrap:anywhere}</style>

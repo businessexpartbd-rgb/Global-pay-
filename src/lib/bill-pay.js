@@ -9,7 +9,7 @@ const validId=x=>typeof x==='string'&&/^[a-z0-9_-]{2,60}$/.test(x);
 const validUuid=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x);
 const message=x=>typeof x==='string'?x.trim():'';
 const uuid=()=>crypto.randomUUID();
-export async function billCustomer({b,sql,uid,now,reply}){
+export async function billCustomer({b,sql,uid,now,reply,verifyPin}){
  if(b.action==='wallet-bill-catalog'){
   const [billers,orders]=await Promise.all([
    sql('SELECT id,category,name,logo_url,payment_number FROM gp_bill_catalog WHERE enabled=1 ORDER BY category,name').all(),
@@ -19,6 +19,10 @@ export async function billCustomer({b,sql,uid,now,reply}){
  }
  if(b.action!=='wallet-bill-submit')return reply(400);
  if(!validId(b.billerId)||!validUuid(b.nonce)||typeof b.account!=='string'||!/^[A-Za-z0-9 _./-]{4,80}$/.test(b.account)||!Number.isSafeInteger(b.amount)||b.amount<100||b.amount>10000000)return reply(400);
+ if(verifyPin){
+  const pinErr=await verifyPin();
+  if(pinErr)return reply(pinErr.status,{code:pinErr.code});
+ }
  const old=await sql('SELECT id,biller_id,account,amount,status FROM gp_bill_orders WHERE uid=? AND nonce=?',uid,b.nonce).first();
  if(old)return old.biller_id===b.billerId&&old.account===b.account&&old.amount===b.amount?reply(200,{id:old.id,status:old.status}):reply(409);
  const id=uuid();
@@ -48,7 +52,6 @@ export async function billAdmin({b,sql,now,reply,hash,limited}){
   const reference=message(b.reference),note=message(b.note);
   if(note.length>500||reference.length>100)return reply(400);
   if(b.status==='completed'&&reference.length<4)return reply(400,{code:'verified_provider_reference_required'});
-  // No automated provider API: only an admin-confirmed external bill payment may be settled.
   const old=b.status==='completed'?'processing':b.status==='processing'?'pending':null;
   const result=await sql(`UPDATE gp_bill_orders SET status=?,reference=?,admin_note=?,updated=? WHERE id=? AND status IN (${old?"?":"'pending','processing'"}) RETURNING uid`,...(old?[b.status,reference,note,now,b.id,old]:[b.status,reference,note,now,b.id])).first();
   return result?reply(200,{ok:true}):reply(409,{code:'invalid_transition'});

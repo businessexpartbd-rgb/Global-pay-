@@ -14,7 +14,7 @@ Astro.response.headers.set('Permissions-Policy','camera=(self), microphone=(), g
 Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://play-lh.googleusercontent.com; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 ---
 <!doctype html>
-<html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#e2136e"/><title>{en ? 'Wallet' : 'ওয়ালেট'}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="ওয়ালেট"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline defer src="/wallet-install.js"></script></head>
+<html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/><link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin/><link rel="dns-prefetch" href="https://challenges.cloudflare.com"/><script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script><meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#e2136e"/><title>{en ? 'Wallet' : 'ওয়ালেট'}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="ওয়ালেট"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline defer src="/wallet-install.js"></script></head>
 <body class="wallet-booting" data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 <header id="wallet-public-header"><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="48" height="48" alt="Global Pay"/> Global Pay</a><a href="#auth" id="guest-profile-link" aria-label={t('অতিথি — লগইন করুন','Guest — sign in')}><img src="/images/customer-avatar.svg" alt="" width="28" height="28"/><span>{t('অতিথি','Guest')}</span></a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a></header>
 <main>
@@ -25,17 +25,17 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div class="auth-heading"><img src="/images/global-pay-nav.svg" width="62" height="62" alt="Global Pay"/><h2>{t('স্বাগতম','Welcome to Global Pay')}</h2></div>
 <div class="auth-tabs" role="group" aria-label={t('অ্যাকাউন্ট','Account')}><button id="sign-in-tab" type="button" aria-pressed="true">{t('সাইন ইন','Sign in')}</button><button id="sign-up-tab" type="button" aria-pressed="false">{t('সাইন আপ','Sign up')}</button></div>
 <form id="login"><label>{t('মোবাইল নম্বর','Mobile number')}<input name="phone" type="tel" autocomplete="username" inputmode="tel" maxlength="14" placeholder="01XXXXXXXXX" required/></label>
-<PasswordField id="wallet-password-1" label={t('পাসওয়ার্ড','Password')} name="password" autocomplete="current-password" en={en}/>
+<PasswordField id="wallet-password-1" label={t('৬ সংখ্যার পিন','6-digit PIN')} name="password" autocomplete="current-password" flexible={true} en={en}/>
 <div class="wallet-captcha" data-captcha-action="wallet-phone-login"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled type="submit">{t('সাইন ইন','Sign in')}</button></form>
 <button id="passkey-login" type="button" class="auth-secondary">{t('ফিঙ্গারপ্রিন্ট / ফেস আনলক (Passkey)','Fingerprint / face unlock (Passkey)')}</button>
 <button id="forgot-password" type="button" class="auth-link">{t('পাসওয়ার্ড ভুলে গেছেন? ইমেইল OTP দিয়ে রিকভার করুন','Forgot password? Recover with email OTP')}</button>
-<details id="legacy-login"><summary>{t('পুরোনো ওয়ালেট আইডি দিয়ে লগইন','Sign in with existing wallet ID')}</summary><form id="legacy-form"><label>{t('ওয়ালেট আইডি','Wallet ID')}<input name="id" autocomplete="username" maxlength="36" required/></label><PasswordField id="wallet-password-2" label={t('পাসওয়ার্ড','Password')} name="password" autocomplete="current-password" en={en}/><div class="wallet-captcha" data-captcha-action="wallet-login"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled>{t('লগইন','Sign in')}</button></form></details>
+<details id="legacy-login"><summary>{t('পুরোনো ওয়ালেট আইডি দিয়ে লগইন','Sign in with existing wallet ID')}</summary><form id="legacy-form"><label>{t('ওয়ালেট আইডি','Wallet ID')}<input name="id" autocomplete="username" maxlength="36" required/></label><PasswordField id="wallet-password-2" label={t('পিন / পাসওয়ার্ড','PIN / Password')} name="password" autocomplete="current-password" flexible={true} en={en}/><div class="wallet-captcha" data-captcha-action="wallet-login"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled>{t('লগইন','Sign in')}</button></form></details>
 <div id="signup" hidden>
 <form id="enrollment">
 <label>{t('পূর্ণ নাম','Full name')}<input name="name" autocomplete="name" minlength="2" maxlength="100" required/></label>
 <label>{t('মোবাইল নম্বর','Mobile number')}<input name="phone" type="tel" autocomplete="tel" maxlength="14" inputmode="tel" placeholder="01XXXXXXXXX" required/></label>
-<PasswordField id="wallet-password-3" label={t('পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)','Password (at least 8 characters)')} name="password" autocomplete="new-password" en={en}/>
-<PasswordField id="wallet-password-4" label={t('পাসওয়ার্ড আবার লিখুন','Confirm password')} name="confirm" autocomplete="new-password" en={en}/>
+<PasswordField id="wallet-password-3" label={t('৬ সংখ্যার পিন (শুধুমাত্র নাম্বার)','6-digit PIN (numbers only)')} name="password" autocomplete="new-password" pin={true} en={en}/>
+<PasswordField id="wallet-password-4" label={t('৬ সংখ্যার পিন আবার লিখুন','Confirm 6-digit PIN')} name="confirm" autocomplete="new-password" pin={true} en={en}/>
 <label>{t('রেফারেল কোড (ঐচ্ছিক)','Referral code (optional)')}<input name="referral" id="signup-referral" maxlength="24" autocomplete="off" placeholder="GP..."/></label><label>{t('রিকভারি ইমেইল (ঐচ্ছিক)','Recovery email (optional)')}<input type="email" name="email" autocomplete="email" maxlength="254" inputmode="email" placeholder="you@example.com"/></label>
 <details class="email-notice"><summary><svg class="email-notice-info" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5"/><path d="M12 7.6h.01"/></svg><span>{t('ইমেইল ঐচ্ছিক — বিস্তারিত জানুন','Email is optional — learn more')}</span><svg class="email-notice-chevron" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></summary><p>{t('ইমেইল ছাড়াও অ্যাকাউন্ট তৈরি ও লগইন করা যাবে। তবে ইমেইল না দিলে পাসওয়ার্ড ভুলে গেলে OTP দিয়ে পাসওয়ার্ড রিকভারি করতে পারবেন না—তাই রিকভারি ইমেইল যুক্ত করা গুরুত্বপূর্ণ।','You can sign up and log in without an email, but if you forget your password you will not be able to recover it via OTP. Adding a recovery email is strongly recommended.')}</p></details>
 <label class="consent"><input name="accepted" type="checkbox" required/> <span>{t('আমি শর্তাবলি ও গোপনীয়তা নীতি পড়েছি এবং সম্মত।','I agree to the terms and privacy policy.')}</span></label>
@@ -48,7 +48,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button class="auth-primary">{t('OTP পাঠান','Send OTP')}</button>
 </form>
 <form id="otp-form" hidden><label>{t('মোবাইলে পাঠানো OTP','Code sent to your mobile')}<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{4,10}" maxlength="10" required/></label><button class="auth-primary">{t('OTP যাচাই করুন','Verify OTP')}</button><button type="button" id="otp-back" class="auth-secondary">{t('নম্বর পরিবর্তন / আবার পাঠান','Change number / resend')}</button></form>
-<form id="finish-form" hidden><PasswordField id="wallet-password-5" label={t('পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)','Password (at least 8 characters)')} name="password" autocomplete="current-password" en={en}/><PasswordField id="wallet-password-6" label={t('পাসওয়ার্ড আবার লিখুন','Confirm password')} name="confirm" autocomplete="current-password" en={en}/><div class="wallet-captcha" data-captcha-action="wallet-signup"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled>{t('অ্যাকাউন্ট নিশ্চিত করুন','Complete account')}</button><p class="small">{t('আপনার মোবাইল নম্বর যাচাই করা হবে; এটি পূর্ণ পরিচয় যাচাই নয়।','This verifies mobile ownership, not full identity.')}</p></form>
+<form id="finish-form" hidden><PasswordField id="wallet-password-5" label={t('৬ সংখ্যার পিন (শুধুমাত্র নাম্বার)','6-digit PIN (numbers only)')} name="password" autocomplete="new-password" pin={true} en={en}/><PasswordField id="wallet-password-6" label={t('৬ সংখ্যার পিন আবার লিখুন','Confirm 6-digit PIN')} name="confirm" autocomplete="new-password" pin={true} en={en}/><div class="wallet-captcha" data-captcha-action="wallet-signup"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled>{t('অ্যাকাউন্ট নিশ্চিত করুন','Complete account')}</button><p class="small">{t('আপনার মোবাইল নম্বর যাচাই করা হবে; এটি পূর্ণ পরিচয় যাচাই নয়।','This verifies mobile ownership, not full identity.')}</p></form>
 </div>
 <div id="recover" hidden>
 <button type="button" id="recover-back" class="auth-link">{t('← সাইন ইন এ ফিরুন','← Back to sign in')}</button>
@@ -61,8 +61,8 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <form id="recover-finish" hidden>
 <p class="small">{t('ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন। কোডটির মেয়াদ সর্বোচ্চ ৫ মিনিট।','Enter the 6-digit code sent to your email. The code expires in 5 minutes.')}</p>
 <label>{t('ইমেইলে পাঠানো OTP','OTP sent to your email')}<input name="code" class="otp-input" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9০-৯]{6}" maxlength="6" required/></label>
-<PasswordField id="wallet-password-7" label={t('নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)','New password (at least 8 characters)')} name="password" autocomplete="new-password" en={en}/>
-<PasswordField id="wallet-password-8" label={t('নতুন পাসওয়ার্ড আবার লিখুন','Confirm new password')} name="confirm" autocomplete="new-password" en={en}/>
+<PasswordField id="wallet-password-7" label={t('নতুন ৬ সংখ্যার পিন (শুধুমাত্র নাম্বার)','New 6-digit PIN (numbers only)')} name="password" autocomplete="new-password" pin={true} en={en}/>
+<PasswordField id="wallet-password-8" label={t('নতুন ৬ সংখ্যার পিন আবার লিখুন','Confirm new 6-digit PIN')} name="confirm" autocomplete="new-password" pin={true} en={en}/>
 <div class="wallet-captcha" data-captcha-action="wallet-recover-reset"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.')}</p></div><button class="auth-primary" disabled>{t('পাসওয়ার্ড পরিবর্তন করুন','Reset password')}</button>
 <button type="button" id="recover-resend" class="auth-secondary">{t('আবার OTP পাঠান','Resend OTP')}</button>
 </form>
@@ -112,6 +112,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div id="international-conversion" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0" aria-live="polite"><div style="padding:12px;border:1px solid #eee;border-radius:12px"><small id="international-origin-label"></small><strong id="international-origin-value" style="display:block">—</strong></div><div style="padding:12px;border:1px solid #eee;border-radius:12px"><small>🇧🇩 BDT</small><strong id="international-bdt-value" style="display:block">—</strong></div></div>
 <p id="international-quote" aria-live="polite"></p>
 <label>{t('ব্যাংক ট্রান্সফার রেফারেন্স','Bank transfer reference')}<input name="reference" minlength="5" maxlength="100" autocomplete="off" required/></label>
+<PasswordField id="intl-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm')} name="pin" autocomplete="off" pin={true} en={en}/>
 <button type="submit">{t('ট্রান্সফার যাচাইয়ের অনুরোধ','Submit transfer for verification')}</button>
 </form>
 </div>
@@ -133,6 +134,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
  <p class="bill-steps">{t('ধাপ ১: ক্যাটাগরি → ধাপ ২: বিলার → ধাপ ৩: বিল নম্বর ও পরিমাণ → ধাপ ৪: যাচাই করে অনুরোধ','Step 1: Category → Step 2: Biller → Step 3: Account & amount → Step 4: Review & request')}</p>
 <label>{t('বিল/মিটার/গ্রাহক নম্বর','Bill, meter or account number')}<input name="account" required minlength="4" maxlength="80"/></label>
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" required/></label>
+<PasswordField id="bill-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm')} name="pin" autocomplete="off" pin={true} en={en}/>
 <button type="submit">{t('বিল পরিশোধের অনুরোধ দিন','Submit bill payment request')}</button>
 </form>
 <p id="bill-pay-status" role="status"></p><h3>{t('বিলের ইতিহাস','Bill history')}</h3><div id="bill-pay-history"></div>
@@ -145,7 +147,8 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <label id="destination-box"><span id="destination-label"></span><input name="destination" maxlength="36" autocomplete="off"/></label>
 <label id="plan-box" hidden>{t('সংযোগ','Connection')}<select name="plan"><option value="prepaid">{t('প্রিপেইড','Prepaid')}</option><option value="postpaid">{t('পোস্টপেইড','Postpaid')}</option></select></label>
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step="0.01" inputmode="decimal" required/></label>
-<div id="transfer-check" hidden><button id="recipient-lookup" type="button">{t('প্রাপক যাচাই করুন','Verify recipient')}</button><p id="recipient-preview" role="status"></p><label>{t('লেনদেন নিশ্চিত করতে পাসওয়ার্ড','Password to confirm transfer')}<input name="transferPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128"/></label></div>
+<div id="transfer-check" hidden><button id="recipient-lookup" type="button">{t('প্রাপক যাচাই করুন','Verify recipient')}</button><p id="recipient-preview" role="status"></p></div>
+<div id="order-pin-box"><PasswordField id="order-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন (শুধুমাত্র নাম্বার)','6-digit PIN to confirm transaction (numbers only)')} name="pin" autocomplete="off" pin={true} en={en}/></div>
 <p id="order-hint"></p><button type="submit">{t('অনুরোধ নিশ্চিত করুন','Confirm request')}</button>
 </form>
 <article id="order-receipt" hidden><h3>{t('লেনদেনের রসিদ','Transaction receipt')}</h3><p id="receipt-text"></p><button id="receipt-copy" type="button">{t('রসিদ কপি করুন','Copy receipt')}</button></article>
@@ -157,7 +160,23 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <section id="recharge-view" hidden class="recharge-screen"><div class="recharge-top"><button id="recharge-back" type="button" aria-label={t('ফিরে যান','Back')}>←</button><h2>{t('মোবাইল রিচার্জ','Mobile Recharge')}</h2><img src="/images/global-pay-nav.svg" width="38" height="38" alt="Global Pay"/></div><label class="recharge-search"><input id="recharge-query" type="search" inputmode="tel" placeholder={t('নাম বা নম্বর দিন','Enter name or number')} autocomplete="off"/></label><div class="recharge-features"><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="19" height="25" rx="3"/><path d="M11 8h8M12 25h7"/><circle cx="23" cy="15" r="7"/><path d="m20 18 6-6m-5 0h.01m4 6h.01"/></svg></span>{t('মাই অফার','My Offers')}</div><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="16" height="26" rx="3"/><path d="M13 7h6M14 25h4"/><circle cx="24" cy="11" r="6"/><path d="M24 8v6m-2-4h4"/></svg></span>{t('অটো-রিচার্জ','Auto Recharge')}</div><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M26 11A11 11 0 0 0 7 8L4 11V4M6 21a11 11 0 0 0 19 3l3-3v7"/><path d="M5 11h6M21 21h6"/><circle cx="16" cy="16" r="6"/><path d="M16 12v8m-2-6h4"/></svg></span>{t('অটো পে','Auto Pay')}</div></div><section class="recharge-contacts"><h3>{t('আমার নম্বর','My number')}</h3><div id="recharge-mine"></div></section><section class="recharge-contacts"><h3>{t('সাম্প্রতিক','Recent')}</h3><div id="recharge-recent"></div></section><section class="recharge-contacts"><h3>{t('সব কন্ট্যাক্ট','All contacts')}</h3><div id="recharge-contacts"></div></section><p id="recharge-message" role="status"></p></section>
 <section id="payment-view" hidden class="payment-screen"><div class="payment-top"><button id="payment-back" type="button" aria-label="Back">←</button><h2>{t('পেমেন্ট','Payment')}</h2><img src="/images/global-pay-nav.svg" width="38" height="38" alt="Global Pay"/></div><label class="payment-search"><input id="payment-query" type="search" placeholder={t('মার্চেন্টের নম্বর বা নাম দিন','Enter merchant number or name')}/></label><button id="payment-qr-button" class="payment-qr-cta" type="button"><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h10v10H3zM19 3h10v10H19zM3 19h10v10H3zM19 19h4v4h-4zM26 19h3v4h-3zM19 26h3m4 0h3v3h-3M7 7h2m14 0h2M7 23h2"/></svg> {t('QR কোড স্ক্যান করতে ট্যাপ করুন','Tap to scan QR code')}</button><div class="payment-feature-row"><div><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="22" height="20" rx="2"/><path d="M5 11h22M10 17h5m-5 4h10"/><circle cx="23" cy="7" r="5"/><path d="m21 7 2 2 3-4"/></svg><small>{t('সাবস্ক্রিপশন','Subscriptions')}</small></div><div><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 27V7l11-4 11 4v20M2 27h28M11 27v-9h10v9M10 11h2m8 0h2"/></svg><small>{t('হোটেল বুকিং','Hotel booking')}</small></div><div><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="16" height="24" rx="2"/><path d="M12 9h8M12 23h8"/><circle cx="24" cy="11" r="6"/><path d="M24 8v6m-2-4h4"/></svg><small>{t('পেমেন্ট রিকোয়েস্ট','Payment request')}</small></div></div><section class="payment-list"><h3>{t('সাম্প্রতিক','Recent')}</h3><div id="payment-recent"></div></section><section class="payment-list"><h3>{t('সেভ করে রাখা পেমেন্ট','Saved payments')}</h3><div id="payment-saved"></div></section><p id="payment-message" role="status"></p></section>
 <section id="offers-view" hidden><h2>{t('অফার ও ঘোষণা','Offers and updates')}</h2><p id="offers-empty">{t('নতুন অফার এখানে দেখা যাবে।','New offers will appear here.')}</p><div id="offers-banner-host"></div></section>
-<section id="history-view" hidden><h2>{t('লেনদেনের হিসাব','Transaction history')}</h2><p id="history-count" class="small"></p><div id="wallet-history" aria-live="polite"></div><button id="history-more" type="button" hidden>{t('আরও দেখুন','Load more')}</button></section>
+<section id="history-view" hidden>
+<h2>{t('লেনদেনের হিসাব','Transaction history')}</h2>
+<div class="hist-summary-grid" aria-label={t('হিসাবের সারসংক্ষেপ','Account summary')}>
+  <div class="hist-stat hist-stat-in"><small>{t('মোট ডিপোজিট','Total deposits')}</small><strong id="hist-total-deposits">৳ 0.00</strong></div>
+  <div class="hist-stat hist-stat-out"><small>{t('মোট উইথড্র','Total withdrawals')}</small><strong id="hist-total-withdrawals">৳ 0.00</strong></div>
+  <div class="hist-stat hist-stat-bal"><small>{t('বর্তমান ব্যালেন্স','Current balance')}</small><strong id="hist-current-balance">৳ 0.00</strong></div>
+</div>
+<div id="history-filters" class="hist-filter-row" role="tablist" aria-label={t('লেনদেন ফিল্টার','Filter transactions')}>
+  <button type="button" data-hist-filter="all" aria-pressed="true">{t('সব','All')}</button>
+  <button type="button" data-hist-filter="deposits" aria-pressed="false">{t('ডিপোজিট','Deposits')}</button>
+  <button type="button" data-hist-filter="withdrawals" aria-pressed="false">{t('উইথড্র','Withdrawals')}</button>
+  <button type="button" data-hist-filter="transfers" aria-pressed="false">{t('ট্রান্সফার','Transfers')}</button>
+</div>
+<p id="history-count" class="small"></p>
+<div id="wallet-history" aria-live="polite"></div>
+<button id="history-more" type="button" hidden>{t('আরও দেখুন','Load more')}</button>
+</section>
 <div id="profile-view" hidden>
 <section class="profile-card"><div class="profile-top"><button type="button" id="edit-avatar" class="avatar-camera-btn" aria-label={t('গ্যালারি বা ক্যামেরা থেকে প্রোফাইল ছবি যুক্ত করুন','Add profile photo from gallery or camera')}><img id="profile-avatar" src="/images/customer-avatar.svg" width="72" height="72" alt=""/><span class="avatar-camera-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></span></button><div><h2 id="profile-name">{t('আমার প্রোফাইল','My profile')}</h2><p id="profile-phone"></p><small class="avatar-hint">{t('ছবি বদলাতে ক্যামেরা আইকনে ট্যাপ করুন','Tap the camera icon to upload a photo')}</small></div><button id="edit-profile" aria-controls="profile-edit-form" type="button">{t('এডিট','Edit')}</button></div>
 <p id="avatar-upload-progress" role="status" aria-live="polite" hidden></p><input id="profile-avatar-file" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-label={t('প্রোফাইল ছবি নির্বাচন','Choose profile photo')}/><form id="profile-edit-form" class="profile-edit-form"><label>{t('প্রদর্শিত নাম','Display name')}<input id="profile-name-input" name="name" minlength="2" maxlength="100" placeholder={t('আপনার নাম লিখুন','Enter your name')} required/></label><div class="profile-edit-actions"><button type="submit" id="save-profile-name">{t('নাম সংরক্ষণ করুন','Save name')}</button><button type="button" id="cancel-edit" hidden>{t('বাতিল','Cancel')}</button></div><p id="profile-save-status" class="small" role="status" aria-live="polite" hidden></p></form></section>
@@ -166,10 +185,19 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <section id="referral-card" class="referral-card"><h2>{t('রেফারেল ও কমিশন','Referral & commission')}</h2><p class="small">{t('আপনার স্থায়ী অ্যাপ রেফারেল লিংক শেয়ার করুন — এই লিংক দিয়ে কেউ অ্যাকাউন্ট খুললে তা আপনার অ্যাকাউন্টে স্থায়ীভাবে যুক্ত হবে।','Share your permanent app referral link — anyone who signs up through it is permanently attributed to your account.')}</p><label>{t('আপনার স্থায়ী রেফারেল লিংক','Your permanent referral link')}<input id="referral-link" readonly placeholder="https://wallet.globalpay.agency/?ref=..."/></label><div class="referral-actions"><button id="copy-referral-link" type="button">{t('লিংক কপি করুন','Copy link')}</button><button id="share-referral-link" type="button">{t('শেয়ার করুন','Share')}</button></div><p id="referral-copy-status" class="small" role="status" aria-live="polite" hidden></p><div class="referral-stats"><div><small>{t('মোট রেফারেল','Total referred')}</small><strong id="referral-count">0</strong></div><div><small>{t('অনুমোদিত কমিশন','Approved commission')}</small><strong id="referral-commission">৳ 0.00</strong></div><div><small>{t('অপেক্ষমাণ কমিশন','Pending commission')}</small><strong id="referral-pending">৳ 0.00</strong></div></div><div id="referral-list" class="referral-list" aria-live="polite"></div><input id="wallet-id" type="hidden"/><button id="copy-id" type="button" hidden>{t('কপি','Copy')}</button></section>
 <section id="account-security">
 <h2>{t('অ্যাকাউন্ট নিরাপত্তা','Account security')}</h2><p id="profile-state"></p>
+<form id="pin-change-form" class="pin-change-card">
+  <h3>{t('পিন পরিবর্তন','Change PIN')}</h3>
+  <p class="small">{t('আপনার ওয়ালেট আনলক ও প্রতিটি লেনদেনের জন্য ৬ সংখ্যার শুধু নাম্বার পিন ব্যবহার করুন।','Use a 6-digit numeric PIN for wallet unlock and every transaction.')}</p>
+  <PasswordField id="pin-change-current" label={t('বর্তমান পিন / পাসওয়ার্ড','Current PIN / Password')} name="currentPin" autocomplete="current-password" flexible={true} en={en}/>
+  <PasswordField id="pin-change-new" label={t('নতুন ৬ সংখ্যার পিন (শুধুমাত্র নাম্বার)','New 6-digit PIN (numbers only)')} name="newPin" autocomplete="new-password" pin={true} en={en}/>
+  <PasswordField id="pin-change-confirm" label={t('নতুন ৬ সংখ্যার পিন আবার লিখুন','Confirm new 6-digit PIN')} name="confirmPin" autocomplete="new-password" pin={true} en={en}/>
+  <button type="submit" id="pin-change-submit" class="auth-primary">{t('পিন পরিবর্তন করুন','Change PIN')}</button>
+  <p id="pin-change-status" class="small" role="status" aria-live="polite"></p>
+</form>
 <p id="recovery-state" class="small"></p>
-<form id="recovery-email-form"><label>{t('রিকভারি ইমেইল','Recovery email')}<input type="email" name="email" autocomplete="email" maxlength="254" inputmode="email" placeholder="you@example.com" required/></label><PasswordField id="wallet-password-9" label={t('বর্তমান পাসওয়ার্ড','Current password')} name="password" autocomplete="current-password" en={en}/><button class="auth-secondary" id="recovery-email-save">{t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email')}</button></form>
+<form id="recovery-email-form"><label>{t('রিকভারি ইমেইল','Recovery email')}<input type="email" name="email" autocomplete="email" maxlength="254" inputmode="email" placeholder="you@example.com" required/></label><PasswordField id="wallet-password-9" label={t('বর্তমান পিন','Current PIN')} name="password" autocomplete="current-password" flexible={true} en={en}/><button class="auth-secondary" id="recovery-email-save">{t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email')}</button></form>
 <button type="button" id="link-phone">{t('মোবাইল নম্বর যাচাই করুন','Verify mobile number')}</button>
-<form id="passkey-form" hidden><PasswordField id="wallet-password-10" label={t('পাসওয়ার্ড নিশ্চিত করুন','Confirm password')} name="password" autocomplete="current-password" en={en}/><button class="auth-primary" name="intent" value="add">{t('Passkey যুক্ত করুন','Add passkey')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব Passkey বাতিল করুন','Remove all passkeys')}</button><p class="small">{t('সমর্থিত ডিভাইসে ফিঙ্গারপ্রিন্ট, ফেস বা ডিভাইস PIN ব্যবহার করুন।','Use fingerprint, face or device PIN on supported devices.')}</p></form>
+<form id="passkey-form" hidden><PasswordField id="wallet-password-10" label={t('পিন নিশ্চিত করুন','Confirm PIN')} name="password" autocomplete="current-password" flexible={true} en={en}/><button class="auth-primary" name="intent" value="add">{t('Passkey যুক্ত করুন','Add passkey')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব Passkey বাতিল করুন','Remove all passkeys')}</button><p class="small">{t('সমর্থিত ডিভাইসে ফিঙ্গারপ্রিন্ট, ফেস বা ডিভাইস PIN ব্যবহার করুন।','Use fingerprint, face or device PIN on supported devices.')}</p></form>
 </section>
 <section><button id="wallet-logout">{t('লগআউট','Sign out')}</button><button id="wallet-revoke">{t('সব ডিভাইস থেকে লগআউট','Sign out all devices')}</button></section>
 </div>
@@ -185,7 +213,26 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div class="qr-two-tabs" role="tablist" aria-label={t('QR অপশন','QR options')}><button id="qr-scan-tab" type="button" role="tab" aria-selected="true" aria-controls="qr-scan-panel">{t('স্ক্যান করুন','Scan QR')}</button><button id="qr-mine-tab" type="button" role="tab" aria-selected="false" aria-controls="qr-mine-panel">{t('আমার QR','My QR')}</button></div>
 <div id="qr-scan-panel" role="tabpanel" aria-labelledby="qr-scan-tab"><div class="qr-camera-frame"><video id="qr-video" autoplay muted playsinline hidden></video><span aria-hidden="true" class="qr-target"></span></div><p id="qr-status" role="status" class="small"></p><button id="qr-start" type="button">{t('আবার স্ক্যান করুন','Scan again')}</button></div>
 <div id="qr-mine-panel" role="tabpanel" aria-labelledby="qr-mine-tab" hidden><canvas id="my-qr" aria-label={t('আমার ওয়ালেটের QR','My wallet QR')}></canvas></div>
-</dialog></main>
+</dialog><section id="pin-lock-overlay" class="pin-lock-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="pin-lock-title">
+  <div class="pin-lock-card">
+    <img id="pin-lock-avatar" src="/images/customer-avatar.svg" width="68" height="68" alt="" class="pin-lock-avatar"/>
+    <h2 id="pin-lock-title">{t('ওয়ালেট লক করা আছে','Wallet locked')}</h2>
+    <p id="pin-lock-user" class="pin-lock-user"></p>
+    <p class="small pin-lock-sub">{t('নিরাপত্তার জন্য ৫ মিনিট নিষ্ক্রিয় থাকায় ওয়ালেট লক হয়েছে। আপনার ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Locked after 5 minutes of inactivity for your security. Enter your 6-digit PIN to unlock.')}</p>
+    <form id="pin-unlock-form">
+      <PasswordField id="pin-unlock-input" label={t('৬ সংখ্যার পিন','6-digit PIN')} name="pin" autocomplete="current-password" flexible={true} en={en}/>
+      <div id="pin-upgrade-fields" hidden>
+        <p class="small">{t('এখন থেকে সব লেনদেনের জন্য ৬ সংখ্যার শুধু নাম্বার পিন সেট করুন:','Set your 6-digit numeric PIN for all future transactions:')}</p>
+        <PasswordField id="pin-upgrade-new" label={t('নতুন ৬ সংখ্যার পিন','New 6-digit PIN')} name="newPin" autocomplete="new-password" pin={true} en={en}/>
+        <PasswordField id="pin-upgrade-confirm" label={t('নতুন পিন আবার লিখুন','Confirm new PIN')} name="confirmPin" autocomplete="new-password" pin={true} en={en}/>
+      </div>
+      <p id="pin-lock-error" class="pin-lock-error" role="status" aria-live="polite"></p>
+      <button type="submit" id="pin-unlock-submit" class="auth-primary">{t('আনলক করুন','Unlock wallet')}</button>
+      <button type="button" id="pin-lock-logout" class="auth-link">{t('অ্যাকাউন্ট পরিবর্তন / লগআউট','Switch account / Sign out')}</button>
+    </form>
+  </div>
+</section>
+</main>
 <script src="../../lib/ledger-ui.js"></script>
 </body></html>
 <style is:global>
@@ -226,4 +273,47 @@ button,input,select{font:inherit;min-height:44px;border-radius:10px}button{borde
 .email-notice{margin:-4px 0 12px;border:1px solid #f3d3e2;border-radius:12px;background:#fff6fa;font-size:12.5px;line-height:1.55;color:#7a4a60}.email-notice summary{cursor:pointer;list-style:none;padding:8px 12px;color:#a3094b;font-weight:500;display:flex;align-items:center;gap:6px;min-height:36px}.email-notice summary::-webkit-details-marker{display:none}.email-notice summary::marker{content:none}.email-notice summary::before,.email-notice summary::after{content:none;display:none}.email-notice summary svg{flex:none;display:block}.email-notice summary span{flex:1 1 auto}.email-notice-chevron{margin-left:auto;transition:transform .2s}.email-notice[open] .email-notice-chevron{transform:rotate(180deg)}.email-notice p{margin:0;padding:0 12px 10px}
  .password-wrap{display:flex;align-items:center;gap:4px;border:1px solid #d7cbd3;border-radius:10px;margin:5px 0 13px;padding-right:4px;background:white}
 .password-wrap:focus-within{outline:2px solid #5633af;outline-offset:2px}.password-wrap input{min-width:0;flex:1;margin:0;border:0;outline:none;box-shadow:none}.password-wrap input:focus-visible{outline:none}.password-wrap button{display:grid;place-items:center;min-width:44px;min-height:44px;margin:0;padding:6px;background:transparent;color:#9c1445}.password-wrap button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.wallet-captcha{min-width:0;margin:10px 0}.captcha-status{margin:4px 0;overflow-wrap:anywhere}.captcha-widget{max-width:100%}
+
+:root{color-scheme:light}
+input,select,textarea{font-size:16px!important;-webkit-appearance:none;appearance:none;color:#1f1629;background:#fff}
+button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
+.dash-nav{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+.pin-lock-overlay{position:fixed;inset:0;z-index:9999;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(155deg,#fff0f6 0%,#fde4ef 100%)}
+.pin-lock-overlay[hidden]{display:none!important}
+.pin-lock-card{width:100%;max-width:400px;background:#fff;color:#1f1629;border:1px solid #f2cddf;border-radius:20px;padding:24px 20px;box-shadow:0 16px 40px rgba(172,9,78,.14);text-align:center}
+.pin-lock-card form{text-align:left;margin-top:12px}
+.pin-lock-avatar{border-radius:50%;object-fit:cover;border:3px solid #e2136e;margin-bottom:8px;background:#fff6fa}
+.pin-lock-user{font-weight:700;color:#291c32;margin:0 0 6px}
+.pin-lock-sub{color:#5e4656;margin:0 0 12px}
+.pin-lock-error{color:#b91c1c;font-weight:600;min-height:20px;margin:6px 0}
+.pin-change-card{border:1px solid #f3dbe7;border-radius:14px;padding:14px;margin:12px 0 16px;background:#fff9fc}
+.pin-change-card h3{margin:0 0 6px;font-size:17px;color:#291c32}
+.hist-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.hist-stat{border-radius:14px;padding:12px 10px;border:1px solid #f0d7e3;background:#fff;min-width:0}
+.hist-stat small{display:block;font-size:12px;color:#5e4656;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-stat strong{display:block;font-size:15px;font-weight:700;word-break:break-word}
+.hist-stat-in{background:#ecfdf5;border-color:#a7f3d0}.hist-stat-in strong{color:#047857}
+.hist-stat-out{background:#fff1f5;border-color:#fbcfe8}.hist-stat-out strong{color:#b50d56}
+.hist-stat-bal{background:#fdf2f8;border-color:#f5b8d4}.hist-stat-bal strong{color:#831843}
+.hist-filter-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.hist-filter-row button{min-height:36px;padding:6px 12px;margin:0;border-radius:999px;font-size:13px;font-weight:600;background:#fff;color:#4a3346;border:1px solid #e5c6d6}
+.hist-filter-row button[aria-pressed="true"]{background:#b50d56;color:#fff;border-color:#b50d56}
+.hist-item{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px;border:1px solid #f1dce6;border-radius:14px;margin-bottom:8px;background:#fff;color:#1f1629}
+.hist-item-main{min-width:0;flex:1}
+.hist-item-title{font-weight:700;font-size:15px;color:#1f1629;margin:0 0 3px}
+.hist-item-meta{font-size:12.5px;color:#5e4656;word-break:break-word;margin:0}
+.hist-item-right{text-align:right;flex:none}
+.hist-item-amt{display:block;font-weight:700;font-size:15px;margin-bottom:4px}
+.hist-item-amt.is-credit{color:#047857}
+.hist-item-amt.is-debit{color:#b50d56}
+.hist-status{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:#f3e8ee;color:#4a3346}
+.hist-status.is-completed{background:#d1fae5;color:#065f46}
+.hist-status.is-pending,.hist-status.is-processing{background:#fef3c7;color:#92400e}
+.hist-status.is-rejected,.hist-status.is-refunded{background:#fee2e2;color:#991b1b}
+.intl-detail-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #f0d7e3;border-radius:10px;margin-bottom:6px;background:#fff;color:#1f1629}
+.intl-detail-row strong{color:#4a3346;font-size:13px}
+.intl-detail-row span{color:#1f1629;font-weight:600;word-break:break-all}
+.intl-copy-btn{min-height:36px;padding:6px 12px;margin:0;border-radius:8px;font-size:13px;font-weight:600;background:#fff0f6;color:#a3094b;border:1px solid #e2136e;flex:none}
+.intl-copy-btn.is-copied{background:#047857;color:#fff;border-color:#047857}
+@media(max-width:390px){.hist-summary-grid{grid-template-columns:1fr}}
 </style>

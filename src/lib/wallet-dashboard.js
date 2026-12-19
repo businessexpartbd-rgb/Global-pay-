@@ -68,7 +68,7 @@ export function validImage(value,limit,maxWidth,maxHeight,allowAll=false){
 }
 
 const textOK=(s,min,max)=>typeof s==='string'&&s.trim().length>=min&&s.trim().length<=max&&!/[\x00-\x1f\x7f]/.test(s);
-export async function customerDashboard({b,sql,uid,token,now,reply}){
+export async function customerDashboard({b,sql,db,uid,token,now,reply}){
  const a=b.action,auth='EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)';
  if(a==='wallet-customization'){
   const row=await sql('SELECT display_name,avatar FROM gp_wallet_display WHERE uid=?',uid).first();
@@ -82,7 +82,6 @@ export async function customerDashboard({b,sql,uid,token,now,reply}){
     avatar=CASE WHEN ? THEN excluded.avatar ELSE gp_wallet_display.avatar END,updated=excluded.updated RETURNING display_name,avatar`,
     uid,cleanName,b.avatar??null,now,token,uid,now,b.avatar!==undefined?1:0).first();
   if(!row)return reply(401);
-  // Keep gp_wallet_profiles.name in sync so SSR & profile reads always match.
   await sql('UPDATE gp_wallet_profiles SET name=? WHERE uid=?',cleanName,uid).run().catch(()=>{});
   return reply(200,{display:{display_name:row.display_name,avatar:row.avatar}});
  }
@@ -92,12 +91,99 @@ export async function customerDashboard({b,sql,uid,token,now,reply}){
  if(a==='wallet-history'){
   const before=b.before===undefined?Number.MAX_SAFE_INTEGER:b.before;
   if(!Number.isSafeInteger(before)||before<1)return reply(400);
-  const rows=await sql(`SELECT seq,id,kind,provider,destination,amount,status,created FROM gp_wallet_order_state WHERE uid=? AND seq<?
-    UNION ALL SELECT seq,id,'incoming','globalpay','',amount,'completed',created FROM gp_wallet_orders WHERE kind='internal' AND destination=? AND seq<?
-    ORDER BY seq DESC LIMIT 26`,uid,before,uid,before).all();
-  const counts=await sql(`SELECT count(*) AS total,coalesce(sum(status='completed'),0) AS completed FROM (
-    SELECT status FROM gp_wallet_order_state WHERE uid=? UNION ALL SELECT 'completed' FROM gp_wallet_orders WHERE kind='internal' AND destination=?)`,uid,uid).first();
-  const page=rows.results.slice(0,25);return reply(200,{rows:page,total:counts.total,completed:counts.completed,next:rows.results.length>25?page.at(-1).seq:null});
+  const offset=b.offset===undefined?0:b.offset;
+  if(!Number.isSafeInteger(offset)||offset<0||offset>5000)return reply(400);
+  const [
+    balRow,
+    orderResRow,
+    billResRow,
+    orderRows,
+    bankRows,
+    manualRows,
+    billRows,
+    totalsOrders,
+    totalsBank,
+    totalsManual,
+    totalsBill,
+  ]=await db.batch([
+    sql('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS amount','user:'+uid),
+    sql("SELECT coalesce(sum(amount),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
+    sql("SELECT coalesce(sum(amount),0) AS amount FROM gp_bill_orders WHERE uid=? AND status IN ('pending','processing')",uid),
+    sql(`SELECT seq,id,kind,provider,destination,trx AS reference,amount,status,created,
+        CASE WHEN kind='deposit' THEN 'credit' ELSE 'debit' END AS direction
+        FROM gp_wallet_order_state WHERE uid=? AND seq<?
+      UNION ALL
+      SELECT seq,id,'incoming' AS kind,'globalpay' AS provider,'' AS destination,'' AS reference,amount,'completed' AS status,created,'credit' AS direction
+        FROM gp_wallet_orders WHERE kind='internal' AND destination=? AND seq<?
+      ORDER BY seq DESC LIMIT 100`,uid,before,uid,before),
+    sql(`SELECT r.id,'bank_deposit' AS kind,coalesce(k.bank_name,r.country) AS provider,r.currency AS destination,r.transfer_ref AS reference,
+        r.bdt_paisa AS amount,CASE WHEN r.status IN ('approved','settled') THEN 'completed' ELSE r.status END AS status,r.created,'credit' AS direction
+        FROM gp_bank_receipts r LEFT JOIN gp_wallet_international_banks k ON k.id=r.bank_id
+        WHERE r.uid=? ORDER BY r.created DESC LIMIT 100`,uid),
+    sql(`SELECT id,'manual_credit' AS kind,'admin' AS provider,'' AS destination,note AS reference,
+        amount,CASE WHEN status='approved' THEN 'completed' ELSE status END AS status,created,'credit' AS direction
+        FROM gp_manual_credits WHERE uid=? ORDER BY created DESC LIMIT 100`,uid),
+    sql(`SELECT o.id,'bill' AS kind,coalesce(c.name,o.biller_id) AS provider,o.account AS destination,coalesce(o.reference,'') AS reference,
+        o.amount,o.status,o.created,'debit' AS direction
+        FROM gp_bill_orders o LEFT JOIN gp_bill_catalog c ON c.id=o.biller_id
+        WHERE o.uid=? ORDER BY o.created DESC LIMIT 100`,uid),
+    sql(`SELECT
+        coalesce(sum(CASE WHEN kind='deposit' AND status='completed' THEN amount ELSE 0 END),0) AS deposits,
+        coalesce(sum(CASE WHEN kind IN ('external','recharge') AND status='completed' THEN amount ELSE 0 END),0) AS withdrawals,
+        coalesce(sum(CASE WHEN kind='internal' AND status='completed' THEN amount ELSE 0 END),0) AS sent,
+        count(*) AS total,
+        coalesce(sum(status='completed'),0) AS completed
+        FROM gp_wallet_order_state WHERE uid=?`,uid),
+    sql(`SELECT
+        coalesce(sum(CASE WHEN status IN ('approved','settled') THEN bdt_paisa ELSE 0 END),0) AS deposits,
+        count(*) AS total,
+        coalesce(sum(status IN ('approved','settled')),0) AS completed
+        FROM gp_bank_receipts WHERE uid=?`,uid),
+    sql(`SELECT
+        coalesce(sum(CASE WHEN status='approved' THEN amount ELSE 0 END),0) AS deposits,
+        count(*) AS total,
+        coalesce(sum(status='approved'),0) AS completed
+        FROM gp_manual_credits WHERE uid=?`,uid),
+    sql(`SELECT
+        coalesce(sum(CASE WHEN status='completed' THEN amount ELSE 0 END),0) AS withdrawals,
+        count(*) AS total,
+        coalesce(sum(status='completed'),0) AS completed
+        FROM gp_bill_orders WHERE uid=?`,uid),
+  ]);
+  const incomingAgg=await sql("SELECT coalesce(sum(amount),0) AS received, count(*) AS total FROM gp_wallet_orders WHERE kind='internal' AND destination=?",uid).first();
+  // Merge all D1 records chronologically (descending); when `before` seq cursor is passed, preserve exact seq pagination.
+  let merged;
+  if(b.before!==undefined){
+    merged=orderRows.results;
+  }else{
+    merged=[...orderRows.results,...bankRows.results,...manualRows.results,...billRows.results]
+      .sort((a,b)=>(b.created-a.created)||((b.seq||0)-(a.seq||0)));
+  }
+  const page=merged.slice(offset,offset+25);
+  const oT=totalsOrders.results[0]||{deposits:0,withdrawals:0,sent:0,total:0,completed:0};
+  const bT=totalsBank.results[0]||{deposits:0,total:0,completed:0};
+  const mT=totalsManual.results[0]||{deposits:0,total:0,completed:0};
+  const billT=totalsBill.results[0]||{withdrawals:0,total:0,completed:0};
+  const incTotal=Number(incomingAgg?.total||0);
+  const totalCount=Number(oT.total)+incTotal+Number(bT.total)+Number(mT.total)+Number(billT.total);
+  const completedCount=Number(oT.completed)+incTotal+Number(bT.completed)+Number(mT.completed)+Number(billT.completed);
+  const summary={
+    balance:Number(balRow.results[0]?.amount||0),
+    reserved:Number(orderResRow.results[0]?.amount||0)+Number(billResRow.results[0]?.amount||0),
+    totalDeposits:Number(oT.deposits)+Number(bT.deposits)+Number(mT.deposits),
+    totalWithdrawals:Number(oT.withdrawals)+Number(billT.withdrawals),
+    totalSent:Number(oT.sent),
+    totalReceived:Number(incomingAgg?.received||0),
+    totalCount,
+    completedCount,
+  };
+  return reply(200,{
+    rows:page,
+    total:totalCount,
+    completed:completedCount,
+    summary,
+    next:b.before!==undefined?(merged.length>25?page.at(-1)?.seq??null:null):(merged.length>offset+25?offset+25:null),
+  });
  }
  return null;
 }

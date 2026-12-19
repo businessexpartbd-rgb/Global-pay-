@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as d:
     c=connection()
     for f in sorted((root/'migrations').glob('*.sql')): c.executescript(f.read_text())
     c.execute('PRAGMA journal_mode=WAL')
-    for u in ('a','b','c'): c.execute('INSERT INTO gp_wallet_users VALUES(?,?,?,0)',(u,'salt','verifier'))
+    for u in ('a','b','c'): c.execute('INSERT INTO gp_wallet_users(id,salt,verifier,created) VALUES(?,?,?,0)',(u,'salt','verifier'))
     c.execute("INSERT INTO gp_wallet_channels VALUES('bkash','01700000001',1,0,'personal')")
     def order(conn,uid,kind,provider,destination,amount,trx='',nonce=None):
         oid=str(uuid.uuid4())

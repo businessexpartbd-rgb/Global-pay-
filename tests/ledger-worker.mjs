@@ -65,7 +65,11 @@ try {
    assert.match(html,/id="balance-toggle"/);
    assert.match(html,/id="profile-edit-form"/);
    assert.match(html,/id="banner-section"/);
-   assert.match(html,/minlength="8"/);
+   assert.match(html,/maxlength="6"/);
+   assert.match(html,/id="pin-lock-overlay"/);
+   assert.match(html,/id="pin-change-form"/);
+   assert.match(html,/id="hist-total-deposits"/);
+   assert.match(html,/rel="preconnect" href="https:\/\/challenges\.cloudflare\.com"/);
    assert.match(html,/data-password-toggle/);
    assert.match(html,/data-captcha-action="wallet-easy-signup"/);
    assert(!html.includes('local-test-secret'));

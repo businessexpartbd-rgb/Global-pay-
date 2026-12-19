@@ -306,11 +306,92 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+
+/* ====== Instant Cloudflare Turnstile for Admin Auth ====== */
+const adminSitekey = document.body.dataset.turnstileSitekey || "";
+const adminCaptchas = new Map();
+let adminTurnstilePromise;
+function loadAdminTurnstile() {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (!adminTurnstilePromise) {
+    adminTurnstilePromise = new Promise((resolve, reject) => {
+      const deadline = Date.now() + 12000;
+      const poll = () => {
+        if (window.turnstile) { resolve(window.turnstile); return; }
+        if (Date.now() > deadline) { reject(new Error("Turnstile timeout")); return; }
+        setTimeout(poll, 40);
+      };
+      let script = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.onerror = () => reject(new Error("Turnstile unavailable"));
+        document.head.append(script);
+      }
+      script.addEventListener("load", () => { if (window.turnstile) resolve(window.turnstile); }, { once: true });
+      poll();
+    });
+  }
+  return adminTurnstilePromise;
+}
+function mountAdminCaptcha(formId) {
+  if (!adminSitekey) return;
+  const form = $(formId);
+  const box = form?.querySelector("[data-captcha-action]");
+  if (!box) return;
+  let st = adminCaptchas.get(formId);
+  if (!st) {
+    st = { box, status: box.querySelector(".captcha-status"), token: "", mounted: false, api: null, widget: undefined };
+    adminCaptchas.set(formId, st);
+  }
+  if (st.mounted) return;
+  st.mounted = true;
+  if (st.status) st.status.textContent = t("নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…", "Preparing security check…");
+  loadAdminTurnstile().then((api) => {
+    st.api = api;
+    st.widget = api.render(box.querySelector(".captcha-widget"), {
+      sitekey: adminSitekey,
+      action: box.dataset.captchaAction,
+      theme: "dark",
+      appearance: "interaction-only",
+      execution: "render",
+      "refresh-expired": "auto",
+      language: en ? "en" : "auto",
+      "response-field": false,
+      callback: (token) => {
+        st.token = token;
+        if (st.status) st.status.textContent = t("যাচাই সম্পন্ন।", "Verified.");
+      },
+      "expired-callback": () => resetAdminCaptcha(formId),
+      "error-callback": () => {
+        st.token = "";
+        if (st.status) st.status.textContent = t("যাচাই ব্যর্থ। আবার চেষ্টা করুন।", "Verification failed. Retry.");
+      },
+      "timeout-callback": () => resetAdminCaptcha(formId),
+    });
+  }).catch(() => {
+    st.mounted = false;
+    if (st.status) st.status.textContent = "";
+  });
+}
+function resetAdminCaptcha(formId) {
+  const st = adminCaptchas.get(formId);
+  if (!st) return;
+  st.token = "";
+  if (st.api && st.widget !== undefined) {
+    try { st.api.reset(st.widget); } catch {}
+  }
+}
+if (adminSitekey) void loadAdminTurnstile().catch(() => {});
+
 /* ====== Modals (First-Time Admin Sign-Up & Passcode) ====== */
 function openSetupModal() {
   $("setup-msg").textContent = "";
   $("setup-form").reset();
   $("setup-modal").hidden = false;
+  mountAdminCaptcha("setup-form");
   $("setup-form").elements.email.focus();
 }
 
@@ -324,6 +405,7 @@ function openPasscodeModal() {
   $("passcode-msg").textContent = "";
   $("passcode-form").reset();
   $("passcode-modal").hidden = false;
+  mountAdminCaptcha("passcode-form");
   $("passcode-form").elements.code.focus();
 }
 
@@ -376,7 +458,9 @@ $("setup-form").onsubmit = async (e) => {
   }
   $("setup-submit").disabled = true;
   try {
-    await api("setup", { email, confirmEmail, code, confirmCode });
+    const turnstileToken = adminCaptchas.get("setup-form")?.token || "";
+    if (adminSitekey && !turnstileToken) { msg.textContent = t("নিরাপত্তা যাচাই সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করুন।", "Please wait for security verification."); return; }
+    await api("setup", { email, confirmEmail, code, confirmCode, ...(turnstileToken ? { turnstileToken } : {}) });
     closeSetupModal();
     await unlockPanel();
   } catch (err) {
@@ -391,6 +475,7 @@ $("setup-form").onsubmit = async (e) => {
           : t("সাইন-আপ সম্পন্ন হয়নি। তথ্য যাচাই করুন।", "Sign up failed. Check details.");
   } finally {
     $("setup-submit").disabled = false;
+    resetAdminCaptcha("setup-form");
   }
 };
 
@@ -406,7 +491,9 @@ $("passcode-form").onsubmit = async (e) => {
   }
   $("passcode-submit").disabled = true;
   try {
-    const res = await api("calc-unlock", { email, code, fromModal: true });
+    const turnstileToken = adminCaptchas.get("passcode-form")?.token || "";
+    if (adminSitekey && !turnstileToken) { msg.textContent = t("নিরাপত্তা যাচাই সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করুন।", "Please wait for security verification."); return; }
+    const res = await api("calc-unlock", { email, code, fromModal: true, ...(turnstileToken ? { turnstileToken } : {}) });
     if (res.state === "unlocked") {
       closePasscodeModal();
       await unlockPanel();
@@ -420,6 +507,7 @@ $("passcode-form").onsubmit = async (e) => {
         : t("ভুল কোড।", "Incorrect code.");
   } finally {
     $("passcode-submit").disabled = false;
+    resetAdminCaptcha("passcode-form");
   }
 };
 

@@ -7,6 +7,8 @@ const secret=process.env.LOCAL_TEST_TOKEN;
 assert(secret && secret.length>=32);
 async function call(action,data={},cookie='',status=200,origin=base,ip){
  if(['wallet-login','wallet-phone-login','wallet-easy-signup','wallet-signup','wallet-recover-reset'].includes(action)&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|'+action+'|'+randomUUID()};
+ if(action==='setup'&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|admin-setup|'+randomUUID()};
+ if(action==='calc-unlock'&&data.fromModal&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|admin-login|'+randomUUID()};
  const r=await (globalThis.__ledgerTestFetch||fetch)(base+'/app/control',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-GP':'1',...(ip?{'cf-connecting-ip':ip}:{})},body:JSON.stringify({action,...data})});
  const body=await r.json();
  if(status!==null)assert.equal(r.status,status,action+': '+JSON.stringify(body));
@@ -14,7 +16,7 @@ async function call(action,data={},cookie='',status=200,origin=base,ip){
  if(raw)for(const flag of [/HttpOnly/i,/Secure/i,/SameSite=(Strict|Lax)/i,/Path=\//])assert.match(raw,flag);
  return {...body,codeStatus:r.status,cookie:raw?.split(';')[0]};
 }
-const password="12345678";
+const password="123456";
 const owner=(await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret})).cookie;
 await call('wallet-register',{password},'',410);
 const details={phone:'01700000019',name:'Easy Account',password,confirm:password,accepted:true};
@@ -22,7 +24,9 @@ await call('wallet-easy-signup',{...details,turnstileToken:''},'',400);
 await call('wallet-easy-signup',{...details,turnstileToken:'invalid'},'',400);
 await call('wallet-easy-signup',{...details,turnstileToken:'local-test|wallet-easy-signup|wrong-host'},'',400);
 await call('wallet-easy-signup',{...details,turnstileToken:'local-test|wallet-phone-login|'+randomUUID()},'',400);
+await call('wallet-easy-signup',{...details,password:'12345',confirm:'12345'},'',400);
 await call('wallet-easy-signup',{...details,password:'1234567',confirm:'1234567'},'',400);
+await call('wallet-easy-signup',{...details,password:'12ab56',confirm:'12ab56'},'',400);
 const challenge='local-test|wallet-easy-signup|'+randomUUID();
 const easy=await call('wallet-easy-signup',{...details,turnstileToken:challenge});
 await call('wallet-easy-signup',{...details,phone:'01700000018',turnstileToken:challenge},'',400);
@@ -83,7 +87,7 @@ assert.equal((await call('wallet-banners',{},aa)).banners.length,0);
 await call('ledger-list',{},aa,401);await call('wallet-state',{},owner,401);
 await call('wallet-state',{},aa,403,'https://example.org');
 await call('ledger-channel',{provider:'bkash',destination:'01700000001',enabled:true,accountType:'personal'},owner);
-const deposit={accountType:'personal',kind:'deposit',provider:'bkash',destination:'01700000001',sender:'01700000002',trx:'LOCAL1234',amount:10000,nonce:randomUUID()};
+const deposit={accountType:'personal',kind:'deposit',provider:'bkash',destination:'01700000001',sender:'01700000002',trx:'LOCAL1234',amount:10000,nonce:randomUUID(),pin:password};
 assert.equal((await call('wallet-state',{},aa)).providers[0].account_type,'personal');
 // Test a separate simulated client address so the original rate-limit coverage is unchanged.
 const channelCall=(action,data,cookie,status=200)=>call(action,data,cookie,status,base,'192.0.2.25');
@@ -99,6 +103,8 @@ assert(!(await channelCall('wallet-state',{},aa)).providers.some(x=>x.provider==
 await channelCall('ledger-channel',{provider:'nagad',destination:'01800000001',enabled:true,accountType:'agent'},aa,401);
 
 await call('wallet-order',{...deposit,accountType:'agent'},aa,409);
+await call('wallet-order',{...deposit,pin:''},aa,400);
+await call('wallet-order',{...deposit,pin:'999999'},aa,403);
 const d=await call('wallet-order',deposit,aa);
 assert.equal((await call('wallet-state',{},aa)).balance,0);
 await call('wallet-order',deposit,aa);
@@ -115,7 +121,7 @@ await call('wallet-recipient',{destination:a.id},aa,400);
 await call('wallet-recipient',{destination:b.id},'',401);
 const transfer={kind:'internal',provider:'globalpay',destination:b.id,amount:3000,recipientName:recipient.name,confirmed:true,password};
 await call('wallet-order',{...transfer,nonce:randomUUID(),confirmed:false},aa,400);
-await call('wallet-order',{...transfer,nonce:randomUUID(),password:'wrong-password'},aa,403);
+await call('wallet-order',{...transfer,nonce:randomUUID(),password:'999999'},aa,403);
 await call('wallet-order',{...transfer,nonce:randomUUID(),recipientName:'Wrong'},aa,409);
 const nonces=Array.from({length:8},()=>randomUUID());
 const transfers=await Promise.all(nonces.map(nonce=>call('wallet-order',{...transfer,nonce},aa,null)));
@@ -134,14 +140,16 @@ assert.equal(history.total,3);assert.equal(history.completed,3);assert(history.r
 assert.equal((await call('wallet-history',{before:history.rows[0].seq},bb)).rows.length,2);
 assert(!(await call('wallet-history',{},aa)).rows.some(row=>row.kind==='incoming'));
 
-const payout=await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID()},bb);
+await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID()},bb,400);
+const payout=await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID(),pin:password},bb);
 assert.equal((await call('wallet-state',{},bb)).reserved,5000);
 const decision=(decision,reference)=>call('ledger-action',{id:payout.id,decision,reference,amount:5000,confirmed:true},owner);
 await call('ledger-action',{id:payout.id,decision:'settle',reference:'TEST001',amount:5000,confirmed:true},owner,409);
 await decision('claim','MANUAL CLAIM');await decision('refund','NO PAYOUT');
 assert.equal((await call('wallet-state',{},bb)).balance,9000);
 assert.equal((await call('wallet-state',{},bb)).reserved,0);
-const recharge=await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID()},bb);
+await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID(),pin:'000000'},bb,403);
+const recharge=await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID(),pin:password},bb);
 await call('ledger-action',{id:recharge.id,decision:'claim',reference:'MANUAL CLAIM',amount:1000,confirmed:true},owner);
 await call('ledger-action',{id:recharge.id,decision:'settle',reference:'LOCAL RECHARGE 001',amount:1000,confirmed:true},owner);
 assert.equal((await call('wallet-state',{},bb)).balance,8000);
@@ -158,6 +166,60 @@ assert.equal(adminRates.length,6);assert.deepEqual(customerRates.map(r=>[r.count
 assert.deepEqual(customerRates.map(r=>[r.country,r.rate_paisa]).sort(),[['AE',3315],['KW',39525],['MY',3075],['OM',31650],['QA',3340],['SA',3200]]);
 await call('ledger-bank-rates',{},bb,401);
 console.log('Per-country international exchange rate save/read, validation and authorization passed');
+
+// Unified D1 transaction history totals (deposits, withdrawals, balance)
+const histA=await call('wallet-history',{},aa);
+assert.equal(histA.summary.totalDeposits,10000);
+assert.equal(histA.summary.balance,1000);
+const histB=await call('wallet-history',{},bb);
+assert.equal(histB.summary.totalWithdrawals,1000);
+assert.equal(histB.summary.balance,8000);
+
+// International bank save + customer submit requiring 6-digit PIN (ZERO Turnstile) + unified history inclusion
+await call('ledger-bank-save',{id:'sa-alrajhi',country:'SA',currency:'SAR',bankName:'Al Rajhi Bank',beneficiary:'Global Pay Ltd',accountNumber:'01700000000',iban:'SA0380000000608010167519',swift:'RJHISARI',branch:'Riyadh',instructions:'Send exact amount',logoUrl:'',enabled:true},owner);
+const bankId=randomUUID();
+await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001'},bb,400); // missing PIN
+await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001',pin:'999999'},bb,403); // wrong PIN
+const bankSub=await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001',pin:password},bb);
+assert.equal(bankSub.status,'pending');
+assert.equal(bankSub.bdtPaisa,320000);
+const histBAfterBank=await call('wallet-history',{},bb);
+assert(histBAfterBank.rows.some(r=>r.kind==='bank_deposit'&&r.reference==='SARREF001'),'bank receipt appears in unified wallet history');
+
+// bKash-style 5-minute PIN Lock (423 pin_locked without logging out -> unlock with 6-digit PIN, ZERO Turnstile)
+await call('wallet-pin-lock',{},aa);
+const lockedRes=await call('wallet-state',{},aa,423);
+assert.equal(lockedRes.code,'pin_locked');
+assert.equal(lockedRes.pinIsSixDigit,true);
+await call('wallet-pin-unlock',{pin:'000000'},aa,403);
+const unlocked=await call('wallet-pin-unlock',{pin:password},aa);
+assert.equal(unlocked.unlocked,true);
+assert.equal((await call('wallet-state',{},aa)).balance,1000);
+
+// Change PIN in Profile (verify current PIN -> set new 6-digit numeric PIN -> old PIN rejected, new PIN works)
+await call('wallet-pin-change',{currentPin:'000000',newPin:'654321',confirmPin:'654321'},aa,403);
+await call('wallet-pin-change',{currentPin:password,newPin:'1234567',confirmPin:'1234567'},aa,400);
+await call('wallet-pin-change',{currentPin:password,newPin:'৬৫৪৩২১',confirmPin:'654321'},aa); // Bangla digits normalized
+await call('wallet-pin-lock',{},aa);
+await call('wallet-pin-unlock',{pin:password},aa,403);
+await call('wallet-pin-unlock',{pin:'654321'},aa);
+
+// Admin Turnstile enforcement on admin-setup / admin-login & 5-admin equal priority
+await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',turnstileToken:''},'',400);
+const admin2=await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!'},'');
+assert.equal(admin2.ok,true);
+await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true,turnstileToken:''},'',400);
+const admin2Login=await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true},'');
+assert.equal(admin2Login.state,'unlocked');
+const team=await call('team-list',{},admin2Login.cookie);
+assert.equal(team.capacity,5);
+assert.equal(team.members.length,1);
+
+// Zero IP lock: many requests from one shared Wi-Fi IP never return 429
+for(let i=0;i<12;i++){
+  await call('wallet-state',{},aa,200,base,'198.51.100.42');
+}
+console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin Turnstile, 5-admin & zero IP lock tests passed');
 await call('wallet-revoke',{},bb);await call('wallet-state',{},bb,401);
 await call('revoke',{},owner);await call('ledger-list',{},owner,401);
 console.log('Local Worker API authorization, origin, concurrent approvals/transfers, reserves/refunds, manual settlement and revocation passed');

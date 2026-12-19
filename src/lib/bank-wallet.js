@@ -1,12 +1,16 @@
 const currencies={MY:"MYR",SA:"SAR",AE:"AED",OM:"OMR",QA:"QAR",KW:"KWD"};
 const idOK=s=>typeof s==="string"&&/^[a-f0-9-]{36}$/.test(s);
 const refOK=s=>typeof s==="string"&&/^[A-Za-z0-9 .:_/-]{5,100}$/.test(s);
-export async function customerBank({b,sql,uid,now,reply,limited}){
+export async function customerBank({b,sql,uid,now,reply,limited,verifyPin}){
  if(b.action==="wallet-bank-rates"){const x=await sql("SELECT * FROM gp_bank_rates").all();return reply(200,{rates:x.results});}
  if(b.action==="wallet-bank-history"){const x=await sql("SELECT r.*,k.bank_name,k.logo_url FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id WHERE r.uid=? ORDER BY r.created DESC LIMIT 100",uid).all();return reply(200,{receipts:x.results});}
  if(b.action!=="wallet-bank-submit")return reply(400);
- if(await limited("bank-submit:"+uid,10,3600000))return reply(429);
+ if(await limited("bank-submit:"+uid,20,3600000))return reply(429);
  if(!idOK(b.id)||!Number.isSafeInteger(b.amountMinor)||b.amountMinor<1||b.amountMinor>1000000000||!refOK(b.transferRef))return reply(400);
+ if(verifyPin){
+  const pinErr=await verifyPin();
+  if(pinErr)return reply(pinErr.status,{code:pinErr.code});
+ }
  const bank=await sql("SELECT * FROM gp_wallet_international_banks WHERE id=? AND enabled=1",b.bankId).first();if(!bank||currencies[bank.country]!==bank.currency)return reply(404);
  const rate=await sql("SELECT rate_paisa FROM gp_bank_rates WHERE country=?",bank.country).first();if(!rate)return reply(409,{code:"rate_unavailable"});
  const bdt=Math.round(b.amountMinor*rate.rate_paisa/100);if(!Number.isSafeInteger(bdt)||bdt<1)return reply(400);

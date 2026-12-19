@@ -4,6 +4,7 @@ import {
   ownerRequests,
 } from "../../lib/requests.js";
 import { customerLedger, ownerLedger } from "../../lib/ledger.js";
+import { validateTurnstile } from "../../lib/wallet-turnstile.js";
 import initialSchema from "../../../migrations/0001_wallet_console.sql?raw";
 import { walletOrigin } from "../../lib/wallet-origin.js";
 import {
@@ -224,7 +225,7 @@ export async function POST({ request, cookies, locals }) {
       });
 
     if (["demo", "submit", "mine"].includes(a)) {
-      if (await limited("demo" + ip, 20, 60000)) return reply(429);
+      if (await limited("demo-global", 300, 60000)) return reply(429);
       const hash = await digest(cookies.get(guest)?.value || "");
       const who = await sql(
         "SELECT alias FROM gp_guests WHERE hash=? AND expires>?",
@@ -270,11 +271,7 @@ export async function POST({ request, cookies, locals }) {
       const code = typeof b.code === "string" ? b.code : "";
       if (code.length < 5 || code.length > 128)
         return reply(200, { state: "none" });
-      if (
-        (await limited("calc-unlock:" + ip, 30, 900000)) ||
-        (await limited("calc-unlock-all", 300, 900000))
-      )
-        return reply(429);
+      if (await limited("calc-unlock-all", 600, 900000)) return reply(429);
       const owner = await sql("SELECT * FROM gp_owner WHERE id=1").first();
       if (!b.fromModal && code === "12345") return reply(200, { state: owner ? "passcode" : "setup" });
       if (!owner) return reply(200, { state: "none" });
@@ -291,8 +288,12 @@ export async function POST({ request, cookies, locals }) {
       // Existing calculator opens a separate email/password sign-in dialog.
       // No secret alone authenticates a team member.
       if (b.fromModal) {
+        if (env.GP_TURNSTILE_SITE_KEY && env.GP_TURNSTILE_SECRET_KEY) {
+          const check = await validateTurnstile(env, request, "admin-login", b.turnstileToken);
+          if (check) return reply(check.status, { code: check.code });
+        }
         const email = normalizeEmail(b.email);
-        if (!email || (await limited("team-login:" + ip, 12, 900000))) return reply(401);
+        if (!email || (await limited("team-login-email:" + email, 12, 900000))) return reply(401);
         let teamId = null;
         let valid = email === owner.email && await verifyOwnerCode(code, owner);
         if (!valid) {
@@ -314,10 +315,11 @@ export async function POST({ request, cookies, locals }) {
 
     // First-time Admin Sign-up (email + confirmEmail, code + confirmCode, min 6 chars)
     if (a === "setup") {
-      if (
-        (await limited("auth" + ip, 10, 900000)) ||
-        (await limited("global", 80, 900000))
-      )
+      if (env.GP_TURNSTILE_SITE_KEY && env.GP_TURNSTILE_SECRET_KEY) {
+        const check = await validateTurnstile(env, request, "admin-setup", b.turnstileToken);
+        if (check) return reply(check.status, { code: check.code });
+      }
+      if (await limited("global", 200, 900000))
         return reply(429);
       const email = normalizeEmail(b.email),
         confirmEmail = normalizeEmail(b.confirmEmail),
