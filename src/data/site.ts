@@ -4,7 +4,7 @@ const b = (bn:string,en:string) => ({bn,en});
 export const site = {
   brand:'Global Pay', logo:'GP',
   title:b('Global Pay | ডিজিটাল ওয়ালেট ও আর্থিক সেবা','Global Pay | Digital wallet and financial services'),
-  description:b('Global Pay-এর প্রস্তাবিত ডিজিটাল ওয়ালেট ও আর্থিক সেবার তথ্য এবং ব্যবহার নির্দেশনা।','Explore Global Pay’s proposed digital wallet and financial services.'),
+  description:b('বাংলাদেশ ব্যাংকের নিয়ন্ত্রক কাঠামোর আওতাধীন ডিজিটাল আর্থিক সেবাগুলোকে এক প্ল্যাটফর্মে আনার লক্ষ্যে Global Pay। বিকাশ, নগদ, রকেট, উপায় ও ব্যাংক অ্যাকাউন্টভিত্তিক ওয়ালেট সেবার তথ্য জানুন।','Global Pay brings information on digital wallet services, bKash, Nagad, Rocket, Upay and bank accounts together, with reference to the Bangladesh Bank regulatory framework.'),
   notice:b('পরিকল্পিত সেবার প্রিভিউ — বাস্তব টাকা গ্রহণ বা আর্থিক লেনদেন এখনো চালু হয়নি।','Service preview — real money collection and financial transactions are not available.'),
   nav:[['services','সেবাসমূহ','Services'],['how','ব্যবহারের নিয়ম','How it works'],['event','ইভেন্ট','Events'],['security','নিরাপত্তা','Security'],['faq','জিজ্ঞাসা','FAQ']],
   featured:[
