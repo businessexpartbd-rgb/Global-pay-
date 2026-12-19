@@ -435,7 +435,7 @@ function switchView(next){
  $('dashboard-identity').hidden=next==='profile';
  $('offers-view').hidden=next!=='offers';
  $(next==='offers'?'offers-banner-host':'home-banner-host').append($('banner-section'));
- $('offers-empty').hidden=!!banners.length;
+ $('offers-empty').hidden=true;
  $('dashboard-home').hidden=next!=='home';$('profile-view').hidden=next!=='profile';$('history-view').hidden=next!=='history';$('payment-view').hidden=next!=='payment';$('recharge-view').hidden=next!=='recharge';$('send-view').hidden=next!=='send';
  if(next==='payment')renderPaymentContacts();
  if(next==='recharge')void renderRechargeContacts();
@@ -591,13 +591,13 @@ $('share-referral-link').onclick=async()=>{
  if(!popup)navigator.clipboard?.writeText(url).then(()=>showRefStatus(t('শেয়ার করার জন্য লিংক কপি হয়েছে।','Link copied for sharing.'))).catch(()=>showRefStatus(t('লিংক কপি করুন।','Copy the link manually.')));
 };
 async function loadCustomization(){const uid=state?.id;try{const data=await api('wallet-customization');if(state?.id===uid&&uid){custom=data.display;renderIdentity()}}catch{}}
-async function loadDashboard(){const uid=state?.id;await loadCustomization();try{const data=await api('wallet-banners');if(state?.id===uid&&uid){banners=data.banners;bannerIndex=0;renderBanner()}}catch{}}
+async function loadDashboard(){const uid=state?.id;await loadCustomization();try{const data=await api('wallet-banners');if(state?.id===uid&&uid){banners=data.banners;bannerIndex=0;renderBanner();void mountOffersSlider(true)}}catch{}}
 function scheduleBanner(){
  clearInterval(bannerTimer);if(['home','offers'].includes(view)&&!bannerPaused&&!document.hidden&&banners.length>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches)bannerTimer=setInterval(()=>advanceBanner(1),3000);
 }
 function advanceBanner(n){if(!banners.length)return;bannerIndex=(bannerIndex+n+banners.length)%banners.length;renderBanner()}
 function renderBanner(){
- const box=$('banner-section');box.hidden=!banners.length;$('default-banner').hidden=!!banners.length;$('offers-empty').hidden=!!banners.length;const slide=$('banner-slide'),dots=$('banner-dots');slide.replaceChildren();dots.replaceChildren();
+ const box=$('banner-section');box.hidden=!banners.length;$('default-banner').hidden=!!banners.length;$('offers-empty').hidden=true;const slide=$('banner-slide'),dots=$('banner-dots');slide.replaceChildren();dots.replaceChildren();
  const item=banners[bannerIndex];if(item){const image=document.createElement('img');image.src=item.image;image.alt=item.title;image.decoding='async';image.loading='lazy';slide.append(image);
  banners.forEach((b,i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=String(i+1);btn.setAttribute('aria-label',b.title);btn.setAttribute('aria-current',String(i===bannerIndex));btn.onclick=()=>{bannerIndex=i;renderBanner()};dots.append(btn)})}
  $('banner-prev').disabled=$('banner-next').disabled=banners.length<2;scheduleBanner();
@@ -1207,3 +1207,14 @@ if($('open-loan-tile')){
   }catch{msg(t('ঋণের তথ্য লোড হয়নি।','Could not load loan info.'))}
  };
 }
+
+
+// Offers tab: seamless 3-second offer banner slider (7 promo banners + admin banners, max 10).
+let gpOffersKey=null;
+async function mountOffersSlider(force=false){
+ const host=$('offers-promo-slider');if(!host)return;
+ const key=JSON.stringify((banners||[]).map(b=>[b.slot,b.title]));
+ if(!force&&gpOffersKey===key)return;
+ try{const m=await import('./offer-slider.js');delete host.dataset.gpOfferMounted;m.mountOfferSlider(host,m.buildOfferItems(banners||[]));gpOffersKey=key;}catch{}
+}
+if($('offers-banner-host')){$('offers-banner-host').hidden=true;mountOffersSlider();}

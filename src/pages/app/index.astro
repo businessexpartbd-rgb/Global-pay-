@@ -133,10 +133,11 @@ const slides=[
 <button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>
 <button id="more" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
 </section>
-<section class="carousel" aria-label={t('বিশেষ তথ্য','Highlights')}>
-<div class="track">{uploadedBanners.length?uploadedBanners.map(b=><div class="slide uploaded-banner"><img src={'/app/banner/'+b.slot+'?v='+b.updated} alt={b.title} loading="lazy" decoding="async"/></div>):slides.map(([art,id,label,heading,cta])=>
-<button data-open={id} class={'slide '+art}><div><small>{label}</small><h2>{heading}</h2><span>{cta}<Icon name="arrow"/></span></div><WalletArt kind={art}/></button>)}</div>
-<div class="dots">{uploadedBanners.length?uploadedBanners.map((b,i)=><button aria-label={b.title} aria-pressed={i===0}></button>):slides.map((s,i)=><button aria-label={s[3]} aria-pressed={i===0}></button>)}</div>
+<section class="carousel gp-offer-carousel" aria-label={t('অফার ও ঘোষণা','Offers and updates')}>
+<div class="gp-offer-slider" data-offer-slider data-admin-banners={JSON.stringify(uploadedBanners.slice(0,3))}>
+{uploadedBanners.slice(0,3).map(b=><link rel="preload" as="image" href={'/app/banner/'+b.slot+'?v='+b.updated}/>)}
+<div class="gp-offer-viewport"><div class="gp-offer-track"><button type="button" class="gp-offer-slide" data-offer-index="0"><img src="/images/offers/offer-01.webp" width="960" height="347" alt={t('স্বল্প মূল্যে ৫% ক্যাশ আউট ও ০% ইন্টারেস্ট অ্যাড মানি','Low-Cost 5% Cash Out & 0% Interest Add Money')} decoding="async"/></button></div></div>
+</div>
 </section>
 <section class="card my">
 <div class="row"><h2>{t('আমার শর্টকাট','My shortcuts')}</h2><button id="edit"><Icon name="grid"/>{t('সাজান','Edit')}</button></div>

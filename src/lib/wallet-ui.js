@@ -135,31 +135,44 @@ $("more").onclick = () => {
     .querySelectorAll(".gp-service")
     .forEach((el, i) => (el.hidden = i >= 8 && !expand));
 };
+// Legacy scroll carousel (only when the old .track markup is present).
 const track = document.querySelector(".track"),
   dots = [...document.querySelectorAll(".dots button")];
-dots.forEach(
-  (dot, i) =>
-    (dot.onclick = () =>
-      track.scrollTo({
-        left: i * (track.clientWidth + 10),
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-      })),
-);
-track.onscroll = () =>
-  dots.forEach((dot, i) =>
-    dot.setAttribute(
-      "aria-pressed",
-      String(i === Math.round(track.scrollLeft / (track.clientWidth + 10))),
-    ),
+if (track) {
+  dots.forEach(
+    (dot, i) =>
+      (dot.onclick = () =>
+        track.scrollTo({
+          left: i * (track.clientWidth + 10),
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        })),
   );
-// Loop the promotional cards without changing their established dimensions.
-setInterval(()=>{
-  if(document.hidden||matchMedia("(prefers-reduced-motion: reduce)").matches||track.matches(":focus-within")||track.matches(":hover"))return;
-  const i=dots.findIndex(d=>d.getAttribute("aria-pressed")==="true");
-  dots[(i+1)%dots.length]?.click();
-},3000);
+  track.onscroll = () =>
+    dots.forEach((dot, i) =>
+      dot.setAttribute(
+        "aria-pressed",
+        String(i === Math.round(track.scrollLeft / (track.clientWidth + 10))),
+      ),
+    );
+  setInterval(() => {
+    if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches || track.matches(":focus-within") || track.matches(":hover")) return;
+    const i = dots.findIndex((d) => d.getAttribute("aria-pressed") === "true");
+    dots[(i + 1) % dots.length]?.click();
+  }, 3000);
+}
+// Offer banner slider (7 promo banners + any admin-added banners, max 10).
+{
+  const host = document.querySelector("[data-offer-slider]");
+  if (host) {
+    import("./offer-slider.js").then(({ mountOfferSlider, buildOfferItems }) => {
+      let admin = [];
+      try { admin = JSON.parse(host.dataset.adminBanners || "[]"); } catch {}
+      mountOfferSlider(host, buildOfferItems(admin));
+    });
+  }
+}
 const info = new Map();
 for (const el of document.querySelectorAll("[data-detail]"))
   info.set(el.dataset.open || el.dataset.id, el);
