@@ -1,4 +1,5 @@
 import { createLedgerAdmin } from "./ledger-admin.js";
+import { initPrivacyShield } from "./privacy-shield.js";
 import { record, summary } from "./request-view.js";
 
 const en = document.documentElement.lang === "en";
@@ -1057,4 +1058,15 @@ document.querySelectorAll('[data-admin-nav]').forEach(link=>{
   target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
   history.replaceState(null,'','#'+id);
  });
+});
+
+initPrivacyShield({
+  t,
+  containers: [".modal-card", "#owner-security", ".gp-sensitive"],
+  isSensitiveActive: () => {
+    const loginOpen = $("owner-login-backdrop") && !$("owner-login-backdrop").hidden;
+    const setupOpen = $("owner-setup-backdrop") && !$("owner-setup-backdrop").hidden;
+    const secOpen = $("owner-security") && $("owner-security").open;
+    return Boolean(loginOpen || setupOpen || secOpen);
+  },
 });

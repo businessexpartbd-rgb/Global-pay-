@@ -141,3 +141,29 @@ body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle.is-loading .b
 #international-country-grid .intl-country-rate.is-unset{color:#726477;font-weight:500}
 #international-bank-grid .intl-bank-card{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0;padding:12px;text-align:left;border:1px solid #e8dbe2;border-radius:12px;background:#fff;color:#251c36}
 @media(max-width:360px){#international-country-grid .intl-country-name{font-size:14px}#international-country-grid .intl-country-rate{font-size:12px}}
+
+/* Left-logo bank cards, bank detail header, Savings/Current badge & Web Privacy Shield */
+.intl-bank-card{display:flex!important;flex-direction:row!important;align-items:center!important;gap:12px!important;text-align:left!important;padding:12px!important;width:100%!important;border:1.5px solid #e7d1dc;border-radius:14px;background:#fff;cursor:pointer}
+.intl-bank-card:hover{border-color:#c20e5e;background:#fff8fb}
+.intl-bank-logo{width:48px;height:48px;border-radius:12px;object-fit:cover;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.intl-bank-meta{min-width:0;flex:1;display:grid;gap:3px}
+.intl-bank-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.intl-bank-name-row strong{font-size:15px;color:#2b1020}
+.intl-bank-meta small{font-size:12px;color:#624858;overflow-wrap:anywhere}
+.intl-account-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#fde7f1;color:#9d0b4f;white-space:nowrap}
+.intl-bank-header{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:#fff6fa;border:1px solid #efd2e0;margin-bottom:10px}
+.intl-bank-header-logo{width:56px;height:56px;border-radius:14px;object-fit:cover;flex:none;box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.intl-bank-header-text{min-width:0;display:grid;gap:4px}
+.intl-bank-header-text strong{font-size:16px;color:#3d0e29}
+.intl-bank-header-text small{font-size:12px;color:#67485b}
+.intl-history-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0e3ea;font-size:13px}
+.intl-history-row img{width:28px;height:28px;border-radius:7px;flex:none;object-fit:cover}
+.gp-sensitive{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.gp-privacy-veil{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(10,14,24,.95);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);color:#fff;padding:24px;text-align:center}
+.gp-privacy-veil[hidden]{display:none!important}
+.gp-privacy-veil-card{max-width:340px;padding:24px;border-radius:20px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.gp-privacy-veil-icon{font-size:38px;margin-bottom:8px}
+.gp-privacy-veil-card strong{display:block;font-size:17px;margin-bottom:6px}
+.gp-privacy-veil-card p{margin:0;font-size:13px;opacity:.85}
+.gp-privacy-blurred .gp-sensitive,.gp-privacy-blurred #pin-lock-overlay,.gp-privacy-blurred #auth-view{filter:blur(24px)!important}
+@media print{.gp-sensitive,#pin-lock-overlay,#auth-view,#pin-change-form{display:none!important;visibility:hidden!important}}

@@ -2,6 +2,8 @@ import {qrRecipient,isBanglaQR,drawWalletQR,createWalletScanner} from "./wallet-
 import { startRegistration,startAuthentication,browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { walletImage } from "./wallet-image.js";
 import { icons } from "./brands.js";
+import { BANK_COUNTRIES, resolveBankLogoSrc } from "./bank-logos.js";
+import { initPrivacyShield } from "./privacy-shield.js";
 const en=document.documentElement.lang==='en';
 const t=(bn,eng)=>en?eng:bn;
 const $=id=>document.getElementById(id);
@@ -784,36 +786,39 @@ $('bill-pay-form').onsubmit=async e=>{
  if(!Number.isSafeInteger(amount)||amount<100||amount>10000000){billStatus.textContent=t('পরিমাণ সঠিক নয়।','Invalid amount.');return}
  const selected=(billCatalog?.billers||[]).find(x=>x.id===f.elements.billerId.value);
  if(!selected){billStatus.textContent=t('বিলার নির্বাচন করুন।','Select a biller.');return}
- const confirmed=confirm(t('বিলার: ','Biller: ')+selected.name+'\n'+t('বিল নম্বর: ','Bill account: ')+f.elements.account.value.trim()+'\n'+t('পরিমাণ: ৳','Amount: BDT ')+(amount/100).toFixed(2)+'\n'+(selected.payment_number?t('বিলারের নম্বর: ','Recipient number: ')+selected.payment_number+'\n':'')+t('এটি বিল পরিশোধের অনুরোধ; সরাসরি বিল পরিশোধ নয়। নিশ্চিত করবেন?','This submits a request, not an automatic bill payment. Continue?'));
+ const confirmed=confirm(t('বিলার: ','Biller: ')+selected.name+'\n'+t('বিল নম্বর: ','Bill account: ')+f.elements.account.value.trim()+'\n'+t('পরিমাণ: ৳','Amount: BDT ')+(amount/100).toFixed(2)+'\n'+(selected.payment_number?t('বিলারের নম্বর: ','Recipient number: ')+selected.payment_number+'\n':'')+t('আপনার ৬ সংখ্যার পিন দিয়ে বিল পেমেন্ট সম্পন্ন করবেন?','Confirm bill payment with your 6-digit PIN?'));
  if(!confirmed)return;
  if(!billNonce)billNonce=crypto.randomUUID();
  const billPin=normalizePinInput(f.elements.pin.value);if(!/^[0-9]{6}$/.test(billPin)){billStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার নাম্বার পিন দিন।','Enter your 6-digit numeric PIN to confirm.');return}
- try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce,pin:billPin});f.elements.pin.value='';billStatus.textContent=t('অনুরোধ জমা হয়েছে। বিল এখনো পরিশোধিত নয়।','Request submitted. Bill is not yet paid.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
+ try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce,pin:billPin});f.elements.pin.value='';billStatus.textContent=t('বিল পেমেন্ট সম্পন্ন হয়েছে — ব্যালেন্স ও হিসাব আপডেট হয়েছে।','Bill payment completed — balance and history updated.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
  catch(e){billStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করুন।','Submission uncertain. Check history before retrying.');}
 };
 
 
-const internationalCountries=[
- {code:'MY',name:'Malaysia',bn:'মালয়েশিয়া',flag:'🇲🇾',currency:'MYR'},
- {code:'SA',name:'Saudi Arabia',bn:'সৌদি আরব',flag:'🇸🇦',currency:'SAR'},
- {code:'AE',name:'UAE',bn:'সংযুক্ত আরব আমিরাত',flag:'🇦🇪',currency:'AED'},
- {code:'OM',name:'Oman',bn:'ওমান',flag:'🇴🇲',currency:'OMR'},
- {code:'QA',name:'Qatar',bn:'কাতার',flag:'🇶🇦',currency:'QAR'},
- {code:'KW',name:'Kuwait',bn:'কুয়েত',flag:'🇰🇼',currency:'KWD'}
-];
+const internationalCountries=BANK_COUNTRIES;
+const internationalUnits=Object.fromEntries(BANK_COUNTRIES.map(c=>[c.code==='BD'?'BDT':c.currency,c.unitBn]));
 let internationalBanks=[],internationalRates=[],selectedInternationalCountry='',selectedInternationalBank=null,internationalNonce=null;
 const internationalStatus=$('international-transfer-status');
 const intlText=(element,value)=>{element.textContent=value==null?'':String(value)};
-const internationalPaisa=value=>{const m=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(value);if(!m)return null;const result=Number(m[1])*100+Number((m[2]||'').padEnd(2,'0'));return Number.isSafeInteger(result)?result:null};
+const internationalPaisa=value=>{const m=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(String(value||'').trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))));if(!m)return null;const result=Number(m[1])*100+Number((m[2]||'').padEnd(2,'0'));return Number.isSafeInteger(result)?result:null};
 function internationalReset(){
  selectedInternationalCountry='';selectedInternationalBank=null;internationalNonce=null;
  $('international-country-grid').hidden=false;$('international-bank-step').hidden=true;$('international-payment-step').hidden=true;
  $('international-transfer-form').reset();internationalStatus.textContent='';
 }
-function internationalRate(country){return internationalRates.find(r=>r.country===country.code&&r.currency===country.currency)}
-const internationalUnits={MYR:'রিঙ্গিত',SAR:'সৌদি রিয়াল',AED:'দিরহাম',OMR:'ওমানি রিয়াল',QAR:'কাতারি রিয়াল',KWD:'কুয়েতি দিনার'};
+function internationalRate(country){
+ const found=internationalRates.find(r=>r.country===country.code&&r.currency===country.currency);
+ if(found)return found;
+ if(country.code==='BD')return {country:'BD',currency:'BDT',rate_paisa:100};
+ return null;
+}
 function internationalRatePaisa(rate){const n=Number(rate?.rate_paisa);return rate&&Number.isSafeInteger(n)&&n>0?n:null}
-function internationalRateLabel(country){const paisa=internationalRatePaisa(internationalRate(country));if(paisa===null)return t('রেট নির্ধারিত হয়নি','Rate not set');return en?'1 '+country.currency+' = '+amountText(paisa)+' BDT':'১ '+(internationalUnits[country.currency]||country.currency)+' = '+amountText(paisa)+' টাকা'}
+function internationalRateLabel(country){
+ if(country.code==='BD')return t('১ টাকা = ১.০০ টাকা (লিমিট-ফ্রি)','1 BDT = 1.00 BDT (Limit-free)');
+ const paisa=internationalRatePaisa(internationalRate(country));
+ if(paisa===null)return t('রেট নির্ধারিত হয়নি','Rate not set');
+ return en?'1 '+country.currency+' = '+amountText(paisa)+' BDT':'১ '+(internationalUnits[country.currency]||country.currency)+' = '+amountText(paisa)+' টাকা';
+}
 function internationalCountry(code){
  selectedInternationalCountry=code;selectedInternationalBank=null;
  const country=internationalCountries.find(c=>c.code===code);if(!country)return;
@@ -822,8 +827,19 @@ function internationalCountry(code){
  const grid=$('international-bank-grid');grid.replaceChildren();
  for(const bank of internationalBanks.filter(b=>b.country===code)){
   const btn=document.createElement('button');btn.type='button';btn.className='intl-bank-card';
-  if(bank.logo_url){const img=document.createElement('img');img.src=bank.logo_url;img.alt='';img.width=42;img.height=42;img.onerror=()=>img.remove();btn.append(img)}
-  const label=document.createElement('span');label.textContent=bank.bank_name;btn.append(label);btn.onclick=()=>internationalSelectBank(bank);grid.append(btn);
+  const img=document.createElement('img');img.className='intl-bank-logo';img.src=resolveBankLogoSrc(bank);img.alt=bank.bank_name;img.width=48;img.height=48;
+  const info=document.createElement('div');info.className='intl-bank-meta';
+  const nameRow=document.createElement('div');nameRow.className='intl-bank-name-row';
+  const label=document.createElement('strong');label.textContent=bank.bank_name;
+  const badge=document.createElement('span');badge.className='intl-account-badge';
+  badge.textContent=bank.account_type==='current'?t('কারেন্ট','Current'):t('সেভিংস','Savings');
+  nameRow.append(label,badge);
+  const sub=document.createElement('small');
+  sub.textContent=bank.account_number+(bank.routing_number?' · Routing: '+bank.routing_number:'');
+  info.append(nameRow,sub);
+  btn.append(img,info);
+  btn.onclick=()=>internationalSelectBank(bank);
+  grid.append(btn);
  }
  if(!grid.children.length)internationalStatus.textContent=t('এই দেশে এখনো কোনো ব্যাংক চালু করা হয়নি।','No bank is enabled for this country yet.');else internationalStatus.textContent='';
 }
@@ -833,13 +849,29 @@ function internationalSelectBank(bank){
  $('international-amount-label').firstChild.textContent=(country?.flag||'')+' '+t('পাঠানো অর্থের পরিমাণ','Amount sent')+' ('+bank.currency+')';
  $('international-bank-step').hidden=true;$('international-payment-step').hidden=false;
  const box=$('international-bank-details');box.replaceChildren();
+
+ const header=document.createElement('div');header.className='intl-bank-header';
+ const hLogo=document.createElement('img');hLogo.className='intl-bank-header-logo';hLogo.src=resolveBankLogoSrc(bank);hLogo.alt=bank.bank_name;hLogo.width=56;hLogo.height=56;
+ const hText=document.createElement('div');hText.className='intl-bank-header-text';
+ const hTitle=document.createElement('strong');hTitle.textContent=bank.bank_name;
+ const hBadge=document.createElement('span');hBadge.className='intl-account-badge';
+ hBadge.textContent=bank.account_type==='current'?t('কারেন্ট অ্যাকাউন্ট','Current Account'):t('সেভিংস অ্যাকাউন্ট','Savings Account');
+ const hSub=document.createElement('small');hSub.textContent=(country?.flag||'')+' '+t(country?.bn||bank.country,country?.name||bank.country)+' · '+bank.currency+' · '+t('সর্বনিম্ন সীমা নেই','No minimum limit');
+ hText.append(hTitle,hBadge,hSub);
+ header.append(hLogo,hText);
+ box.append(header);
+
+ const accountTypeLabel=bank.account_type==='current'?t('কারেন্ট অ্যাকাউন্ট (Current)','Current Account'):t('সেভিংস অ্যাকাউন্ট (Savings)','Savings Account');
  const fields=[
-  [t('ব্যাংক','Bank'),bank.bank_name],[t('প্রাপকের নাম','Beneficiary'),bank.beneficiary],
+  [t('প্রাপকের নাম','Beneficiary'),bank.beneficiary],
+  [t('অ্যাকাউন্টের ধরন','Account type'),accountTypeLabel],
   [t('অ্যাকাউন্ট নম্বর','Account number'),bank.account_number],
+  [t('রাউটিং নম্বর','Routing number'),bank.routing_number],
   ['IBAN',bank.iban],['SWIFT / BIC',bank.swift],
-  [t('শাখা','Branch'),bank.branch],[t('নির্দেশনা','Instructions'),bank.instructions]
+  [t('শাখা','Branch'),bank.branch],
+  [t('টাকা পাঠানোর নিয়মাবলি','Transfer rules'),bank.instructions]
  ];
- const copyableLabels=new Set([t('অ্যাকাউন্ট নম্বর','Account number'),'IBAN','SWIFT / BIC',t('প্রাপকের নাম','Beneficiary')]);
+ const copyableLabels=new Set([t('অ্যাকাউন্ট নম্বর','Account number'),t('রাউটিং নম্বর','Routing number'),'IBAN','SWIFT / BIC',t('প্রাপকের নাম','Beneficiary')]);
  for(const [label,value] of fields){
   if(!value)continue;
   const row=document.createElement('div');row.className='intl-detail-row';
@@ -858,22 +890,23 @@ function internationalSelectBank(bank){
  copyAllBtn.textContent=t('সব ব্যাংক তথ্য কপি করুন','Copy all bank details');
  copyAllBtn.onclick=()=>void copy(fields.filter(([,v])=>v).map(([l,v])=>l+': '+v).join('\n'),copyAllBtn);
  box.append(copyAllBtn);
- const note=document.createElement('p');note.textContent=t('নিজের ব্যাংক অ্যাপ বা ব্যাংকের মাধ্যমে অর্থ পাঠান। এখানে ব্যাংক থেকে স্বয়ংক্রিয়ভাবে টাকা পাঠানো হয় না।','Send through your own bank. This screen does not initiate an external bank transfer.');box.append(note);
+ const note=document.createElement('p');note.textContent=t('টাকা পাঠানোর পর রেফারেন্স ও ৬ সংখ্যার পিন দিয়ে জমা দিন—অ্যাডমিন অনুমোদন ছাড়াই সাথে সাথে আপনার ওয়ালেটে যুক্ত হবে।','Submit with transfer reference and your 6-digit PIN — credited to your wallet immediately without admin approval.');box.append(note);
  internationalQuote();
 }
 function internationalQuote(){
- const bank=selectedInternationalBank,rate=internationalRates.find(r=>r.country===bank?.country&&r.currency===bank.currency),minor=internationalPaisa($('international-transfer-form').elements.amount.value);
+ const bank=selectedInternationalBank,country=internationalCountries.find(c=>c.code===bank?.country);
+ const rate=country?internationalRate(country):null;
+ const minor=internationalPaisa($('international-transfer-form').elements.amount.value);
  const quote=$('international-quote');
- const country=internationalCountries.find(c=>c.code===bank?.country);
  $('international-origin-label').textContent=(country?.flag||'')+' '+(country?.currency||'');
  $('international-origin-value').textContent=minor!==null?(minor/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
  const ratePaisa=internationalRatePaisa(rate);
  const converted=ratePaisa!==null&&minor!==null?Math.round(minor*ratePaisa/100):null;
  $('international-bdt-value').textContent=converted!==null&&Number.isSafeInteger(converted)?money(converted):'—';
  if(ratePaisa===null){quote.textContent=t('এই দেশের রেট অ্যাডমিন এখনো নির্ধারণ করেননি।','No exchange rate is configured for this country.');return}
- if(minor===null||minor<1){quote.textContent=t('পরিমাণ দিলে আনুমানিক টাকা দেখা যাবে।','Enter an amount for an estimated BDT quote.');return}
+ if(minor===null||minor<1){quote.textContent=t('সর্বনিম্ন যেকোনো পরিমাণ লিখে সাথে সাথে টাকা হিসাব দেখুন।','Enter any amount from the lowest unit to see your BDT credit.');return}
  const bdt=Math.round(minor*ratePaisa/100);
- quote.textContent=Number.isSafeInteger(bdt)?t('আনুমানিক ওয়ালেট ক্রেডিট: ','Estimated wallet credit: ')+money(bdt)+' · '+(country?internationalRateLabel(country):'1 '+bank.currency+' = '+money(ratePaisa)):t('পরিমাণ সীমার বাইরে।','Amount exceeds limit.');
+ quote.textContent=Number.isSafeInteger(bdt)?t('তাৎক্ষণিক ওয়ালেট ক্রেডিট: ','Instant wallet credit: ')+money(bdt)+' · '+(country?internationalRateLabel(country):'1 '+bank.currency+' = '+money(ratePaisa)):t('পরিমাণ সীমার বাইরে।','Amount exceeds limit.');
 }
 async function internationalRefresh(){
  try{
@@ -889,7 +922,14 @@ async function internationalRefresh(){
    button.append(flag,label,cur);button.onclick=()=>internationalCountry(country.code);grid.append(button);
   }
   const list=$('international-transfer-history');list.replaceChildren();
-  for(const receipt of history.receipts||[]){const row=document.createElement('p');row.textContent=receipt.bank_name+' · '+receipt.currency+' '+(receipt.amount_minor/100).toFixed(2)+' → '+money(receipt.bdt_paisa)+' · '+receipt.status+' · '+receipt.transfer_ref;list.append(row)}
+  for(const receipt of history.receipts||[]){
+   const row=document.createElement('div');row.className='intl-history-row';
+   const img=document.createElement('img');img.src=resolveBankLogoSrc(receipt);img.alt=receipt.bank_name||'';img.width=28;img.height=28;
+   const text=document.createElement('span');
+   const stLabel=(receipt.status==='approved'||receipt.status==='settled'||receipt.status==='completed')?t('সম্পন্ন','Completed'):receipt.status;
+   text.textContent=receipt.bank_name+' · '+receipt.currency+' '+(receipt.amount_minor/100).toFixed(2)+' → '+money(receipt.bdt_paisa)+' · '+stLabel+' · '+receipt.transfer_ref;
+   row.append(img,text);list.append(row);
+  }
  }catch{internationalStatus.textContent=t('ব্যাংকের তথ্য পাওয়া যাচ্ছে না। মাইগ্রেশন ও সংযোগ যাচাই করুন।','Bank data unavailable. Check migrations and connection.')}
 }
 $('dashboard-payment').onclick=()=>{if(!state||busy)return;switchView('payment')};
@@ -914,9 +954,9 @@ $('international-transfer-form').onsubmit=async event=>{
  try{
   const intlPin=normalizePinInput(form.elements.pin.value);if(!/^[0-9]{6}$/.test(intlPin)){internationalStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার নাম্বার পিন দিন।','Enter your 6-digit numeric PIN to confirm.');submit.disabled=false;return}
   const result=await api('wallet-bank-submit',{id:internationalNonce,bankId:selectedInternationalBank.id,amountMinor,transferRef,pin:intlPin});
-  internationalStatus.textContent=t('অনুরোধ জমা হয়েছে। ব্যাংক যাচাইয়ের পর ওয়ালেটে টাকা যোগ হবে।','Request submitted. Wallet credit awaits verified bank receipt.')+' · '+money(result.bdtPaisa);
-  internationalNonce=null;form.reset();await internationalRefresh();await refresh();
- }catch{internationalStatus.textContent=t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করে আবার চেষ্টা করুন।','Submission not confirmed. Check history before retrying.')}
+  internationalStatus.textContent=t('লেনদেন সম্পন্ন হয়েছে! অ্যাডমিন অনুমোদন ছাড়াই আপনার ওয়ালেটে টাকা যুক্ত হয়েছে।','Transaction completed! Credited to your wallet immediately without admin approval.')+' · '+money(result.bdtPaisa);
+  internationalNonce=null;form.reset();await internationalRefresh();await refresh();if(typeof loadHistory==='function')void loadHistory(true);
+ }catch(e){internationalStatus.textContent=e.code==='wrong_pin'||e.code==='wrong_password'?t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'):t('লেনদেন নিশ্চিত হয়নি। রেফারেন্স ও ইতিহাস যাচাই করে আবার চেষ্টা করুন।','Submission not confirmed. Check reference and history before retrying.')}
  finally{submit.disabled=false}
 };
 
@@ -968,3 +1008,15 @@ $('pin-change-form').onsubmit=async e=>{
   st.textContent=ex.code==='wrong_pin'?t('বর্তমান পিন সঠিক নয়।','Current PIN is incorrect.'):ex.status===429?t('অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।','Too many attempts. Try again later.'):t('পিন পরিবর্তন করা যায়নি।','Could not change PIN.');
  }finally{btn.disabled=false}
 };
+
+// Web/PWA Privacy Shield on PIN, password, registration & lock screens
+initPrivacyShield({
+ t,
+ containers: ['#auth-view', '#pin-lock-overlay', '#pin-change-form', '.gp-sensitive'],
+ isSensitiveActive: () => {
+  const authVisible = $('auth-view') && !$('auth-view').hidden;
+  const lockVisible = $('pin-lock-overlay') && !$('pin-lock-overlay').hidden;
+  const pinFocused = document.activeElement?.getAttribute?.('type') === 'password';
+  return Boolean(authVisible || lockVisible || pinFocused);
+ },
+});

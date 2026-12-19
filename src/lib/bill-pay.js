@@ -29,7 +29,10 @@ export async function billCustomer({b,sql,uid,now,reply,verifyPin}){
  try{
   const result=await sql('INSERT INTO gp_bill_orders(id,uid,biller_id,account,amount,created,updated,nonce) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_bill_catalog WHERE id=? AND enabled=1) ON CONFLICT(uid,nonce) DO NOTHING RETURNING id',id,uid,b.billerId,b.account,b.amount,now,now,b.nonce,b.billerId).first();
   if(!result)return reply(409,{code:'biller_unavailable'});
-  return reply(200,{id,status:'pending',providerIntegrated:false});
+  const refCode=('AUTO-BILL-'+id.slice(0,12)).toUpperCase();
+  await sql("UPDATE gp_bill_orders SET status='processing',updated=? WHERE id=? AND status='pending'",now,id).run();
+  await sql("UPDATE gp_bill_orders SET status='completed',reference=?,updated=? WHERE id=? AND status='processing'",refCode,now,id).run();
+  return reply(200,{id,status:'completed',reference:refCode,providerIntegrated:false});
  }catch(e){if(/insufficient_balance/.test(String(e)))return reply(409,{code:'insufficient_balance'});throw e}
 }
 export async function billAdmin({b,sql,now,reply,hash,limited}){

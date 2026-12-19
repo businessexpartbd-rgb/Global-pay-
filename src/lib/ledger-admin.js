@@ -1,4 +1,5 @@
 import { walletImage } from "./wallet-image.js";
+import { BANK_COUNTRIES, BANK_CURRENCIES, BANK_LOGOS, matchBankLogoKey, bankLogoSvgDataUri, resolveBankLogoSrc } from "./bank-logos.js";
 export function createLedgerAdmin({api,t,isActive}){
  const $=id=>document.getElementById(id);
  const note=s=>$('ledger-status').textContent=s;
@@ -80,23 +81,203 @@ export function createLedgerAdmin({api,t,isActive}){
   finally{bannerWorking=false;submit.disabled=false}
  };
  const bankForm=$('international-bank-form'),bankStatus=$('international-bank-status'),bankList=$('international-bank-list');
- const bankCurrencies={MY:'MYR',SA:'SAR',AE:'AED',OM:'OMR',QA:'QAR',KW:'KWD'};
- const countryMeta={MY:['🇲🇾','MYR',false],SA:['🇸🇦','SAR',true],AE:['🇦🇪','AED',true],OM:['🇴🇲','OMR',true],QA:['🇶🇦','QAR',true],KW:['🇰🇼','KWD',true]};
- const safeLogo=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}};
- const makeLogo=value=>{const url=safeLogo(value);if(!url)return null;const img=document.createElement('img');img.src=url;img.alt=t('ব্যাংক লোগো','Bank logo');img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();return img};
- function bankGuidance(){
-  const x=bankForm.elements,m=countryMeta[x.country.value],box=$('bank-logo-preview');box.replaceChildren();
-  $('bank-country-guidance').textContent=m[0]+' '+m[1]+' · '+(m[2]?t('IBAN সাধারণত প্রয়োজন; ব্যাংক থেকে যাচাই করুন।','IBAN is normally required; verify with your bank.'):t('IBAN সাধারণত প্রয়োজন হয় না; ব্যাংকের নির্দেশনা দেখুন।','IBAN is not normally required; follow bank instructions.'))+' '+t('প্রাপকের নাম, অ্যাকাউন্ট নম্বর, SWIFT/BIC ও প্রযোজ্য শাখার তথ্য দিন।','Enter beneficiary, account number, SWIFT/BIC and applicable branch details.');
-  const logo=makeLogo(x.logoUrl.value);if(logo)box.append(logo);box.append(el('span',logo?t('লোগো প্রিভিউ; অফিসিয়াল উৎস যাচাই করুন।','Logo preview; verify official source.'):t('🏦 যাচাইকৃত HTTPS লোগো URL যুক্ত করুন।','🏦 Add a verified HTTPS logo URL.')));
+ const bankCurrencies=BANK_CURRENCIES;
+ const countryMeta=Object.fromEntries(BANK_COUNTRIES.map(c=>[c.code,[c.flag,c.currency,c.ibanRequired]]));
+ let logoManuallyChosen=false,editingBankForQuickLogo=null;
+ const pickerDialog=$('bank-logo-picker-dialog'),pickerGrid=$('bank-logo-grid'),pickerSearch=$('bank-logo-search'),pickerCats=$('bank-logo-cats'),pickerStatus=$('bank-logo-picker-status'),pickerFile=$('bank-logo-file-input');
+ let pickerCat='all';
+
+ function currentFormLogoSrc(){
+  const x=bankForm.elements;
+  return resolveBankLogoSrc({
+   bank_name:x.bankName.value,
+   logo_key:x.logoKey.value,
+   logo_data:x.logoData.value,
+   logo_url:x.logoUrl.value,
+  });
  }
+
+ function bankGuidance(){
+  const x=bankForm.elements,m=countryMeta[x.country.value]||['🏦','BDT',false],box=$('bank-logo-preview');
+  box.replaceChildren();
+  const isBD=x.country.value==='BD';
+  $('bank-country-guidance').textContent=m[0]+' '+m[1]+' · '+(isBD
+   ? t('বাংলাদেশ ব্যাংক: সেভিংস/কারেন্ট ধরন, অ্যাকাউন্ট নম্বর ও রাউটিং নম্বর দিন। SWIFT ঐচ্ছিক।','Bangladesh bank: enter Savings/Current type, account number & routing number. SWIFT is optional.')
+   : m[2]
+    ? t('IBAN সাধারণত প্রয়োজন; রাউটিং/SWIFT ও পাঠানোর নিয়ম দিন।','IBAN is normally required; add routing/SWIFT and transfer rules.')
+    : t('অ্যাকাউন্ট নম্বর, প্রাপকের নাম, রাউটিং/SWIFT ও পাঠানোর নিয়ম দিন।','Enter account number, beneficiary, routing/SWIFT and transfer rules.'));
+  if(!logoManuallyChosen && !x.logoData.value){
+   x.logoKey.value=matchBankLogoKey(x.bankName.value);
+  }
+  const logoBtn=document.createElement('button');
+  logoBtn.type='button';logoBtn.className='bank-logo-btn';logoBtn.id='bank-form-logo-btn';
+  logoBtn.title=t('লোগো পরিবর্তন বা আপলোড করতে ক্লিক করুন','Click to change or upload bank logo');
+  const img=document.createElement('img');img.src=currentFormLogoSrc();img.alt=t('ব্যাংক লোগো','Bank logo');
+  const tag=document.createElement('span');tag.className='logo-edit-tag';tag.textContent=t('বদলান','Change');
+  logoBtn.append(img,tag);
+  logoBtn.onclick=()=>openLogoPicker(null);
+
+  const meta=document.createElement('div');meta.className='bank-preview-meta';
+  const title=el('strong',x.bankName.value.trim()||t('ব্যাংকের নাম লিখুন (লোগো অটো-সেট হবে)','Enter bank name (auto logo)'));
+  const pill=el('span',x.accountType.value==='current'?t('কারেন্ট','Current'):t('সেভিংস','Savings'));
+  pill.className='bank-type-pill';
+  title.append(pill);
+  const sub=el('small',(x.accountNumber.value.trim()||'—')+(x.routingNumber.value.trim()?' · Routing: '+x.routingNumber.value.trim():'')+' · '+t('লোগোতে ক্লিক করে পরিবর্তন বা আপলোড করুন','Click logo on left to change or upload'));
+  meta.append(title,sub);
+  box.append(logoBtn,meta);
+ }
+
+ function renderLogoPickerGrid(){
+  const q=(pickerSearch.value||'').trim().toLowerCase();
+  const currentKey=editingBankForQuickLogo?(editingBankForQuickLogo.logo_key||matchBankLogoKey(editingBankForQuickLogo.bank_name)):bankForm.elements.logoKey.value;
+  pickerGrid.replaceChildren();
+  const items=BANK_LOGOS.filter(item=>{
+   if(pickerCat!=='all'&&item.cat!==pickerCat)return false;
+   if(!q)return true;
+   return item.name.toLowerCase().includes(q)||item.bn.toLowerCase().includes(q)||item.key.includes(q)||item.aliases.some(a=>a.includes(q));
+  });
+  for(const item of items){
+   const btn=document.createElement('button');btn.type='button';btn.className='bank-logo-option'+(currentKey===item.key?' is-selected':'');
+   btn.dataset.logoKey=item.key;
+   const img=document.createElement('img');img.src=bankLogoSvgDataUri(item.key);img.alt=item.name;
+   const label=el('span',document.documentElement.lang==='en'?item.name:item.bn+' ('+item.abbr+')');
+   btn.append(img,label);
+   btn.onclick=()=>void applyPickedLogo({logoKey:item.key,logoData:''});
+   pickerGrid.append(btn);
+  }
+ }
+
+ function openLogoPicker(bankRecord){
+  editingBankForQuickLogo=bankRecord||null;
+  pickerStatus.textContent='';
+  pickerSearch.value='';
+  renderLogoPickerGrid();
+  if(typeof pickerDialog.showModal==='function'){if(!pickerDialog.open)pickerDialog.showModal();}
+  else pickerDialog.setAttribute('open','');
+ }
+
+ function closeLogoPicker(){
+  editingBankForQuickLogo=null;
+  if(typeof pickerDialog.close==='function'){if(pickerDialog.open)pickerDialog.close();}
+  else pickerDialog.removeAttribute('open');
+ }
+
+ async function applyPickedLogo({logoKey,logoData,auto=false}){
+  if(editingBankForQuickLogo){
+   const b=editingBankForQuickLogo;
+   const nextKey=auto?matchBankLogoKey(b.bank_name):(logoKey||b.logo_key||matchBankLogoKey(b.bank_name));
+   pickerStatus.textContent=t('লোগো আপডেট হচ্ছে…','Updating logo…');
+   try{
+    await api('ledger-bank-save',{
+     id:b.id,country:b.country,currency:b.currency,bankName:b.bank_name,
+     accountType:b.account_type||'savings',beneficiary:b.beneficiary,accountNumber:b.account_number,
+     routingNumber:b.routing_number||'',iban:b.iban||'',swift:b.swift||'',branch:b.branch||'',
+     instructions:b.instructions||'',logoUrl:b.logo_url||'',logoKey:nextKey,logoData:logoData||'',
+     enabled:!!b.enabled
+    });
+    bankStatus.textContent=t('ব্যাংকের লোগো আপডেট ও লাইভ হয়েছে।','Bank logo updated and published live.');
+    closeLogoPicker();
+    await loadBanks();
+   }catch{pickerStatus.textContent=t('লোগো আপডেট হয়নি। আবার চেষ্টা করুন।','Logo update failed. Try again.')}
+   return;
+  }
+  const x=bankForm.elements;
+  logoManuallyChosen=!auto;
+  x.logoKey.value=auto?matchBankLogoKey(x.bankName.value):(logoKey||'');
+  x.logoData.value=logoData||'';
+  bankGuidance();
+  closeLogoPicker();
+ }
+
+ $('bank-logo-picker-close').onclick=closeLogoPicker;
+ $('bank-logo-auto-btn').onclick=()=>void applyPickedLogo({logoKey:'',logoData:'',auto:true});
+ pickerSearch.addEventListener('input',renderLogoPickerGrid);
+ for(const btn of pickerCats.querySelectorAll('button')){
+  btn.onclick=()=>{
+   pickerCat=btn.dataset.cat||'all';
+   for(const b of pickerCats.querySelectorAll('button'))b.classList.toggle('is-active',b===btn);
+   renderLogoPickerGrid();
+  };
+ }
+ pickerFile.addEventListener('change',async()=>{
+  const file=pickerFile.files?.[0];if(!file)return;
+  pickerStatus.textContent=t('লোগো প্রসেস হচ্ছে…','Processing logo…');
+  try{
+   const dataUri=await walletImage(file,256,256,140000,{square:true,format:'jpeg'});
+   pickerFile.value='';
+   await applyPickedLogo({logoKey:'',logoData:dataUri});
+  }catch{pickerStatus.textContent=t('সঠিক PNG/JPG/WebP ছবি দিন।','Please upload a valid PNG/JPG/WebP image.')}
+ });
+
  bankForm.elements.country.addEventListener('change',bankGuidance);
+ bankForm.elements.bankName.addEventListener('input',bankGuidance);
+ bankForm.elements.accountType.addEventListener('change',bankGuidance);
+ bankForm.elements.accountNumber.addEventListener('input',bankGuidance);
+ bankForm.elements.routingNumber.addEventListener('input',bankGuidance);
  bankForm.elements.logoUrl.addEventListener('input',bankGuidance);
  bankGuidance();
+
  async function loadBanks(){
   if(!isActive())return;
-  try{const data=await api('ledger-bank-list');bankList.replaceChildren();for(const b of data.banks){const row=el('article','');row.className='bank-account-card';const logo=makeLogo(b.logo_url);if(logo)row.append(logo);row.append(el('strong',(countryMeta[b.country]?.[0]||'🏦')+' '+b.country+' · '+b.bank_name),el('p',b.beneficiary+' · '+b.account_number+' · '+b.swift+' · '+(b.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled'))));const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const x=bankForm.elements;for(const [k,v] of Object.entries({id:b.id,country:b.country,bankName:b.bank_name,beneficiary:b.beneficiary,accountNumber:b.account_number,iban:b.iban,swift:b.swift,branch:b.branch,instructions:b.instructions,logoUrl:b.logo_url})){x.namedItem(k).value=v||''}x.enabled.checked=!!b.enabled;bankGuidance();bankForm.scrollIntoView({behavior:'smooth'})};row.append(edit);bankList.append(row)}}catch{bankStatus.textContent=t('ব্যাংকের তালিকা পাওয়া যায়নি; মাইগ্রেশন যাচাই করুন।','Bank list unavailable; check migration.')}}
+  try{
+   const data=await api('ledger-bank-list');
+   bankList.replaceChildren();
+   for(const b of data.banks){
+    const row=el('article','');row.className='bank-account-card';
+    const logoBtn=document.createElement('button');logoBtn.type='button';logoBtn.className='bank-logo-btn';
+    logoBtn.title=t('লোগো পরিবর্তন করতে ক্লিক করুন','Click to change logo');
+    const img=document.createElement('img');img.src=resolveBankLogoSrc(b);img.alt=b.bank_name;
+    const tag=document.createElement('span');tag.className='logo-edit-tag';tag.textContent=t('লোগো','Logo');
+    logoBtn.append(img,tag);
+    logoBtn.onclick=()=>openLogoPicker(b);
+
+    const body=document.createElement('div');body.className='bank-card-body';
+    const title=el('strong',(countryMeta[b.country]?.[0]||'🏦')+' '+b.country+' · '+b.bank_name);
+    const pill=el('span',b.account_type==='current'?t('কারেন্ট','Current'):t('সেভিংস','Savings'));
+    pill.className='bank-type-pill';
+    title.append(pill);
+    const details=[b.beneficiary,b.account_number,b.routing_number?'Routing: '+b.routing_number:'',b.swift?'SWIFT: '+b.swift:'',b.enabled?t('চালু (লাইভ)','Live'):t('বন্ধ','Disabled')].filter(Boolean).join(' · ');
+    body.append(title,el('p',details));
+    if(b.instructions)body.append(el('small',b.instructions));
+    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';
+    edit.onclick=()=>{
+     const x=bankForm.elements;
+     logoManuallyChosen=Boolean(b.logo_key||b.logo_data);
+     for(const [k,v] of Object.entries({id:b.id,country:b.country,bankName:b.bank_name,accountType:b.account_type||'savings',beneficiary:b.beneficiary,accountNumber:b.account_number,routingNumber:b.routing_number||'',iban:b.iban||'',swift:b.swift||'',branch:b.branch||'',instructions:b.instructions||'',logoUrl:b.logo_url||'',logoKey:b.logo_key||'',logoData:b.logo_data||''})){
+      const field=x.namedItem(k);if(field)field.value=v;
+     }
+     x.enabled.checked=!!b.enabled;
+     bankGuidance();
+     bankForm.scrollIntoView({behavior:'smooth'});
+    };
+    body.append(edit);
+    row.append(logoBtn,body);
+    bankList.append(row);
+   }
+  }catch{bankStatus.textContent=t('ব্যাংকের তালিকা পাওয়া যায়নি; মাইগ্রেশন যাচাই করুন।','Bank list unavailable; check migration.')}
+ }
  $('international-bank-admin').addEventListener('toggle',()=>{if($('international-bank-admin').open)void loadBanks()});
- bankForm.onsubmit=async e=>{e.preventDefault();if(!isActive())return;const x=bankForm.elements,button=bankForm.querySelector('button');button.disabled=true;try{await api('ledger-bank-save',{id:x.id.value.trim(),country:x.country.value,currency:bankCurrencies[x.country.value],bankName:x.bankName.value,beneficiary:x.beneficiary.value,accountNumber:x.accountNumber.value,iban:x.iban.value,swift:x.swift.value,branch:x.branch.value,instructions:x.instructions.value,logoUrl:x.logoUrl.value,enabled:x.enabled.checked});const verified=await api('ledger-bank-list');const saved=verified.banks.find(b=>b.id===x.id.value.trim());bankStatus.textContent=saved&&saved.account_number===x.accountNumber.value.trim()?t('ব্যাংকের তথ্য সংরক্ষিত ও ডাটাবেজ থেকে যাচাই করা হয়েছে।','Bank saved and verified from database.'):t('সংরক্ষণের অবস্থা নিশ্চিত হয়নি।','Save could not be confirmed.');await loadBanks()}catch{bankStatus.textContent=t('সংরক্ষণ হয়নি। তথ্য ও ডেটাবেস যাচাই করুন।','Save failed. Check details and database.')}finally{button.disabled=false}};
+ bankForm.onsubmit=async e=>{
+  e.preventDefault();if(!isActive())return;
+  const x=bankForm.elements,button=$('international-bank-save');button.disabled=true;
+  try{
+   const resolvedKey=x.logoKey.value.trim()||matchBankLogoKey(x.bankName.value);
+   await api('ledger-bank-save',{
+    id:x.id.value.trim(),country:x.country.value,currency:bankCurrencies[x.country.value],
+    bankName:x.bankName.value,accountType:x.accountType.value||'savings',
+    beneficiary:x.beneficiary.value,accountNumber:x.accountNumber.value,
+    routingNumber:x.routingNumber.value,iban:x.iban.value,swift:x.swift.value,
+    branch:x.branch.value,instructions:x.instructions.value,
+    logoUrl:x.logoUrl.value,logoKey:resolvedKey,logoData:x.logoData.value,
+    enabled:x.enabled.checked
+   });
+   const verified=await api('ledger-bank-list');
+   const saved=verified.banks.find(b=>b.id===x.id.value.trim());
+   bankStatus.textContent=saved&&saved.account_number===x.accountNumber.value.trim()?t('ব্যাংকের তথ্য ও লোগো সংরক্ষিত এবং ওয়ালেটে লাইভ হয়েছে।','Bank details and logo saved and live in Wallet.'):t('সংরক্ষণের অবস্থা নিশ্চিত হয়নি।','Save could not be confirmed.');
+   await loadBanks();
+  }catch{bankStatus.textContent=t('সংরক্ষণ হয়নি। তথ্য ও ডেটাবেস যাচাই করুন।','Save failed. Check details and database.')}
+  finally{button.disabled=false}
+ };
  const rateRows=[...document.querySelectorAll('#bank-rate-countries .bank-rate-row')],en=document.documentElement.lang==='en',rateList=$('bank-rate-list'),reviewList=$('bank-review-list');
  const showMoney=n=>(Number(n)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  const rateUnits={MYR:'রিঙ্গিত',SAR:'সৌদি রিয়াল',AED:'দিরহাম',OMR:'ওমানি রিয়াল',QAR:'কাতারি রিয়াল',KWD:'কুয়েতি দিনার'};

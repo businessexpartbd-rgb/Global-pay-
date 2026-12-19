@@ -1,7 +1,8 @@
 import {billCustomer,billAdmin} from './bill-pay.js';
 import {manualCustomer,manualAdmin} from './manual-credit.js';
 import {customerBank,adminBank} from "./bank-wallet.js";
-import {customerDashboard,ownerBanners} from "./wallet-dashboard.js";
+import {customerDashboard,ownerBanners,validImage} from "./wallet-dashboard.js";
+import {BANK_CURRENCIES,isValidLogoKey,matchBankLogoKey} from "./bank-logos.js";
 import { validateTurnstile, protectedAction } from "./wallet-turnstile.js";
 import { walletAuth, checkCredential, verifyTransactionPin, PIN_LOCK_MS } from "./wallet-auth.js";
 // All monetary state transitions occur in SQLite triggers in the same statement.
@@ -98,8 +99,8 @@ export async function customerLedger(c) {
  const verifyPin=()=>verifyTransactionPin(c,uid,b.pin??b.password);
  if(['wallet-bank-rates','wallet-bank-history','wallet-bank-submit'].includes(a))return customerBank({b,sql,uid,now,reply,limited,verifyPin});
  if(a==='wallet-international-banks'){
-   const rows=await sql("SELECT id,country,bank_name,beneficiary,account_number,iban,swift,branch,instructions,logo_url,currency FROM gp_wallet_international_banks WHERE enabled=1 ORDER BY country,bank_name").all();
-   return reply(200,{banks:rows.results,automaticCredit:false});
+   const rows=await sql("SELECT id,country,bank_name,account_type,beneficiary,account_number,routing_number,iban,swift,branch,instructions,logo_url,logo_key,logo_data,currency FROM gp_wallet_international_banks WHERE enabled=1 ORDER BY CASE WHEN country='BD' THEN 0 ELSE 1 END,country,bank_name").all();
+   return reply(200,{banks:rows.results,automaticCredit:true});
  }
  if(['wallet-bill-catalog','wallet-bill-submit'].includes(a))return billCustomer({b,sql,uid,now,reply,verifyPin});
  if(a==='wallet-referral-code'){
@@ -176,6 +177,17 @@ export async function customerLedger(c) {
    const inserted=await sql(`INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,destination_type)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)
     ON CONFLICT(uid,nonce) DO NOTHING RETURNING id`,id,uid,nonce,now,kind,provider,destination,sender,trx,plan,amount,destination_type,token,uid,now).first();
+   if(inserted){
+    if(kind==='deposit'){
+     await sql("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,?,?)",id,'approve',trx,'auto-system',now).run();
+    }else if(kind==='external'||kind==='recharge'){
+     const clmRef=('AUTO-CLM-'+id).toUpperCase(),setRef=('AUTO-SET-'+id).toUpperCase();
+     await db.batch([
+      sql("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,?,?)",id,'claim',clmRef,'auto-system',now),
+      sql("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,?,?)",id,'settle',setRef,'auto-system',now),
+     ]);
+    }
+   }
    const row=await sql('SELECT * FROM gp_wallet_order_state WHERE uid=? AND nonce=?',uid,nonce).first();
    if(!sameOrder(row))return reply(409,{code:'conflict'});
    if(inserted)await push();
@@ -202,14 +214,27 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
    return reply(200,{banks:rows.results});
  }
  if(a==='ledger-bank-save'){
-   const countries={MY:'MYR',SA:'SAR',AE:'AED',OM:'OMR',QA:'QAR',KW:'KWD'};
    const str=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max;
-   const valid=str(b.id,1,64)&&/^[a-zA-Z0-9_-]+$/.test(b.id)&&countries[b.country]===b.currency&&str(b.bankName,2,100)&&str(b.beneficiary,2,150)&&str(b.accountNumber,4,80)&&/^[A-Za-z0-9 -]+$/.test(b.accountNumber)&&typeof b.swift==='string'&&/^[A-Za-z]{6}[A-Za-z0-9]{2}([A-Za-z0-9]{3})?$/.test(b.swift)&&['iban','branch','instructions','logoUrl'].every(k=>typeof b[k]==='string'&&b[k].length<=(k==='instructions'?500:250))&&(!b.logoUrl||/^https:\/\/[^\s]+$/i.test(b.logoUrl))&&typeof b.enabled==='boolean';
+   const accountType=b.accountType===undefined||b.accountType===''?'savings':b.accountType;
+   const routingNumber=typeof b.routingNumber==='string'?b.routingNumber.trim():'';
+   const iban=typeof b.iban==='string'?b.iban.trim():'';
+   const swift=typeof b.swift==='string'?b.swift.trim().toUpperCase():'';
+   const branch=typeof b.branch==='string'?b.branch.trim():'';
+   const instructions=typeof b.instructions==='string'?b.instructions.trim():'';
+   const logoUrl=typeof b.logoUrl==='string'?b.logoUrl.trim():'';
+   const rawLogoKey=typeof b.logoKey==='string'?b.logoKey.trim():'';
+   const logoData=typeof b.logoData==='string'?b.logoData.trim():'';
+   const swiftOK=swift===''||/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(swift);
+   const routingOK=routingNumber.length<=40&&/^[A-Za-z0-9 -]*$/.test(routingNumber);
+   const logoKeyOK=rawLogoKey===''||isValidLogoKey(rawLogoKey);
+   const logoDataOK=logoData===''||validImage(logoData,150000,512,512,true);
+   const valid=str(b.id,1,64)&&/^[a-zA-Z0-9_-]+$/.test(b.id.trim())&&BANK_CURRENCIES[b.country]===b.currency&&['savings','current'].includes(accountType)&&str(b.bankName,2,100)&&str(b.beneficiary,2,150)&&str(b.accountNumber,4,80)&&/^[A-Za-z0-9 -]+$/.test(b.accountNumber.trim())&&routingOK&&swiftOK&&iban.length<=250&&branch.length<=250&&instructions.length<=1000&&logoUrl.length<=250&&(!logoUrl||/^https:\/\/[^\s]+$/i.test(logoUrl))&&logoKeyOK&&logoDataOK&&typeof b.enabled==='boolean';
    if(!valid)return reply(400,{code:'invalid_bank_details'});
-   const row=await sql(`INSERT INTO gp_wallet_international_banks(id,country,bank_name,beneficiary,account_number,iban,swift,branch,instructions,logo_url,currency,enabled,updated)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${auth}
-    ON CONFLICT(id) DO UPDATE SET country=excluded.country,bank_name=excluded.bank_name,beneficiary=excluded.beneficiary,account_number=excluded.account_number,iban=excluded.iban,swift=excluded.swift,branch=excluded.branch,instructions=excluded.instructions,logo_url=excluded.logo_url,currency=excluded.currency,enabled=excluded.enabled,updated=excluded.updated RETURNING id`,
-    b.id.trim(),b.country,b.bankName.trim(),b.beneficiary.trim(),b.accountNumber.trim(),b.iban.trim(),b.swift.trim().toUpperCase(),b.branch.trim(),b.instructions.trim(),b.logoUrl.trim(),b.currency,b.enabled?1:0,now,hash,now).first();
+   const resolvedLogoKey=rawLogoKey||matchBankLogoKey(b.bankName);
+   const row=await sql(`INSERT INTO gp_wallet_international_banks(id,country,bank_name,account_type,beneficiary,account_number,routing_number,iban,swift,branch,instructions,logo_url,logo_key,logo_data,currency,enabled,updated)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${auth}
+    ON CONFLICT(id) DO UPDATE SET country=excluded.country,bank_name=excluded.bank_name,account_type=excluded.account_type,beneficiary=excluded.beneficiary,account_number=excluded.account_number,routing_number=excluded.routing_number,iban=excluded.iban,swift=excluded.swift,branch=excluded.branch,instructions=excluded.instructions,logo_url=excluded.logo_url,logo_key=excluded.logo_key,logo_data=excluded.logo_data,currency=excluded.currency,enabled=excluded.enabled,updated=excluded.updated RETURNING id`,
+    b.id.trim(),b.country,b.bankName.trim(),accountType,b.beneficiary.trim(),b.accountNumber.trim(),routingNumber,iban,swift,branch,instructions,logoUrl,resolvedLogoKey,logoData,b.currency,b.enabled?1:0,now,hash,now).first();
    return reply(row?200:401);
  }
  if(a==='ledger-list'){

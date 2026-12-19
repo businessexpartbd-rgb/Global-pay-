@@ -69,6 +69,7 @@ try {
    assert.match(html,/id="pin-lock-overlay"/);
    assert.match(html,/id="pin-change-form"/);
    assert.match(html,/id="hist-total-deposits"/);
+   assert.match(html,/class="gp-sensitive"/);
    assert.match(html,/rel="preconnect" href="https:\/\/challenges\.cloudflare\.com"/);
    assert.match(html,/data-password-toggle/);
    assert.match(html,/data-captcha-action="wallet-easy-signup"/);
