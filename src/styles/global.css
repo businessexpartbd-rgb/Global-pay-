@@ -429,3 +429,14 @@ img,svg,video{max-width:100%}
 .gp-install-steps li{display:flex;align-items:flex-start;gap:8px;margin:6px 0}
 .gp-install-step-ico{flex:0 0 28px;width:28px;height:28px;border-radius:8px;background:#fff0f6;border:1px solid #f1c9db;color:#a80b50;display:inline-grid;place-items:center;font-weight:800}
 .gp-install-dialog .gp-install-note{margin-top:12px}
+/* Store-style install buttons (Google Play + App Store) */
+.gp-store-buttons{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.gp-store-btn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:58px;padding:8px 18px;border-radius:12px;border:1.5px solid #3c3c3c;background:#0b0b0f;color:#fff;cursor:pointer;text-align:left;box-shadow:0 4px 14px #0000002e;transition:transform .15s,box-shadow .15s,background .15s}
+.gp-store-btn:hover{background:#1b1b22;transform:translateY(-1px);box-shadow:0 7px 18px #0000003d}
+.gp-store-btn:focus-visible{outline:3px solid #e2136e;outline-offset:3px}
+.gp-store-ico{width:32px;height:32px;flex:0 0 32px}
+.gp-store-text{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;min-width:118px}
+.gp-store-text small{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;opacity:.85;font-weight:600}
+.gp-store-text strong{font-size:21px;font-weight:700;letter-spacing:.2px;margin-top:2px}
+.gp-install-back{display:block;margin:12px auto 0;border:0;background:transparent;color:#a80b50;font-weight:700;font-size:14px;cursor:pointer;padding:6px 10px;border-radius:8px}
+.gp-install-back:hover{background:#fff0f6}

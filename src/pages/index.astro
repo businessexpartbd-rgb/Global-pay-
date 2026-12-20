@@ -346,16 +346,27 @@ mountSiteOfferSlider(document.getElementById("site-offer-slider"));
 <h2 id="gp-install-dialog-title">{l('Global Pay অ্যাপ ইনস্টল করুন','Install Global Pay App')}</h2>
 <div data-gp-install-mode="main">
 <p class="gp-install-sub">{l('এক ট্যাপেই অ্যাপ ইনস্টল হবে এবং ওয়েবসাইটও খোলা থাকবে।','The app installs in one tap and the website stays open.')}</p>
-<button type="button" class="button gp-install-primary" data-gp-install-confirm><Icon name="mobile"/>{l('অ্যাপ ইনস্টল করুন','Install App')}</button>
+<div class="gp-store-buttons">
+<button type="button" class="gp-store-btn gp-store-play" data-gp-install-play aria-label={l('Android · Google Play — অ্যাপ ইনস্টল করুন','Android · Google Play — install app')}>
+<svg class="gp-store-ico" viewBox="0 0 512 512" aria-hidden="true"><path fill="#00d2ff" d="M47 24C40 31 36 42 36 56v400c0 14 4 25 11 32l2 2 224-224v-5L49 22z"/><path fill="#00f076" d="M348 341l-75-75v-5l75-75 2 1 89 50c25 14 25 38 0 52l-89 51z"/><path fill="#ffce00" d="M350 340l-77-77L47 490c8 9 22 10 38 1l265-151"/><path fill="#ff3a44" d="M350 172L85 21C69 12 55 13 47 22l226 227z"/></svg>
+<span class="gp-store-text"><small>{l('ANDROID · GET IT ON','ANDROID · GET IT ON')}</small><strong>Google Play</strong></span>
+</button>
+<button type="button" class="gp-store-btn gp-store-apple" data-gp-install-apple aria-label={l('iPhone · App Store — হোম স্ক্রিনে যুক্ত করুন','iPhone · App Store — add to Home Screen')}>
+<svg class="gp-store-ico" viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+<span class="gp-store-text"><small>{l('iOS / iPHONE · Download on the','iOS / iPHONE · Download on the')}</small><strong>App Store</strong></span>
+</button>
+</div>
 </div>
 <div data-gp-install-mode="ios" hidden>
 <p>{l('iPhone / iPad-এ অ্যাপটি হোম স্ক্রিনে যুক্ত করতে:','To add the app to your Home Screen on iPhone / iPad:')}</p>
 <ol class="gp-install-steps"><li><span class="gp-install-step-ico" aria-hidden="true">↑</span>{l('Share (↑) আইকনে চাপুন।','Tap the Share (↑) icon.')}</li><li><span class="gp-install-step-ico" aria-hidden="true">＋</span>{l('“Add to Home Screen” / “হোম স্ক্রিনে যোগ করুন” নির্বাচন করে “Add” চাপুন।','Choose “Add to Home Screen”, then tap “Add”.')}</li></ol>
 <p class="gp-install-note">{l('Facebook বা Instagram-এর ভেতরের ব্রাউজারে থাকলে আগে মেনু (⋯) থেকে “Open in Safari” বেছে নিন।','If you are inside the Facebook or Instagram browser, first choose “Open in Safari” from the menu (⋯).')}</p>
+<button type="button" class="gp-install-back" data-gp-install-back>{l('← ফিরে যান','← Back')}</button>
 </div>
 <div data-gp-install-mode="fallback" hidden>
 <a class="button gp-install-primary" href="https://wallet.globalpay.agency/">{l('ওয়ালেট খুলুন','Open Wallet')}<Icon name="arrow"/></a>
 <p class="gp-install-note">{l('ইনস্টল করতে ব্রাউজারের মেনু খুলুন: ⋮ → Install app (অ্যাপ ইনস্টল করুন)।','To install, open your browser menu: ⋮ → Install app.')}</p>
+<button type="button" class="gp-install-back" data-gp-install-back>{l('← ফিরে যান','← Back')}</button>
 </div>
 <div data-gp-install-mode="installed" hidden>
 <p>{l('অ্যাপটি ইতিমধ্যে ইনস্টল করা আছে।','The app is already installed.')}</p>
