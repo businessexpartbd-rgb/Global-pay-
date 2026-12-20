@@ -1,4 +1,5 @@
 import {billCustomer,billAdmin} from './bill-pay.js';
+import {customerSupport,adminSupport} from './support-tickets.js';
 import {manualCustomer,manualAdmin} from './manual-credit.js';
 import {customerBank,adminBank} from "./bank-wallet.js";
 import {customerDashboard,ownerBanners,validImage} from "./wallet-dashboard.js";
@@ -7,7 +8,9 @@ import { validateTurnstile, protectedAction } from "./wallet-turnstile.js";
 import { walletAuth, checkCredential, verifyTransactionPin, PIN_LOCK_MS } from "./wallet-auth.js";
 // All monetary state transitions occur in SQLite triggers in the same statement.
 // No mutable client-side balances and no external transfer API.
-const channels = ['bkash','nagad','rocket'];
+const channels = ['bkash','nagad','rocket','upay'];
+const CHANNEL_ORDER_SQL = "CASE provider WHEN 'bkash' THEN 1 WHEN 'nagad' THEN 2 WHEN 'rocket' THEN 3 WHEN 'upay' THEN 4 ELSE 5 END";
+const PROVIDER_LABELS = { bkash: 'বিকাশ (bKash)', nagad: 'নগদ (Nagad)', rocket: 'রকেট (Rocket)', upay: 'উপায় (Upay)' };
 const networks = ['gp','robi','airtel','banglalink','teletalk'];
 const uuid = v => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
 const phone = (v, provider) => typeof v === 'string' && (provider==='rocket' ? /^01[3-9][0-9]{8,9}$/ : /^01[3-9][0-9]{8}$/).test(v);
@@ -132,6 +135,7 @@ export async function customerLedger(c) {
    referrals:listRows.results||[],
   });
  }
+ if(['wallet-support-list','wallet-support-send','wallet-support-ai-reply'].includes(a))return customerSupport({b,env,sql,db,uid,now,reply,limited});
  if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply});
  if(a==='wallet-state'){
    const [balance,reserved,orders,incoming,providers,pk]=await db.batch([
@@ -139,7 +143,7 @@ export async function customerLedger(c) {
      sql("SELECT coalesce(sum(amount+fee),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
      sql('SELECT id,kind,provider,destination,amount,fee,status,created FROM gp_wallet_order_state WHERE uid=? ORDER BY seq DESC LIMIT 50',uid),
      sql("SELECT o.id,o.amount,o.created FROM gp_wallet_orders o WHERE kind='internal' AND destination=? ORDER BY seq DESC LIMIT 50",uid),
-     sql("SELECT provider,destination,account_type FROM gp_wallet_channels WHERE enabled=1 AND account_type IN ('personal','agent') ORDER BY provider"),
+     sql("SELECT provider,destination,account_type,enabled FROM gp_wallet_channels ORDER BY "+CHANNEL_ORDER_SQL),
      sql('SELECT count(*) AS n FROM gp_wallet_passkeys WHERE uid=?',uid),
    ]);
    return reply(200,{
@@ -148,7 +152,8 @@ export async function customerLedger(c) {
      reserved:reserved.results[0].amount,
      orders:orders.results,
      incoming:incoming.results,
-     providers:providers.results,
+     providers:providers.results.filter(p=>p.enabled&&['personal','agent'].includes(p.account_type)&&p.destination),
+     allChannels:channels.map(code=>{const row=providers.results.find(p=>p.provider===code);return row?{provider:row.provider,destination:row.destination||'',account_type:row.account_type||'unclassified',enabled:!!row.enabled}:{provider:code,destination:'',account_type:'unclassified',enabled:false};}),
      pinIsSixDigit:Boolean(user.pin_is_six_digit),
      passkeyCount:Number(pk.results[0]?.n||0),
      pinLockMs:PIN_LOCK_MS,
@@ -224,6 +229,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  if(!mode(env))return reply(503,{code:'not_enabled'});
  if(await limited('wallet-owner:'+hash,120,60000))return reply(429);
  const a=b.action;
+ if(['ledger-support-list','ledger-support-thread','ledger-support-reply','ledger-support-handoff'].includes(a))return adminSupport({b,sql,db,now,reply,hash,limited});
  if(['ledger-bill-list','ledger-bill-biller','ledger-bill-review'].includes(a))return billAdmin({b,sql,now,reply,hash,limited});
  if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message','ledger-manual-balance'].includes(a))return manualAdmin({b,sql,now,reply,hash,limited});
  if(['ledger-bank-rates','ledger-bank-rate-save','ledger-bank-receipts','ledger-bank-review'].includes(a))return adminBank({b,sql,now,reply,hash,limited});
@@ -277,7 +283,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
    const [pending,all,channels,banks]=await db.batch([
      sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.status IN ('pending','processing') AND s.kind IN ('deposit','external','recharge') ORDER BY s.created DESC LIMIT 500"),
      sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid ORDER BY s.created DESC LIMIT 300"),
-     sql('SELECT * FROM gp_wallet_channels ORDER BY provider'),
+     sql('SELECT * FROM gp_wallet_channels ORDER BY '+CHANNEL_ORDER_SQL),
      sql('SELECT * FROM gp_wallet_international_banks WHERE deleted=0 ORDER BY country,bank_name')
    ]);
    const receipts=await sql("SELECT r.id,r.uid,r.bank_id,r.country,r.currency,r.amount_minor,r.bdt_paisa,r.transfer_ref,r.status,r.created,k.bank_name,p.name AS user_name,p.phone AS user_phone FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id LEFT JOIN gp_wallet_profiles p ON p.uid=r.uid ORDER BY r.created DESC LIMIT 300").all();
@@ -287,7 +293,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
    const before=Number.isSafeInteger(b.before)?b.before:Number.MAX_SAFE_INTEGER;
    const [orders,providers,audit,orderTotals,bankTotals,balTotals]=await db.batch([
       sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone, (SELECT reference FROM gp_wallet_actions WHERE order_id=s.id ORDER BY seq DESC LIMIT 1) AS review_ref FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE seq<? ORDER BY seq DESC LIMIT 50",before),
-      sql('SELECT * FROM gp_wallet_channels ORDER BY provider'),
+      sql('SELECT * FROM gp_wallet_channels ORDER BY '+CHANNEL_ORDER_SQL),
       sql('SELECT * FROM gp_wallet_audit ORDER BY seq DESC LIMIT 50'),
       sql(`SELECT
         coalesce(sum(CASE WHEN kind='deposit' AND status='completed' THEN amount ELSE 0 END),0) AS deposits,
@@ -336,7 +342,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  const givenRef=typeof b.reference==='string'?b.reference.trim().toUpperCase():'';
  if(givenRef&&!ref(givenRef))return reply(400);
  if(b.amount!==undefined&&!amountOK(b.amount))return reply(400);
- const target=await sql('SELECT id,trx,kind,amount FROM gp_wallet_orders WHERE id=?').bind(b.id).first();
+ const target=await sql('SELECT id,uid,trx,kind,provider,amount FROM gp_wallet_orders WHERE id=?').bind(b.id).first();
  if(!target)return reply(404);
  if(b.amount!==undefined&&b.amount!==target.amount)return reply(409,{code:'amount_mismatch'});
  let reference=givenRef;
@@ -349,6 +355,14 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
    const r=await sql(`INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created)
      SELECT id,?,?,?,? FROM gp_wallet_orders WHERE id=? AND amount=? AND (?<>'approve' OR trx=?) AND ${auth}
      RETURNING seq`,b.decision,reference,'owner',now,b.id,b.amount,b.decision,reference,hash,now).first();
+   if(r && target.kind==='deposit' && (b.decision==='approve'||b.decision==='reject')){
+     const taka=(Number(target.amount||0)/100).toFixed(2);
+     const prov=PROVIDER_LABELS[target.provider]||target.provider;
+     const nMsg=b.decision==='approve'
+       ?'আপনার '+prov+' অ্যাড মানি (৳'+taka+') অনুমোদিত হয়েছে এবং ওয়ালেটে যুক্ত হয়েছে। (TrxID: '+reference+')'
+       :'আপনার '+prov+' অ্যাড মানি অনুরোধ (৳'+taka+') বাতিল করা হয়েছে। প্রয়োজনে সাপোর্ট টিকিটে যোগাযোগ করুন।';
+     await sql('INSERT INTO gp_wallet_messages(id,uid,message,created) VALUES(?,?,?,?)',crypto.randomUUID(),target.uid,nMsg,now).run().catch(()=>{});
+   }
    return reply(r?200:409);
  }catch(e){return ledgerError(e,reply)}
 }

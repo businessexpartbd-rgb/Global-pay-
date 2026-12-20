@@ -244,13 +244,13 @@ Astro.response.headers.set(
 <form id="ledger-channel-form" method="post">
 <div id="channel-live-preview" class="admin-live-preview" aria-live="polite"></div>
         <label>{t('পেমেন্ট মাধ্যম', 'Payment provider')}
-          <select name="provider"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option></select>
+          <select name="provider"><option value="bkash">1. bKash (বিকাশ)</option><option value="nagad">2. Nagad (নগদ)</option><option value="rocket">3. Rocket (রকেট)</option><option value="upay">4. Upay (উপায়)</option></select>
         </label>
         <label>{t('অনুমোদিত পেমেন্ট নম্বর', 'Authorized payment number')}
-          <input name="destination" type="tel" inputmode="numeric" pattern="01[3-9][0-9]{8,9}" maxlength="12" autocomplete="off" required placeholder="01XXXXXXXXX"/>
+          <input name="destination" type="tel" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="01XXXXXXXXX (উপায় খালি রাখা যাবে)"/>
         </label>
         <label>{t('অ্যাকাউন্টের ধরন ও গ্রাহকের করণীয়', 'Account type and customer action')}
-          <select name="accountType" required>
+          <select name="accountType">
             <option value="" disabled selected>{t('ধরন নির্বাচন করুন', 'Choose type')}</option>
             <option value="personal">{t('Personal — Send Money', 'Personal — Send Money')}</option>
             <option value="agent">{t('Agent / Merchant — Cash Out / Payment', 'Agent / Merchant — Cash Out / Payment')}</option>
@@ -383,8 +383,32 @@ Astro.response.headers.set(
       <details><summary>{t('অডিট লগ', 'Audit log')}</summary><div id="ledger-audit"></div></details>
     </section>
 
-    <section>
-      <h2>{t('ডেমো অনুরোধ', 'Demo requests')}</h2>
+    <section id="admin-support-section">
+      <div class="arb-head">
+        <h2>{t('সাপোর্ট টিকিট (লাইভ অ্যাডমিন ও Gemini AI)', 'Support Tickets (Live Admin & Gemini AI)')}</h2>
+        <button type="button" id="admin-support-refresh">{t('রিফ্রেশ', 'Refresh')}</button>
+      </div>
+      <p class="small">{t('অ্যাডমিন রিপ্লাই দিলে ১৫ মিনিট Gemini AI বিরতিতে থাকবে। অ্যাডমিন না থাকলে ৫ সেকেন্ড পর Gemini AI নিজে থেকেই উত্তর দেবে।', 'Replying pauses Gemini AI for 15 min on that ticket. When Admin is away, Gemini AI auto-replies after 5s.')}</p>
+      <p id="admin-support-status" role="status"></p>
+      <div id="admin-support-list" class="admin-support-list"></div>
+      <div id="admin-support-thread-box" class="admin-support-thread-box" hidden>
+        <div class="arb-head">
+          <strong id="admin-support-thread-title"></strong>
+          <div class="admin-card-actions">
+            <button type="button" id="admin-support-handoff-ai">{t('Gemini AI চালু করুন', 'Resume Gemini AI')}</button>
+            <button type="button" id="admin-support-close-ticket">{t('টিকিট বন্ধ', 'Close ticket')}</button>
+          </div>
+        </div>
+        <div id="admin-support-messages" class="admin-support-messages"></div>
+        <form id="admin-support-reply-form" method="post">
+          <input name="message" maxlength="1500" required autocomplete="off" placeholder={t('গ্রাহককে সরাসরি উত্তর লিখুন…', 'Write direct reply to customer…')}/>
+          <button type="submit">{t('রিপ্লাই পাঠান', 'Send reply')}</button>
+        </form>
+      </div>
+    </section>
+
+    <section hidden>
+      <h2>{t('অতিরিক্ত অনুরোধ', 'Additional requests')}</h2>
       <label><input type="checkbox" id="waiting" checked/> {t('শুধু অপেক্ষমাণ', 'Pending only')}</label>
       <button id="latest">{t('সর্বশেষ', 'Latest')}</button>
       <div id="queue" aria-live="polite"></div>

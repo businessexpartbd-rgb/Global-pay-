@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 90" role="img" aria-label="Upay">
+  <rect width="220" height="90" rx="14" fill="#ffffff"/>
+  <g transform="translate(18,13)">
+    <circle cx="17" cy="12" r="7.5" fill="#FFD400"/>
+    <circle cx="51" cy="12" r="7.5" fill="#005BAA"/>
+    <path d="M10 26 v15 a24 24 0 0 0 24 24 v-12 a12 12 0 0 1 -12 -12 v-15 z" fill="#FFD400"/>
+    <path d="M58 26 v15 a24 24 0 0 1 -24 24 v-12 a12 12 0 0 0 12 -12 v-15 z" fill="#005BAA"/>
+  </g>
+  <text x="92" y="59" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif" font-size="38" font-weight="800" letter-spacing="-0.8" fill="#005BAA">upay</text>
+</svg>

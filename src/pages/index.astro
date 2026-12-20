@@ -84,7 +84,7 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 
 <header class="header">
   <div class="container nav-wrap">
-    <a class="brand" href={en?'/?lang=en':'/'}><img class="brand-logo" src="/images/global-pay-nav.svg?v=20261217" alt="" width="904" height="560" decoding="async"/><span>{site.brand}</span></a>
+    <a class="brand" href={en?'/?lang=en':'/'}><img class="brand-logo" src="/images/global-pay-nav.svg?v=20261217" loading="eager" fetchpriority="high" decoding="sync" alt="" width="904" height="560" decoding="async"/><span>{site.brand}</span></a>
     <nav id="navigation" aria-label={l('মূল মেনু','Main navigation')}>{site.nav.map(([id,bn,english])=><a href={'#'+id}>{l(bn,english)}</a>)}</nav>
     <div class="nav-actions"><a class="language" hreflang={en?'bn':'en'} aria-label={l('EN · English','বাংলা')} href={en?'/':'/?lang=en'} lang={en?'bn':'en'}><Icon name="globe"/>{en?'বাংলা':'EN'}</a><button type="button" class="button desktop-cta gp-install-cta" data-gp-install><Icon name="mobile"/>{l('অ্যাপ ইনস্টল করুন','Install App')}</button>
 <button type="button" class="button gp-install-cta gp-install-mobile" data-gp-install aria-label={l('অ্যাপ ইনস্টল করুন','Install App')}><Icon name="mobile"/><span>{l('ইনস্টল','Install')}</span></button><button class="icon-button menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false" aria-label={l('মেনু','Menu')}><Icon name="menu"/></button></div>

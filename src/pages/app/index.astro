@@ -35,24 +35,24 @@ if(env.GP_WALLET_MODE==='manual'){
  }
 }
 const services=[
- ['send','টাকা পাঠান','Send Money','নমুনা নম্বর দিন। শুধু শেষ চার অঙ্ক জমা হবে।','Use a test number. Only the last four digits are submitted.'],
- ['mobile','মোবাইল রিচার্জ','Mobile Recharge','নমুনা নম্বর দিন। শুধু শেষ চার অঙ্ক জমা হবে।','Use a test number. Only the last four digits are submitted.'],
- ['withdraw','ক্যাশ আউট','Cash Out','ডেমো উত্তোলনের পরিমাণ দিন।','Enter a demo withdrawal amount.'],
- ['payment','পেমেন্ট','Payment','দোকানে পেমেন্টের নমুনা দেখুন।','Preview a payment at a sample shop.'],
- ['deposit','অ্যাড মানি','Add Money','ওয়ালেটে যোগ করার ডেমো পরিমাণ দিন।','Enter a demo top-up amount.'],
- ['bill','বিল পে','Pay Bill','বিদ্যুৎ বিলের নমুনা দেখুন।','Preview an electricity bill payment.'],
- ['savings','সঞ্চয়','Savings','সঞ্চয় সেবা এখনো চালু হয়নি।','Savings is not available yet.'],
- ['bank','ঋণ','Loans','লেনদেনভিত্তিক ঋণযোগ্যতা ও বিশেষ ঋণের শর্তাবলি দেখুন।','View transaction-based eligibility and special loan requirements.'],
- ['wallet','ওয়ালেট','Wallet','এটি একটি ডেমো ব্যালেন্স।','This is a demo balance.'],
- ['shield','বীমা','Insurance','বীমা সেবা এখনো চালু হয়নি।','Insurance is not available yet.'],
- ['users','রেফারেল','Referral','একটি ডেমো রেফারেল রেকর্ড করুন।','Record a sample referral.'],
- ['history','হিসাব','History','এই ট্যাবের সর্বশেষ ৩০টি ডেমো কার্যক্রম।','Last 30 demo activities in this tab.'],
- ['game','গেম জোন','Game zone','চারটি বিনামূল্যের অনুশীলন গেম খেলুন। GP Coins এখনো চালু হয়নি।','Play four free practice games. GP Coins are not yet available.'],
- ['book','শিক্ষা','Learning','আপনার পিন বা ওটিপি কারও সঙ্গে শেয়ার করবেন না।','Never share your PIN or one-time codes.'],
- ['building','হোটেল','Hotels','হোটেল বুকিং এখনো চালু হয়নি।','Hotel booking is not available yet.'],
- ['plane','ট্রাভেল','Travel','ভ্রমণ সেবা এখনো চালু হয়নি।','Travel services are not available yet.'],
- ['gift','অফার','Offers','এখন কোনো সক্রিয় অফার নেই। নতুন অফার এখানে দেখা যাবে।','No active offers. New offers will appear here.'],
- ['profile','প্রোফাইল','Profile','ডেমো অতিথি হিসেবে শুরু করুন। কোনো ব্যক্তিগত তথ্য লাগবে না।','Start as a demo guest. No personal details needed.']
+ ['send','টাকা পাঠান','Send Money','আপনার Global Pay ওয়ালেট থেকে ০% চার্জে দ্রুত টাকা পাঠান।','Send money instantly with 0% fee from your Global Pay wallet.'],
+ ['mobile','মোবাইল রিচার্জ','Mobile Recharge','বাংলাদেশের সব অপারেটরে দ্রুত মোবাইল রিচার্জ করুন।','Fast mobile recharge across all Bangladeshi operators.'],
+ ['withdraw','ক্যাশ আউট','Cash Out','বিকাশ, নগদ, রকেট বা উপায়ে ৫% চার্জে ক্যাশ আউট করুন।','Cash out to bKash, Nagad, Rocket or Upay with 5% fee.'],
+ ['payment','পেমেন্ট','Payment','QR স্ক্যান বা মার্চেন্ট নম্বরে সহজ পেমেন্ট করুন।','Pay easily via QR scan or merchant number.'],
+ ['deposit','অ্যাড মানি','Add Money','বিকাশ, নগদ, রকেট, উপায় বা ব্যাংক ট্রান্সফারে ওয়ালেটে টাকা যুক্ত করুন।','Add money to your wallet via bKash, Nagad, Rocket, Upay or Bank Transfer.'],
+ ['bill','বিল পে','Pay Bill','বিদ্যুৎ, গ্যাস, পানি ও ইন্টারনেট বিল পরিশোধের অনুরোধ দিন।','Submit electricity, gas, water and internet bill payments.'],
+ ['savings','সঞ্চয় (আপকামিং)','Savings (Upcoming)','আপকামিং (বেটা): আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','Upcoming (Beta): We are actively working on this update; you will be notified soon.'],
+ ['bank','ঋণ (আপকামিং)','Loans (Upcoming)','আপকামিং (বেটা): আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','Upcoming (Beta): We are actively working on this update; you will be notified soon.'],
+ ['wallet','ওয়ালেট','Wallet','আপনার যাচাইকৃত Global Pay ওয়ালেট ব্যালেন্স দেখুন।','View your verified Global Pay wallet balance.'],
+ ['shield','বীমা (আপকামিং)','Insurance (Upcoming)','আপকামিং (বেটা): আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','Upcoming (Beta): We are actively working on this update; you will be notified soon.'],
+ ['users','রেফারেল','Referral','রেফারাল লিংক থেকে অ্যাকাউন্ট খুললে ১০% ইনস্ট্যান্ট ক্যাশব্যাক (শর্ত প্রযোজ্য)।','10% instant cashback when opening an account via referral link (terms apply).'],
+ ['history','হিসাব','History','আপনার যাচাইকৃত লেনদেনের পূর্ণাঙ্গ হিসাব।','Complete history of your verified transactions.'],
+ ['game','গেম জোন (আপকামিং)','Game zone (Upcoming)','আপকামিং (বেটা): আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','Upcoming (Beta): We are actively working on this update; you will be notified soon.'],
+ ['book','শিক্ষা','Learning','আপনার ৬ সংখ্যার পিন বা ওটিপি কখনো কারও সঙ্গে শেয়ার করবেন না।','Never share your 6-digit PIN or OTP with anyone.'],
+ ['building','হোটেল (আপকামিং)','Hotels (Upcoming)','আপকামিং (বেটা): আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','Upcoming (Beta): We are actively working on this update; you will be notified soon.'],
+ ['plane','ট্রাভেল (আপকামিং)','Travel (Upcoming)','আপকামিং (বেটা): আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','Upcoming (Beta): We are actively working on this update; you will be notified soon.'],
+ ['gift','অফার','Offers','প্রথম ডিপোজিটে ইনস্ট্যান্ট বোনাস, ৩০-৫০% সাপ্তাহিক অ্যাড মানি বোনাস ও রেফারেলে ১০% ইনস্ট্যান্ট ক্যাশব্যাক।','First deposit Instant Bonus, 30-50% weekly Add Money bonus & 10% referral instant cashback.'],
+ ['profile','প্রোফাইল','Profile','আপনার Global Pay ওয়ালেট অ্যাকাউন্টে লগইন বা প্রোফাইল দেখুন।','Sign in or manage your Global Pay wallet profile.']
 ].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:({send:'walletSend',mobile:'walletMobile',withdraw:'walletCash',payment:'walletBag',deposit:'walletAdd',bill:'walletBill',savings:'walletSavings',bank:'walletLater'} as Record<string,string>)[id]||id}))
 // Home service grid: the first 8 tiles are always visible; the rest appear under "আরও দেখুন".
 // Row 1: add money, send money, cash out, international transfer. Row 2: mobile recharge, bill pay, payment, loans.
@@ -106,7 +106,7 @@ const slides=[
 <div class="wallet-home-person"><h1 id="home-customer-name" title={t('অ্যাকাউন্টের নাম','Account name')}>{homeCustomerName||t('অতিথি','Guest')}</h1>
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
 <a class="home-search-launch" href={en?'/app/search/?lang=en':'/app/search/'} aria-label={t('সার্চ','Search')}><Icon name="search"/></a>
-<button class="wallet-company-menu" id="wallet-menu-open" aria-label={t('গ্লোবাল পে মেনু খুলুন','Open Global Pay menu')} aria-controls="wallet-side-menu" aria-expanded="false"><img src="/images/global-pay-nav.svg" alt="Global Pay"/><span class="wallet-menu-bars" aria-hidden="true"><b></b><b></b><b></b></span></button>
+<button class="wallet-company-menu" id="wallet-menu-open" aria-label={t('গ্লোবাল পে মেনু খুলুন','Open Global Pay menu')} aria-controls="wallet-side-menu" aria-expanded="false"><img src="/images/global-pay-nav.svg" loading="eager" fetchpriority="high" decoding="sync" alt="Global Pay"/><span class="wallet-menu-bars" aria-hidden="true"><b></b><b></b><b></b></span></button>
 </header>
 <div class="wallet-menu-backdrop" id="wallet-menu-backdrop" hidden></div>
 <aside class="wallet-side-menu" id="wallet-side-menu" role="dialog" aria-modal="true" aria-labelledby="wallet-side-title" aria-hidden="true" inert>
@@ -167,7 +167,7 @@ const slides=[
 <form id="demo"><label>{t('পরিমাণ (৳)','Amount (৳)')}<input id="value" required type="number" min="1" max="100000" inputmode="numeric" value="100"/></label>
 <button id="simulate"></button></form>
 <p id="result" role="status"></p>
-<small id="demo-note" hidden={env.GP_WALLET_MODE==='manual'}>{t('এই অংশের নমুনা কার্যক্রমে প্রকৃত অর্থ স্থানান্তর হয় না।','Sample actions in this section do not transfer funds.')}</small>
+<small id="demo-note" hidden></small>
 <section id="loan-terms" hidden aria-label={t('ঋণের শর্তাবলি','Loan terms')}>
 <h3>{t('ঋণের ধরন ও যোগ্যতা','Loan types and eligibility')}</h3>
 <p>{t('লেনদেনভিত্তিক: কমপক্ষে তিনটি সফল লেনদেনে মোট ১০,০০০ টাকা হলে লেনদেনের ২০% পর্যন্ত সম্ভাব্য ঋণসীমা। মেয়াদ তিন মাস। যোগ্যতা ঋণ অনুমোদনের নিশ্চয়তা নয়।','Transaction-based: at least three completed transactions totalling BDT 10,000 may qualify for a limit of up to 20% of transaction volume, with a three-month term. Eligibility is not approval.')}</p>

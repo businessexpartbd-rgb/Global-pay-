@@ -19,11 +19,11 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <body class="wallet-booting" data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 <header id="wallet-public-header"><a href={en?'/app/?lang=en':'/app/'}><img src="/images/global-pay-nav.svg" width="48" height="48" alt="Global Pay"/> Global Pay</a><a href="#auth" id="guest-profile-link" aria-label={t('অতিথি — লগইন করুন','Guest — sign in')}><img src="/images/customer-avatar.svg" alt="" width="28" height="28"/><span>{t('অতিথি','Guest')}</span></a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a></header>
 <main>
-<div id="wallet-loading" role="status" aria-live="polite"><img src="/images/global-pay-nav.svg" alt="" width="52" height="52"/><strong>Global Pay</strong></div>
+<div id="wallet-loading" hidden aria-hidden="true"></div>
 <h1 id="wallet-public-title">{t('আমার ওয়ালেট','My wallet')}</h1>
 <p id="wallet-message" role="status" aria-live="polite"></p>
 <section id="auth" class="auth-card" hidden>
-<div class="auth-heading"><img src="/images/global-pay-nav.svg" width="62" height="62" alt="Global Pay"/><h2>{t('স্বাগতম','Welcome to Global Pay')}</h2></div>
+<div class="auth-heading"><img src="/images/global-pay-nav.svg" width="62" height="62" alt="Global Pay" loading="eager" fetchpriority="high" decoding="sync"/><h2>{t('স্বাগতম','Welcome to Global Pay')}</h2></div>
 <div class="auth-tabs" role="group" aria-label={t('অ্যাকাউন্ট','Account')}><button id="sign-in-tab" type="button" aria-pressed="true">{t('সাইন ইন','Sign in')}</button><button id="sign-up-tab" type="button" aria-pressed="false">{t('সাইন আপ','Sign up')}</button></div>
 <form id="login"><label>{t('মোবাইল নম্বর','Mobile number')}<input name="phone" type="tel" autocomplete="username" inputmode="tel" maxlength="14" placeholder="01XXXXXXXXX" required/></label>
 <PasswordField id="wallet-password-1" label={t('৬ সংখ্যার পিন','6-digit PIN')} name="password" autocomplete="current-password" flexible={true} en={en}/>
@@ -89,6 +89,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
    <div class="dash-balance"><button id="balance-toggle" aria-pressed="false" type="button" aria-label={t('ব্যালেন্স দেখুন','Show balance')}><span class="balance-eye" aria-hidden="true">৳</span><strong id="available" aria-live="polite">{t('ব্যালেন্স দেখুন','Show balance')}</strong></button></div>
   </div>
   <a class="dash-language" href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a>
+  <button class="dash-support-btn" id="open-wallet-support" type="button" aria-label={t('সাপোর্ট টিকিট','Support Ticket')}>{t('সাপোর্ট','Support')}</button>
   <button class="dash-refresh" id="refresh-wallet" type="button" aria-label={t('হালনাগাদ','Refresh')}><Icon name="history"/></button>
  </div>
 </div>
@@ -105,8 +106,8 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button id="open-loan-tile" type="button"><span class="service-symbol"><Icon name="bank"/></span><span>{t('ঋণ','Loans')}</span></button>
 </div>
 <details class="dash-more"><summary class="unified-home-more-btn">{t('আরও দেখুন','See more')}</summary><div class="choices disabled-services" style="margin-top:8px">
-<div><span class="service-symbol"><Icon name="savings"/></span><span>{t('সঞ্চয়','Savings')}</span><small>{t('শীঘ্রই আসছে','Coming soon')}</small></div>
-<div><span class="service-symbol"><Icon name="shield"/></span><span>{t('বীমা','Insurance')}</span><small>{t('শীঘ্রই আসছে','Coming soon')}</small></div>
+<div class="gp-upcoming-tile" title={t('আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','We are actively working on this update; you will be notified soon.')}><span class="gp-upcoming-badge">{t('আপকামিং','Upcoming')}</span><span class="service-symbol"><Icon name="savings"/></span><span>{t('সঞ্চয়','Savings')}</span><small>{t('আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','We are actively working on this update.')}</small></div>
+<div class="gp-upcoming-tile" title={t('আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','We are actively working on this update; you will be notified soon.')}><span class="gp-upcoming-badge">{t('আপকামিং','Upcoming')}</span><span class="service-symbol"><Icon name="shield"/></span><span>{t('বীমা','Insurance')}</span><small>{t('আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','We are actively working on this update.')}</small></div>
 <div><span class="service-symbol"><Icon name="users"/></span><span>{t('রেফারেল','Referral')}</span><small>{t('অফার ট্যাবে','In Offers')}</small></div>
 <div><span class="service-symbol"><Icon name="history"/></span><span>{t('হিসাব','History')}</span><small>{t('নিচের ট্যাবে','Bottom tab')}</small></div>
 </div></details>
@@ -134,6 +135,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 </div>
 <p id="international-transfer-status" role="status"></p>
 <h3>{t('আন্তর্জাতিক ট্রান্সফারের ইতিহাস','International transfer history')}</h3><div id="international-transfer-history"></div>
+<button type="button" class="gp-tc-inline-btn" data-open-terms>{t('বেটা মোড ও শর্তাবলি: ব্যাংক ট্রান্সফার অ্যাডমিন অনুমোদনের পর যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: Bank transfers require Admin approval. Tap for full Terms & Conditions ↗')}</button>
 <button id="international-close" type="button">{t('বন্ধ করুন','Close')}</button>
 </section>
 <section id="bill-pay-section" hidden style="padding:16px;border:1px solid #ddd;border-radius:14px;margin:12px 0">
@@ -159,8 +161,27 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 </section>
 <form id="order" hidden>
 <h2 id="order-title"></h2>
+<div id="mfs-picker-panel" class="gp-mfs-picker" hidden>
+  <div class="gp-mfs-grid" id="mfs-logo-grid" role="group" aria-label={t('মোবাইল ব্যাংকিং মাধ্যম','Mobile Banking Providers')}>
+    <button type="button" class="gp-mfs-card" data-mfs-pick="bkash" aria-pressed="false"><img src="/images/bkash.svg" alt="bKash" width="76" height="40" loading="eager" decoding="sync"/><span>{t('বিকাশ','bKash')}</span></button>
+    <button type="button" class="gp-mfs-card" data-mfs-pick="nagad" aria-pressed="false"><img src="/images/nagad.png" alt="Nagad" width="76" height="40" loading="eager" decoding="sync"/><span>{t('নগদ','Nagad')}</span></button>
+    <button type="button" class="gp-mfs-card" data-mfs-pick="rocket" aria-pressed="false"><img src="/images/rocket.svg" alt="Rocket" width="76" height="40" loading="eager" decoding="sync"/><span>{t('রকেট','Rocket')}</span></button>
+    <button type="button" class="gp-mfs-card" data-mfs-pick="upay" aria-pressed="false"><img src="/images/upay.svg" alt="Upay" width="76" height="40" loading="eager" decoding="sync"/><span>{t('উপায়','Upay')}</span></button>
+  </div>
+  <p class="gp-mfs-hint">{t('টাকা ওয়ালেটে যুক্ত করতে ট্যাপ করুন','Tap to add money to your wallet')}</p>
+  <div class="gp-mfs-bank-switch">
+    <button type="button" id="open-bank-from-deposit" class="gp-bank-switch-btn"><Icon name="bank"/> <span>{t('ব্যাংক ট্রান্সফারে অ্যাড মানি করুন','Add Money via Bank Transfer')}</span></button>
+  </div>
+  <p id="mfs-empty-notice" class="gp-mfs-empty-notice" hidden role="status"></p>
+</div>
 <div id="provider-box"><label>{t('মাধ্যম','Provider')}<select id="provider" name="provider"></select></label><div id="provider-logo"></div><p id="provider-type" class="small" hidden></p></div>
-<div id="deposit-box" hidden><label>{t('পেমেন্ট নম্বর','Payment number')}<input id="payment-number" readonly/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button><p class="anti-fake-notice">{t('প্রদর্শিত নম্বরে টাকা পাঠিয়ে আপনার প্রেরক নম্বর ও পরিমাণ দিন। অ্যাডমিন যাচাই ও অনুমোদন সম্পন্ন হলেই ব্যালেন্সে টাকা যোগ হবে — কোনো ভুয়া তথ্য গ্রহণযোগ্য নয়।','Send money to the displayed number and enter your sender number and amount. Balance is credited ONLY after Admin verification — fake entries are never accepted.')}</p><label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" placeholder="01XXXXXXXXX"/></label><label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেটের ট্রানজেকশন আইডি','bKash/Nagad/Rocket transaction ID')}/></label></div>
+<div id="deposit-box" hidden>
+  <div class="gp-pay-num-row"><label>{t('পেমেন্ট নম্বর','Payment number')}<input id="payment-number" readonly/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button></div>
+  <p class="anti-fake-notice">{t('বেটা মোডে অ্যাড মানি অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, Add Money requests are credited after Admin verification & approval, and you will receive an in-wallet notification.')}</p>
+  <label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" placeholder="01XXXXXXXXX"/></label>
+  <label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেট/উপায় ট্রানজেকশন আইডি','bKash/Nagad/Rocket/Upay transaction ID')}/></label>
+  <button type="button" class="gp-tc-inline-btn" data-open-terms>{t('বেটা মোড ও শর্তাবলি: অ্যাডমিন অনুমোদনের পর টাকা যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: Admin approval required. Tap for full Terms & Conditions ↗')}</button>
+</div>
 <label id="destination-box"><span id="destination-label"></span><input name="destination" maxlength="36" autocomplete="off"/></label>
 <label id="plan-box" hidden>{t('সংযোগ','Connection')}<select name="plan"><option value="prepaid">{t('প্রিপেইড','Prepaid')}</option><option value="postpaid">{t('পোস্টপেইড','Postpaid')}</option></select></label>
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step="0.01" inputmode="decimal" required/></label>
@@ -239,20 +260,64 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
     <p id="pin-lock-user" class="pin-lock-user"></p>
     <p class="small pin-lock-sub">{t('নিরাপত্তার জন্য ৫ মিনিট নিষ্ক্রিয় থাকায় ওয়ালেট লক হয়েছে। আপনার ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Locked after 5 minutes of inactivity for your security. Enter your 6-digit PIN to unlock.')}</p>
     <form id="pin-unlock-form">
-      <WalletPinBoxes id="pin-unlock-input" label={t('৬ সংখ্যার পিন দিন','Enter 6-digit PIN')} name="pin" en={en} biometricButtonId="pin-lock-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন','Unlock with Fingerprint')}/>
+      <WalletPinBoxes id="pin-unlock-input" label={t('৬ সংখ্যার পিন দিন (৬ষ্ঠ সংখ্যা দিলেই আনলক হবে)','Enter 6-digit PIN (auto-unlocks on 6th digit)')} name="pin" en={en} autoSubmit={true} biometricButtonId="pin-lock-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন','Unlock with Fingerprint')}/>
       <div id="pin-upgrade-fields" hidden>
         <p class="small">{t('এখন থেকে সব লেনদেনের জন্য ৬ সংখ্যার শুধু নাম্বার পিন সেট করুন:','Set your 6-digit numeric PIN for all future transactions:')}</p>
         <PasswordField id="pin-upgrade-new" label={t('নতুন ৬ সংখ্যার পিন','New 6-digit PIN')} name="newPin" autocomplete="new-password" pin={true} en={en}/>
         <PasswordField id="pin-upgrade-confirm" label={t('নতুন পিন আবার লিখুন','Confirm new PIN')} name="confirmPin" autocomplete="new-password" pin={true} en={en}/>
       </div>
       <p id="pin-lock-error" class="pin-lock-error" role="status" aria-live="polite"></p>
-      <button type="submit" id="pin-unlock-submit" class="auth-primary">{t('আনলক করুন','Unlock wallet')}</button>
+      
       <button type="button" id="pin-lock-logout" class="auth-link">{t('অ্যাকাউন্ট পরিবর্তন / লগআউট','Switch account / Sign out')}</button>
     </form>
   </div>
 </section>
 </main>
 <script src="../../lib/ledger-ui.js"></script>
+
+<dialog id="gp-terms-dialog" class="gp-modal-sheet" aria-labelledby="gp-terms-title">
+  <div class="gp-modal-head">
+    <h2 id="gp-terms-title">{t('Global Pay ট্রান্স অ্যান্ড কন্ডিশন','Global Pay Terms & Conditions')}</h2>
+    <button type="button" id="gp-terms-close" class="gp-modal-x" aria-label={t('বন্ধ করুন','Close')}>✕</button>
+  </div>
+  <div class="gp-modal-body gp-terms-body">
+    <p class="gp-terms-regulatory"><strong>{t('বাংলাদেশ ব্যাংকের নিয়ন্ত্রক কাঠামোর আওতাধীন ডিজিটাল আর্থিক সেবাগুলোকে এক প্ল্যাটফর্মে আনার লক্ষ্যে Global Pay।','Global Pay aims to bring digital financial services under the Bangladesh Bank regulatory framework into one platform.')}</strong></p>
+    <h3>{t('১. বেটা মোড ও অ্যাডমিন অনুমোদন','1. Beta Mode & Admin Approval')}</h3>
+    <p>{t('Global Pay বর্তমানে বেটা মোডে পরিচালিত হচ্ছে। প্রতিটি মোবাইল ব্যাংকিং (বিকাশ, নগদ, রকেট, উপায়) ও ব্যাংক ট্রান্সফার অ্যাড মানি অনুরোধ অ্যাডমিন প্যানেলে প্রকৃত লেনদেন যাচাইয়ের পর অনুমোদন করা হয়। অনুমোদন সম্পন্ন হলে আপনার ওয়ালেটে ব্যালেন্স যুক্ত হবে এবং তাৎক্ষণিক নোটিফিকেশন পাবেন।','Global Pay is currently in Beta mode. Every Mobile Banking (bKash, Nagad, Rocket, Upay) and Bank Transfer Add Money request is verified and approved in the Admin Panel. Upon approval, balance is credited and you receive an in-wallet notification.')}</p>
+    <h3>{t('২. ফি, ইন্টারেস্ট ও বোনাস নীতিমালা','2. Fees, Interest & Bonus Policy')}</h3>
+    <ul>
+      <li>{t('সেন্ড মানি ও QR পেমেন্ট: ০% চার্জ ও ০% ইন্টারেস্ট (সম্পূর্ণ ফ্রি)।','Send Money & QR Pay: 0% fee & 0% interest (free).')}</li>
+      <li>{t('অ্যাড মানি: ০% ইন্টারেস্ট; অ্যাড মানি ও ক্যাশ আউট এজেন্টে ৫% চার্জ প্রযোজ্য।','Add Money: 0% interest; 5% applies at Agent / Cash Out.')}</li>
+      <li>{t('প্রথম ডিপোজিট: প্রথম ডিপোজিটে ইনস্ট্যান্ট বোনাস (শর্ত প্রযোজ্য)।','First Deposit: Instant Bonus on first deposit (terms apply).')}</li>
+      <li>{t('অ্যাড মানি সাপ্তাহিক বোনাস: ৩০-৫০% সাপ্তাহিক বোনাস (ক্যাম্পেইন শর্ত প্রযোজ্য)।','Add Money Weekly Bonus: 30%–50% weekly bonus (terms apply).')}</li>
+      <li>{t('রেফারাল বোনাস: রেফারাল লিংক থেকে নতুন অ্যাকাউন্ট খুললে ১০% ইনস্ট্যান্ট ক্যাশব্যাক (শর্ত প্রযোজ্য)।','Referral Bonus: 10% instant cashback when opening a new account via a referral link (terms apply).')}</li>
+    </ul>
+    <h3>{t('৩. আপকামিং ও বেটা সেবা','3. Upcoming & Beta Services')}</h3>
+    <p>{t('বীমা, সঞ্চয়, ঋণ ও অন্যান্য আপকামিং সেবা: আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন। Google Play Store ও Apple App Store-এ অ্যাপ প্রকাশের প্রসেসিং চলছে।','Insurance, Savings, Loans & other upcoming services: We are actively working on these updates; you will be notified soon. Google Play Store and Apple App Store publishing is currently in progress.')}</p>
+    <h3>{t('৪. নিরাপত্তা ও গোপনীয়তা','4. Security & Privacy')}</h3>
+    <p>{t('আপনার ৬ সংখ্যার পিন বা OTP কখনো কারো সাথে শেয়ার করবেন না। ভুয়া TrxID বা অসত্য তথ্য জমা দিলে অনুরোধ বাতিল বলে গণ্য হবে।','Never share your 6-digit PIN or OTP with anyone. Fake TrxIDs or false submissions will be rejected.')}</p>
+  </div>
+  <div class="gp-modal-foot">
+    <button type="button" id="gp-terms-ok" class="auth-primary">{t('বুঝেছি','Got it')}</button>
+  </div>
+</dialog>
+
+<dialog id="wallet-support-dialog" class="gp-modal-sheet gp-support-sheet" aria-labelledby="wallet-support-title">
+  <div class="gp-modal-head">
+    <div>
+      <h2 id="wallet-support-title">{t('Global Pay সাপোর্ট টিকিট','Global Pay Support Ticket')}</h2>
+      <small id="wallet-support-status" class="gp-support-sub">{t('তাৎক্ষণিক সহায়তা · অ্যাডমিন বা সাপোর্ট প্রতিনিধি','Instant help · Admin or Support Agent')}</small>
+    </div>
+    <button type="button" id="wallet-support-close" class="gp-modal-x" aria-label={t('বন্ধ করুন','Close')}>✕</button>
+  </div>
+  <div id="wallet-support-thread" class="gp-support-thread" aria-live="polite"></div>
+  <div id="wallet-support-countdown" class="gp-support-countdown" hidden role="status" aria-live="polite"></div>
+  <form id="wallet-support-form" class="gp-support-form">
+    <input id="wallet-support-input" name="message" type="text" maxlength="1000" autocomplete="off" required placeholder={t('আপনার প্রশ্ন বা সমস্যার কথা লিখুন…','Type your question or issue…')}/>
+    <button type="submit" id="wallet-support-send">{t('পাঠান','Send')}</button>
+  </form>
+</dialog>
+
 </body></html>
 <style is:global>
 .service-line-icon{width:32px;height:32px;display:block;color:#c20e5e;flex:none}.payment-qr-cta .service-line-icon{display:inline-block;vertical-align:middle;margin-right:8px;width:24px;height:24px}

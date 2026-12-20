@@ -53,6 +53,13 @@ export async function adminBank({b,sql,now,reply,hash,limited}){
  const from=b.decision==="settle"?"approved":"pending",to=b.decision==="settle"?"settled":b.decision==="approve"?"approved":"rejected";
  try{
   const row=b.decision==="settle"?await sql("UPDATE gp_bank_receipts SET status=?,settlement_ref=?,settled=?,reviewer=? WHERE id=? AND status=? RETURNING id,uid,bdt_paisa,status",to,b.reference.trim().toUpperCase(),now,hash,b.id,from).first():await sql("UPDATE gp_bank_receipts SET status=?,reviewed=?,reviewer=?,approval_ref=? WHERE id=? AND status=? RETURNING id,uid,bdt_paisa,status",to,now,hash,b.decision==="approve"?b.reference.trim().toUpperCase():null,b.id,from).first();
+  if(row&&(b.decision==="approve"||b.decision==="reject")){
+   const taka=(Number(row.bdt_paisa||0)/100).toFixed(2);
+   const msg=b.decision==="approve"
+    ?"আপনার ব্যাংক ট্রান্সফার অ্যাড মানি (৳"+taka+") অনুমোদিত হয়েছে এবং ওয়ালেটে যুক্ত হয়েছে।"
+    :"আপনার ব্যাংক ট্রান্সফার অ্যাড মানি অনুরোধ (৳"+taka+") বাতিল করা হয়েছে। প্রয়োজনে সাপোর্ট টিকিটে যোগাযোগ করুন।";
+   await sql("INSERT INTO gp_wallet_messages(id,uid,message,created) VALUES(?,?,?,?)",crypto.randomUUID(),row.uid,msg,now).run().catch(()=>{});
+  }
   return row?reply(200,{receipt:row}):reply(409,{code:"already_processed"});
  }catch(e){if(/insufficient_balance|UNIQUE|constraint/i.test(String(e)))return reply(409,{code:"conflict_or_insufficient_balance"});throw e;}
 }

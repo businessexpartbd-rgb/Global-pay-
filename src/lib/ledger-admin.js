@@ -5,8 +5,8 @@ export function createLedgerAdmin({api,t,isActive}){
  const note=s=>$('ledger-status').textContent=s;
  const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
  let rev=0,tail,working=false,configured=false;
- const providerNames={bkash:'bKash',nagad:'Nagad',rocket:'Rocket'};
- const providerIcons={bkash:'/images/bkash.svg',nagad:'/images/nagad.png',rocket:'/images/rocket.svg'};
+ const providerNames={bkash:'bKash (বিকাশ)',nagad:'Nagad (নগদ)',rocket:'Rocket (রকেট)',upay:'Upay (উপায়)'};
+ const providerIcons={bkash:'/images/bkash.svg',nagad:'/images/nagad.png',rocket:'/images/rocket.svg',upay:'/images/upay.svg'};
  const addProviderIcon=(container,provider)=>{const path=providerIcons[provider];if(!path)return;const img=document.createElement('img');img.src=path;img.alt=providerNames[provider]||provider;img.width=32;img.height=32;img.loading='lazy';img.style.cssText='width:32px;height:32px;object-fit:contain;vertical-align:middle;margin-right:8px';img.onerror=()=>img.remove();container.prepend(img)};
  const names={deposit:t('জমা','Deposit'),internal:t('ওয়ালেট ট্রান্সফার','Wallet transfer'),external:t('বাহ্যিক পেমেন্ট','External payment'),recharge:t('রিচার্জ','Recharge')};
  const labels={pending:t('অপেক্ষমাণ','Pending'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('সম্পন্ন','Completed'),rejected:t('বাতিল','Rejected'),refunded:t('ফেরত','Refunded')};
@@ -14,6 +14,7 @@ export function createLedgerAdmin({api,t,isActive}){
  function lock(){rev++;bannerRev++;$('banner-admin-list').replaceChildren();$('banner-admin-form').reset();$('banner-admin-status').textContent='';configured=false;$('ledger-channel-form').reset();$('ledger-channel-form').hidden=true;for(const k of ['ledger-channels','ledger-orders','ledger-audit'])$(k).replaceChildren();note('')}
  async function load(before,quiet=false){
   void loadArb();
+  void loadSupportTickets();
   if(working||!isActive())return;
   const n=++rev;
   try{
@@ -36,7 +37,7 @@ export function createLedgerAdmin({api,t,isActive}){
    }
    $('ledger-channels').replaceChildren(...data.providers.map(p=>{
     const visible=!!p.enabled&&['personal','agent'].includes(p.account_type),row=el('article','');row.className='channel-row';
-    row.append(el('strong',(providerNames[p.provider]||p.provider)+' · '+p.destination),
+    row.append(el('strong',(providerNames[p.provider]||p.provider)+' · '+(p.destination||t('নম্বর যুক্ত করা হয়নি','Not configured'))),
       el('small',visible?t('গ্রাহকের অ্যাড মানিতে প্রকাশিত','Published in customer Add Money'):t('গ্রাহকের অ্যাড মানিতে দৃশ্যমান নয়','Not visible in customer Add Money')),
       el('small',p.account_type==='agent'?'Agent · Cash Out':p.account_type==='personal'?'Personal · Send Money':t('ধরন নির্ধারিত নয়','Account type not set')));
     addProviderIcon(row,p.provider);
@@ -439,7 +440,9 @@ export function createLedgerAdmin({api,t,isActive}){
   const f=e.currentTarget.elements;working=true;
   const status=$('ledger-channel-feedback'),provider=f.provider.value,destination=f.destination.value.trim(),accountType=f.accountType.value,enabled=f.enabled.checked;
   status.textContent='';
-  if(!(provider==='rocket'?/^01[3-9][0-9]{8,9}$/:/^01[3-9][0-9]{8}$/).test(destination)||!['personal','agent'].includes(accountType)){
+  if(destination===''){
+   if(enabled){status.textContent=t('চালু রাখতে চাইলে সঠিক নম্বর দিন, অথবা খালি রাখতে চেকবক্স বন্ধ করুন।','Enter a valid number to enable, or uncheck to leave blank.');working=false;return;}
+  }else if(!(provider==='rocket'?/^01[3-9][0-9]{8,9}$/:/^01[3-9][0-9]{8}$/).test(destination)||!['personal','agent'].includes(accountType)){
    status.textContent=t('সঠিক নম্বর ও অ্যাকাউন্টের ধরন নির্বাচন করুন।','Enter a valid number and select its account type.');working=false;return;
   }
   try{
@@ -566,5 +569,78 @@ export function createLedgerAdmin({api,t,isActive}){
   const target=card||board;target?.scrollIntoView({behavior:'smooth',block:card?'center':'start'});
   target?.classList.add('arb-highlight');setTimeout(()=>target?.classList.remove('arb-highlight'),4000);
  }
+
+ // === Admin Support Tickets (Live Takeover + Gemini AI Handoff) ===
+ let activeAdminTicketId=null;
+ async function loadSupportTickets(){
+  if(!isActive())return;
+  const list=$('admin-support-list'),st=$('admin-support-status');
+  if(!list)return;
+  try{
+   const data=await api('ledger-support-list');
+   list.replaceChildren();
+   const rows=data.tickets||[];
+   if(!rows.length){list.textContent=t('এখনো কোনো সাপোর্ট টিকিট নেই।','No support tickets yet.');return;}
+   for(const tk of rows){
+    const card=el('article','');card.className='channel-row';
+    const isAdmin=tk.handler==='admin'&&Number(tk.admin_active_until||0)>Date.now();
+    card.append(
+     el('strong',(tk.user_name||'Wallet User')+(tk.user_phone?' · '+tk.user_phone:'')+' ['+(isAdmin?'Admin Active':'Gemini AI')+']'),
+     el('small',(tk.last_message||tk.subject||'')+' · '+tk.status)
+    );
+    const openBtn=el('button',t('চ্যাট খুলুন','Open chat'));openBtn.type='button';
+    openBtn.onclick=()=>void openAdminTicket(tk.id);
+    card.append(openBtn);
+    list.append(card);
+   }
+  }catch{if(st)st.textContent=t('টিকিট লোড করা যায়নি।','Could not load tickets.');}
+ }
+ async function openAdminTicket(ticketId){
+  activeAdminTicketId=ticketId;
+  const box=$('admin-support-thread-box'),msgs=$('admin-support-messages'),title=$('admin-support-thread-title');
+  if(!box||!msgs)return;
+  try{
+   const data=await api('ledger-support-thread',{ticketId});
+   box.hidden=false;
+   if(title)title.textContent=(data.ticket.user_name||'User')+(data.ticket.user_phone?' · '+data.ticket.user_phone:'')+' ('+data.ticket.status+')';
+   msgs.replaceChildren();
+   for(const m of data.messages||[]){
+    const p=el('p',(m.sender==='user'?'[গ্রাহক] ':m.sender==='admin'?'[অ্যাডমিন] ':'[Gemini AI] ')+m.body);
+    p.style.cssText='margin:6px 0;padding:8px 10px;border-radius:10px;background:'+(m.sender==='user'?'#fff0f6':m.sender==='admin'?'#e8f5e9':'#f5f5f5');
+    msgs.append(p);
+   }
+   msgs.scrollTop=msgs.scrollHeight;
+  }catch{}
+ }
+ if($('admin-support-refresh'))$('admin-support-refresh').onclick=()=>void loadSupportTickets();
+ if($('admin-support-reply-form')){
+  $('admin-support-reply-form').onsubmit=async e=>{
+   e.preventDefault();
+   if(!activeAdminTicketId||!isActive())return;
+   const inp=e.currentTarget.elements.message;
+   const text=(inp.value||'').trim();if(!text)return;
+   try{
+    await api('ledger-support-reply',{ticketId:activeAdminTicketId,message:text});
+    inp.value='';
+    if($('admin-support-status'))$('admin-support-status').textContent=t('রিপ্লাই পাঠানো হয়েছে (Gemini AI ১৫ মিনিট বিরতিতে)।','Reply sent (Gemini AI paused for 15m).');
+    await openAdminTicket(activeAdminTicketId);
+    void loadSupportTickets();
+   }catch{if($('admin-support-status'))$('admin-support-status').textContent=t('রিপ্লাই পাঠানো যায়নি।','Reply failed.');}
+  };
+ }
+ if($('admin-support-handoff-ai'))$('admin-support-handoff-ai').onclick=async()=>{
+  if(!activeAdminTicketId||!isActive())return;
+  await api('ledger-support-handoff',{ticketId:activeAdminTicketId,mode:'ai'}).catch(()=>{});
+  if($('admin-support-status'))$('admin-support-status').textContent=t('এই টিকিটে Gemini AI পুনরায় চালু হয়েছে।','Gemini AI resumed for this ticket.');
+  void loadSupportTickets();
+ };
+ if($('admin-support-close-ticket'))$('admin-support-close-ticket').onclick=async()=>{
+  if(!activeAdminTicketId||!isActive())return;
+  await api('ledger-support-handoff',{ticketId:activeAdminTicketId,mode:'close'}).catch(()=>{});
+  $('admin-support-thread-box').hidden=true;
+  activeAdminTicketId=null;
+  void loadSupportTickets();
+ };
+
  return {load,lock,loadArb,applyAdminFocus};
 }

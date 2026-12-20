@@ -4,34 +4,34 @@ interface Props {
   label: string;
   name: string;
   en: boolean;
+  autoSubmit?: boolean;
   biometricButtonId?: string;
   biometricLabel?: string;
 }
-const { id, label, name, en, biometricButtonId, biometricLabel } = Astro.props;
+const { id, label, name, en, autoSubmit = false, biometricButtonId, biometricLabel } = Astro.props;
 ---
-<div class="gp-pin-boxes-wrap" data-pin-boxes-root data-pin-target={id}>
+<div class="gp-pin-boxes-wrap" data-pin-boxes-root data-pin-target={id} data-pin-autosubmit={autoSubmit ? "1" : "0"}>
   <div class="gp-pin-boxes-head">
-    <label for={id + '-b0'}>{label}</label>
+    <label for={id}>{label}</label>
     <button type="button" class="gp-pin-eye" data-pin-boxes-toggle aria-pressed="false" aria-label={en ? "Show PIN" : "পিন দেখুন"}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
       <span>{en ? "Show" : "দেখুন"}</span>
     </button>
   </div>
-  <input type="hidden" id={id} name={name} value="" data-pin-boxes-hidden />
-  <div class="gp-pin-boxes-grid" role="group" aria-label={label}>
-    {[0, 1, 2, 3, 4, 5].map((idx) => (
-      <input
-        id={id + '-b' + idx}
-        type="password"
-        inputmode="numeric"
-        pattern="[0-9০-৯]"
-        maxlength="1"
-        autocomplete={idx === 0 ? "one-time-code" : "off"}
-        class="gp-pin-box"
-        data-pin-box={idx}
-        aria-label={en ? ('PIN digit ' + (idx + 1)) : ('পিনের ' + (idx + 1) + ' নম্বর সংখ্যা')}
-      />
-    ))}
+  <div class="gp-pin-single-wrap">
+    <input
+      id={id}
+      name={name}
+      type="password"
+      inputmode="numeric"
+      pattern="[0-9০-৯]{6}"
+      maxlength="6"
+      autocomplete="one-time-code"
+      class="gp-pin-single-input"
+      placeholder="••••••"
+      data-pin-single-input
+      aria-label={label}
+    />
   </div>
   {biometricButtonId && (
     <button type="button" id={biometricButtonId} class="gp-biometric-btn" hidden>
