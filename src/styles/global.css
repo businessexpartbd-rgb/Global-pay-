@@ -398,15 +398,6 @@ img,svg,video{max-width:100%}
 /* 1-tap app install: header/hero buttons, ad-landing top bar, guide dialog */
 .gp-install-mobile{display:none}
 .gp-install-cta svg{width:18px;height:18px}
-.gp-install-bar{background:linear-gradient(90deg,#a80b50,#e2136e);color:#fff;border-bottom:1px solid #8d0943}
-.gp-install-bar[hidden]{display:none!important}
-.gp-install-bar-inner{display:flex;align-items:center;gap:10px;padding-block:8px}
-.gp-install-bar img{width:40px;height:40px;border-radius:10px;background:#fff;flex:0 0 auto}
-.gp-install-bar-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.3}
-.gp-install-bar-text strong{font-size:15px}
-.gp-install-bar-text small{font-size:12px;opacity:.92}
-.gp-install-bar-btn{flex:0 0 auto;border:0;border-radius:9px;background:#fff;color:#a80b50;font-weight:800;padding:9px 14px;min-height:40px;white-space:nowrap}
-.gp-install-bar-x{flex:0 0 auto;border:0;background:transparent;color:#fff;font-size:26px;line-height:1;width:32px;height:32px;border-radius:8px}
 .gp-install-dialog{width:min(420px,calc(100vw - 32px));max-width:420px;margin:auto;padding:26px 22px 22px;border:1px solid #f0c5d9;border-radius:20px;background:#fff;color:#1e293b;box-shadow:0 24px 65px #43112d40;text-align:center}
 .gp-install-dialog::backdrop{background:#1b0b1b99}
 .gp-install-dialog-close{position:absolute;top:10px;right:10px;margin:0}
@@ -423,8 +414,18 @@ img,svg,video{max-width:100%}
 .gp-install-mobile svg{width:16px;height:16px}
 .nav-actions{gap:8px}
 }
-@media(max-width:360px){.gp-install-mobile{padding:8px;font-size:13px}.gp-install-bar-inner{gap:8px}.gp-install-bar-text strong{font-size:14px}.gp-install-bar-text small{font-size:11.5px}.gp-install-bar-btn{padding:8px 10px}}
-@media(display-mode:standalone){.gp-install-bar{display:none!important}}
-/* Keep the ad-landing install bar visible while visitors scroll and browse. */
-.gp-install-bar{position:sticky;top:0;z-index:21}
-body.gp-has-install-bar .header{top:var(--gp-install-bar-h,0px)}
+@media(max-width:360px){.gp-install-mobile{padding:8px;font-size:13px}}
+
+/* Campaign install popup (/install and ?install=1) */
+.gp-install-dialog{width:min(400px,calc(100vw - 32px));padding:30px 22px 20px}
+.gp-install-dialog-icon img{width:72px;height:72px;border-radius:18px;box-shadow:0 8px 22px #a80b5033}
+.gp-install-dialog-brand{display:inline-block;margin:2px 0 8px;padding:3px 12px;border-radius:999px;background:#fff0f6;border:1px solid #f1c9db;color:#a80b50;font-size:12.5px;font-weight:800;letter-spacing:.3px}
+.gp-install-dialog h2{font-size:22px;line-height:1.35}
+.gp-install-sub{margin:8px 0 16px!important;color:#475569!important}
+.gp-install-primary{width:100%;min-height:50px;font-size:17px;margin-top:4px}
+.gp-install-dialog-later{margin:12px 0 0}
+.gp-install-secondary{width:100%;min-height:46px;border-radius:10px;border:1px solid #e9bfd2;background:#fff;color:#831145;font-weight:700;cursor:pointer}
+.gp-install-secondary:hover{background:#fff0f6}
+.gp-install-steps li{display:flex;align-items:flex-start;gap:8px;margin:6px 0}
+.gp-install-step-ico{flex:0 0 28px;width:28px;height:28px;border-radius:8px;background:#fff0f6;border:1px solid #f1c9db;color:#a80b50;display:inline-grid;place-items:center;font-weight:800}
+.gp-install-dialog .gp-install-note{margin-top:12px}

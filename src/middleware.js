@@ -37,6 +37,14 @@ async function walletHost(context, next) {
 export const onRequest = defineMiddleware(async (context, next) => {
   const url = new URL(context.request.url);
   if (url.hostname === WALLET_HOST) return walletHost(context, next);
+  // Campaign install link: https://globalpay.agency/install serves the homepage
+  // (HTTP 200, URL stays /install); the page script opens the install popup.
+  if (
+    (url.hostname === 'globalpay.agency' || url.hostname === 'www.globalpay.agency') &&
+    (url.pathname === '/install' || url.pathname === '/install/')
+  ) {
+    return next('/' + url.search);
+  }
   if (url.hostname !== ADMIN_HOST) return next();
   const path = url.pathname;
   if (path === '/' || path === '/admin' || path === '/admin/') {

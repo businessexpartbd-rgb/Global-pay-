@@ -1,15 +1,17 @@
 /* Global Pay website: 1-tap app install.
-   - Captures beforeinstallprompt and opens Chrome/Edge/Samsung's native install dialog
-     over the page (the website stays open behind it).
-   - Facebook / Messenger / Instagram in-app browser on Android: jumps to Chrome.
-   - iPhone/iPad: shows a small Share -> Add to Home Screen guide.
-   - Already installed or no prompt available: shows wallet button + browser menu tip.
-   - ?install=1 (ad landing) shows the top 1-tap install bar. */
+   - Campaign links https://globalpay.agency/install and https://globalpay.agency/?install=1
+     open the full website and immediately show the centered install popup.
+   - The popup's "অ্যাপ ইনস্টল করুন" button opens Chrome/Edge/Samsung's native
+     install dialog over the page (the website stays open behind it); after the
+     user accepts, the popup closes and the open website is right there.
+   - Facebook / Messenger / Instagram in-app browser on Android: jumps to Chrome at /install.
+   - iPhone/iPad: the popup switches to the Share -> Add to Home Screen steps.
+   - Already installed or unsupported browser: wallet button + browser menu tip.
+   - Normal homepage (no /install, no ?install=1): no auto popup; header/hero buttons open it. */
 (() => {
   if (window.__gpSiteInstall) return;
   window.__gpSiteInstall = true;
   const ua = navigator.userAgent || '';
-  const en = (document.documentElement.lang || '').toLowerCase().startsWith('en');
   const inAppSocial = /FBAN|FBAV|FB_IAB|FB4A|FBIOS|Instagram|Messenger/i.test(ua);
   const isAndroid = /Android/i.test(ua);
   const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -18,19 +20,10 @@
   let deferred = window.__gpInstallPrompt || null;
   let installedNow = false;
 
-  const bar = document.getElementById('gp-install-bar');
   const modal = document.getElementById('gp-install-dialog');
   const params = new URLSearchParams(location.search);
-  const wantsBar = params.get('install') === '1';
-  let barDismissed = false;
-  try { barDismissed = sessionStorage.getItem('gp-install-bar-dismissed') === '1'; } catch {}
-
-  function refreshBar() {
-    if (!bar) return;
-    bar.hidden = !(wantsBar && !barDismissed && !installed() && !installedNow);
-    document.body.classList.toggle('gp-has-install-bar', !bar.hidden);
-    document.body.style.setProperty('--gp-install-bar-h', bar.hidden ? '0px' : bar.offsetHeight + 'px');
-  }
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  const campaign = path === '/install' || params.get('install') === '1';
 
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
@@ -41,10 +34,8 @@
     installedNow = true;
     deferred = null;
     window.__gpInstallPrompt = null;
-    refreshBar();
-    if (modal && modal.open) showMode('done');
+    if (modal && modal.open) modal.close();
   });
-  standaloneMq.addEventListener?.('change', refreshBar);
 
   function showMode(mode) {
     if (!modal) return;
@@ -52,41 +43,61 @@
     if (!modal.open) modal.showModal();
   }
 
+  function initialMode() {
+    if (installed() || installedNow) return 'installed';
+    if (isIOS && !inAppSocial) return 'main';
+    return 'main';
+  }
+
+  function openPopup() { showMode(initialMode()); }
+
   function openInChrome() {
     const url = new URL(location.href);
-    url.searchParams.set('install', '1');
-    const target = 'intent://' + url.host + url.pathname + url.search + '#Intent;scheme=https;package=com.android.chrome;end';
-    location.href = target;
+    url.searchParams.delete('install');
+    const search = url.search || '';
+    location.href = 'intent://' + url.host + '/install' + search + '#Intent;scheme=https;package=com.android.chrome;end';
+  }
+
+  // Wait briefly for beforeinstallprompt if Chrome has not fired it yet.
+  function waitForPrompt(ms) {
+    const ready = deferred || window.__gpInstallPrompt;
+    if (ready) return Promise.resolve(ready);
+    return new Promise(resolve => {
+      let done = false;
+      const finish = value => { if (done) return; done = true; clearTimeout(timer); window.removeEventListener('beforeinstallprompt', onPrompt); resolve(value); };
+      const onPrompt = () => setTimeout(() => finish(deferred || window.__gpInstallPrompt || null), 0);
+      const timer = setTimeout(() => finish(null), ms);
+      window.addEventListener('beforeinstallprompt', onPrompt);
+    });
   }
 
   async function install() {
     if (installed() || installedNow) { showMode('installed'); return; }
     if (inAppSocial && isAndroid) { openInChrome(); return; }
-    const promptEvent = deferred || window.__gpInstallPrompt;
+    if (isIOS) { showMode('ios'); return; }
+    const promptEvent = await waitForPrompt(2500);
     if (promptEvent) {
       deferred = null;
       window.__gpInstallPrompt = null;
       try {
         await promptEvent.prompt();
         const choice = await promptEvent.userChoice;
-        if (choice && choice.outcome === 'accepted') { installedNow = true; refreshBar(); }
+        if (choice && choice.outcome === 'accepted') {
+          installedNow = true;
+          if (modal && modal.open) modal.close();
+        }
       } catch { showMode('fallback'); }
       return;
     }
-    if (isIOS) { showMode('ios'); return; }
     if (inAppSocial) { showMode('ios'); return; }
     showMode('fallback');
   }
 
   document.addEventListener('click', event => {
-    const trigger = event.target instanceof Element ? event.target.closest('[data-gp-install]') : null;
-    if (trigger) { event.preventDefault(); install(); return; }
-    const dismiss = event.target instanceof Element ? event.target.closest('[data-gp-install-dismiss]') : null;
-    if (dismiss) {
-      barDismissed = true;
-      try { sessionStorage.setItem('gp-install-bar-dismissed', '1'); } catch {}
-      refreshBar();
-    }
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('[data-gp-install-confirm]')) { event.preventDefault(); install(); return; }
+    // Header / hero "অ্যাপ ইনস্টল করুন": 1-tap install directly (popup modes shown only when needed).
+    if (event.target.closest('[data-gp-install]')) { event.preventDefault(); install(); }
   });
 
   if (modal) {
@@ -100,6 +111,8 @@
     else window.addEventListener('load', register, { once: true });
   }
 
-  refreshBar();
-  window.addEventListener('resize', refreshBar);
+  if (campaign && modal) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openPopup, { once: true });
+    else openPopup();
+  }
 })();

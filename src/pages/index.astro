@@ -80,14 +80,6 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 </style>
 </head>
 <body>
-<div class="gp-install-bar" id="gp-install-bar" role="region" aria-label={l('অ্যাপ ইনস্টল','Install app')} hidden>
-<div class="container gp-install-bar-inner">
-<img src="/images/wallet-192.png" width="40" height="40" alt="" decoding="async"/>
-<div class="gp-install-bar-text"><strong>{l('গ্লোবাল পে অ্যাপ ইনস্টল করুন','Install the Global Pay app')}</strong><small>{l('এক ট্যাপেই ইনস্টল হবে, ওয়েবসাইটও খোলা থাকবে।','Installs in one tap while the website stays open.')}</small></div>
-<button type="button" class="gp-install-bar-btn" data-gp-install>{l('ইনস্টল করুন','Install')}</button>
-<button type="button" class="gp-install-bar-x" data-gp-install-dismiss aria-label={l('বন্ধ করুন','Dismiss')}>×</button>
-</div>
-</div>
 <a class="skip" href="#main">{l('মূল কনটেন্টে যান','Skip to content')}</a>
 
 <header class="header">
@@ -349,24 +341,30 @@ mountSiteOfferSlider(document.getElementById("site-offer-slider"));
 <script is:inline>document.querySelectorAll('[data-gp-coming-soon]').forEach(button=>button.addEventListener('click',()=>document.getElementById('gp-social-soon')?.showModal()));</script>
 <dialog id="gp-install-dialog" class="gp-install-dialog" aria-labelledby="gp-install-dialog-title">
 <form method="dialog" class="gp-install-dialog-close"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}><Icon name="close"/></button></form>
-<div class="gp-install-dialog-icon" aria-hidden="true"><img src="/images/wallet-192.png" width="64" height="64" alt=""/></div>
-<h2 id="gp-install-dialog-title">{l('গ্লোবাল পে অ্যাপ','Global Pay app')}</h2>
-<div data-gp-install-mode="ios">
+<div class="gp-install-dialog-icon" aria-hidden="true"><img src="/images/wallet-192.png" width="72" height="72" alt=""/></div>
+<span class="gp-install-dialog-brand">Global Pay</span>
+<h2 id="gp-install-dialog-title">{l('Global Pay অ্যাপ ইনস্টল করুন','Install Global Pay App')}</h2>
+<div data-gp-install-mode="main">
+<p class="gp-install-sub">{l('এক ট্যাপেই অ্যাপ ইনস্টল হবে এবং ওয়েবসাইটও খোলা থাকবে।','The app installs in one tap and the website stays open.')}</p>
+<button type="button" class="button gp-install-primary" data-gp-install-confirm><Icon name="mobile"/>{l('অ্যাপ ইনস্টল করুন','Install App')}</button>
+</div>
+<div data-gp-install-mode="ios" hidden>
 <p>{l('iPhone / iPad-এ অ্যাপটি হোম স্ক্রিনে যুক্ত করতে:','To add the app to your Home Screen on iPhone / iPad:')}</p>
-<ol class="gp-install-steps"><li>{l('নিচের বা ওপরের Share (↑) আইকনে চাপুন।','Tap the Share (↑) icon.')}</li><li>{l('“Add to Home Screen” / “হোম স্ক্রিনে যোগ করুন” নির্বাচন করে “Add” চাপুন।','Choose “Add to Home Screen”, then tap “Add”.')}</li></ol>
+<ol class="gp-install-steps"><li><span class="gp-install-step-ico" aria-hidden="true">↑</span>{l('Share (↑) আইকনে চাপুন।','Tap the Share (↑) icon.')}</li><li><span class="gp-install-step-ico" aria-hidden="true">＋</span>{l('“Add to Home Screen” / “হোম স্ক্রিনে যোগ করুন” নির্বাচন করে “Add” চাপুন।','Choose “Add to Home Screen”, then tap “Add”.')}</li></ol>
 <p class="gp-install-note">{l('Facebook বা Instagram-এর ভেতরের ব্রাউজারে থাকলে আগে মেনু (⋯) থেকে “Open in Safari” বেছে নিন।','If you are inside the Facebook or Instagram browser, first choose “Open in Safari” from the menu (⋯).')}</p>
 </div>
 <div data-gp-install-mode="fallback" hidden>
-<p>{l('ব্রাউজারের মেনু (⋮) খুলে “অ্যাপ ইনস্টল করুন” বা “Install app” চাপুন।','Open your browser menu (⋮) and choose “Install app”.')}</p>
-<a class="button" href="https://wallet.globalpay.agency/" target="_blank" rel="noopener noreferrer">{l('গ্লোবাল পে ওয়ালেট খুলুন','Open Global Pay Wallet')}<Icon name="arrow"/></a>
+<a class="button gp-install-primary" href="https://wallet.globalpay.agency/">{l('ওয়ালেট খুলুন','Open Wallet')}<Icon name="arrow"/></a>
+<p class="gp-install-note">{l('ইনস্টল করতে ব্রাউজারের মেনু খুলুন: ⋮ → Install app (অ্যাপ ইনস্টল করুন)।','To install, open your browser menu: ⋮ → Install app.')}</p>
 </div>
 <div data-gp-install-mode="installed" hidden>
 <p>{l('অ্যাপটি ইতিমধ্যে ইনস্টল করা আছে।','The app is already installed.')}</p>
-<a class="button" href="https://wallet.globalpay.agency/" target="_blank" rel="noopener noreferrer">{l('গ্লোবাল পে ওয়ালেট খুলুন','Open Global Pay Wallet')}<Icon name="arrow"/></a>
+<a class="button gp-install-primary" href="https://wallet.globalpay.agency/">{l('ওয়ালেট খুলুন','Open Wallet')}<Icon name="arrow"/></a>
 </div>
 <div data-gp-install-mode="done" hidden>
-<p>{l('ধন্যবাদ! গ্লোবাল পে অ্যাপ ইনস্টল হয়েছে।','Thank you! The Global Pay app has been installed.')}</p>
+<p>{l('ধন্যবাদ! Global Pay অ্যাপ ইনস্টল হয়েছে।','Thank you! The Global Pay app has been installed.')}</p>
 </div>
+<form method="dialog" class="gp-install-dialog-later"><button type="submit" class="gp-install-secondary">{l('ওয়েবসাইট দেখুন','View Website')}</button></form>
 </dialog>
 <script is:inline defer src="/site-install.js"></script>
 </body></html>
