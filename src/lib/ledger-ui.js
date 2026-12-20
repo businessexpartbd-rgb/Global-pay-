@@ -331,7 +331,7 @@ function providerChange(){
  $('provider-type').textContent=channel?(channel.account_type==='agent'?t('Agent · Cash Out করে পাঠান','Agent · Use Cash Out'):t('Personal · Send Money করে পাঠান','Personal · Use Send Money')):'';
  if(kind==='deposit')$('payment-number').value=channel?.destination||'';
 }
-$('provider').onchange=providerChange;
+$('provider').onchange=()=>{providerChange();if(kind==='deposit'){const cur=$('provider').value;for(const c of document.querySelectorAll('[data-mfs-pick]'))c.setAttribute('aria-pressed',String(c.dataset.mfsPick===cur));if($('mfs-empty-notice'))$('mfs-empty-notice').hidden=true;}};
 for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>{
  if(button.dataset.mode==='recharge'&&view!=='recharge'&&!rechargeDirect){switchView('recharge');return;}
  if(button.dataset.mode==='internal'&&view!=='send'&&!sendDirect){switchView('send');return;}
@@ -354,7 +354,7 @@ for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>
    card.setAttribute('aria-pressed',String(code===providers[0]));
   }
  }
- $('provider-box').hidden=kind==='internal'||kind==='deposit';$('deposit-box').hidden=kind!=='deposit'||!providers.length;$('destination-box').hidden=kind==='deposit';$('plan-box').hidden=kind!=='recharge';
+ $('provider-box').hidden=kind==='internal';$('deposit-box').hidden=kind!=='deposit'||!providers.length;$('destination-box').hidden=kind==='deposit';$('plan-box').hidden=kind!=='recharge';
  $('transfer-check').hidden=kind!=='internal';form.elements.pin.required=false;form.elements.pin.disabled=false;form.elements.sender.required=kind==='deposit';form.elements.trx.required=kind==='deposit';form.elements.destination.required=kind!=='deposit';clearPinBoxes(form);clearBiometric('order');
  $('destination-label').textContent=kind==='internal'?t('প্রাপকের ওয়ালেট আইডি','Recipient wallet ID'):t('প্রাপকের নম্বর','Recipient number');
  $('order-hint').textContent=kind==='internal'?t('আইডি নিশ্চিত করুন। চার্জ ০% (সম্পূর্ণ ফ্রি) — ট্রান্সফার সঙ্গে সঙ্গে সম্পন্ন হবে।','Verify the wallet ID. 0% fee (free) — completes immediately.'):kind==='deposit'?t('ট্রানজাকশন আইডি ঐচ্ছিক। অ্যাডমিন প্রকৃত অর্থপ্রাপ্তি যাচাই ও অনুমোদন করলেই ব্যালেন্স যোগ হবে।','Transaction ID is optional. Balance credits ONLY after Admin verifies real payment.'):kind==='external'?t('ক্যাশ আউটে ৫% চার্জ প্রযোজ্য এবং তা আপনার যাচাইকৃত ব্যালেন্স থেকে কাটা হবে।','5% Cash Out fee applies and is debited from your verified balance.'):t('যাচাইকৃত ব্যালেন্স থেকে মোবাইল রিচার্জ সম্পন্ন হবে।','Mobile recharge is debited from your verified balance.');
