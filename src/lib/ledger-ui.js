@@ -1112,6 +1112,39 @@ for(const root of document.querySelectorAll('[data-pin-boxes-root]')){
  }
 }
 
+// === Live Fee Calculator (Send Money = 0% Free, Cash Out = 5% Fee) ===
+function updateOrderFeeBox(){
+ const box=$('order-fee-box');if(!box)return;
+ if(kind==='internal'){
+  box.hidden=false;box.className='tx-fee-box is-free';
+  box.textContent=t('চার্জ: ৳০.০০ (০% ফ্রি) — প্রাপকের ওয়ালেটে সাথে সাথে যোগ হবে।','Fee: BDT 0.00 (0% free) — credited to recipient immediately.');
+  return;
+ }
+ if(kind==='external'){
+  const val=$('order')?.elements?.amount?.value||'';
+  const m=/^(\d+)(?:\.(\d{1,2}))?$/.exec(val.trim());
+  const paisa=m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):0;
+  const fee=Math.round(paisa*0.05);
+  const total=paisa+fee;
+  const over=state&&total>state.balance;
+  box.hidden=false;
+  box.className='tx-fee-box'+(over?' is-warning':'');
+  box.replaceChildren();
+  const r1=document.createElement('div');r1.className='tx-fee-row';r1.innerHTML='<span>'+t('ক্যাশ আউট পরিমাণ','Cash Out amount')+'</span><strong>'+money(paisa)+'</strong>';
+  const r2=document.createElement('div');r2.className='tx-fee-row';r2.innerHTML='<span>'+t('ক্যাশ আউট চার্জ (৫%)','Cash Out fee (5%)')+'</span><strong>'+money(fee)+'</strong>';
+  const r3=document.createElement('div');r3.className='tx-fee-row is-total';r3.innerHTML='<span>'+t('মোট কর্তন','Total debit')+'</span><strong>'+money(total)+'</strong>';
+  box.append(r1,r2,r3);
+  if(over){
+   const w=document.createElement('small');w.style.display='block';w.style.marginTop='4px';
+   w.textContent=t('আপনার যাচাইকৃত ব্যালেন্স পর্যাপ্ত নয় (বর্তমান ব্যালেন্স: ','Insufficient verified balance (current: ')+money(state.balance)+')';
+   box.append(w);
+  }
+  return;
+ }
+ box.hidden=true;box.textContent='';
+}
+$('order')?.elements?.amount?.addEventListener('input',updateOrderFeeBox);
+
 // === Biometric / Fingerprint Confirmation & PIN Lock Unlock (with 6-box PIN always as fallback) ===
 const biometricTokens=new Map();
 function clearBiometric(slot){
