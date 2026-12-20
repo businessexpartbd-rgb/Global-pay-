@@ -343,6 +343,12 @@ if (billDirectory) {
   });
 }
 function openPanel(id) {
+  // Homepage "অ্যাড মানি" and "ব্যাংক" tiles open popup modals right over the homepage.
+  if ((id === "deposit" || id === "international") && typeof window.gpOpenHomePopup === "function") {
+    if (sheet?.open) sheet.close();
+    window.gpOpenHomePopup(id === "international" ? "bank" : "mfs");
+    return;
+  }
   if (id === "game") {
     location.assign("/app/games/?lang=" + (document.documentElement.lang === "en" ? "en" : "bn"));
     return;

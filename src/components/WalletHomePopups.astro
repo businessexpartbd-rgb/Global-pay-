@@ -1,0 +1,102 @@
+---
+import Icon from "./Icon.astro";
+interface Props { en: boolean }
+const { en } = Astro.props;
+const t = (bn: string, english: string) => (en ? english : bn);
+---
+<dialog id="gp-home-mfs-dialog" class="gp-home-pop" aria-labelledby="gp-home-mfs-title">
+  <div class="gp-home-pop-head">
+    <h2 id="gp-home-mfs-title">{t('অ্যাড মানি','Add Money')}</h2>
+    <button type="button" class="gp-home-pop-x" data-home-pop-close aria-label={t('বন্ধ করুন','Close')}>✕</button>
+  </div>
+  <div class="gp-home-pop-body">
+    <div class="gp-mfs-grid" id="gp-home-mfs-grid" role="group" aria-label={t('মোবাইল ব্যাংকিং মাধ্যম','Mobile Banking Providers')}>
+      <button type="button" class="gp-mfs-card" data-home-mfs="bkash" aria-pressed="false"><img src="/images/bkash.svg" alt="bKash" width="76" height="40" loading="eager" decoding="sync"/><span>{t('বিকাশ','bKash')}</span></button>
+      <button type="button" class="gp-mfs-card" data-home-mfs="nagad" aria-pressed="false"><img src="/images/nagad.png" alt="Nagad" width="76" height="40" loading="eager" decoding="sync"/><span>{t('নগদ','Nagad')}</span></button>
+      <button type="button" class="gp-mfs-card" data-home-mfs="rocket" aria-pressed="false"><img src="/images/rocket.svg" alt="Rocket" width="76" height="40" loading="eager" decoding="sync"/><span>{t('রকেট','Rocket')}</span></button>
+      <button type="button" class="gp-mfs-card" data-home-mfs="upay" aria-pressed="false"><img src="/images/upay.svg" alt="Upay" width="76" height="40" loading="eager" decoding="sync"/><span>{t('উপায়','Upay')}</span></button>
+    </div>
+    <p class="gp-mfs-hint">{t('টাকা ওয়ালেটে যুক্ত করতে ট্যাপ করুন','Tap to add money to wallet')}</p>
+    <p id="gp-home-mfs-notice" class="gp-mfs-empty-notice" hidden role="status"></p>
+    <div id="gp-home-mfs-login" class="gp-home-pop-login" hidden>
+      <p>{t('অ্যাড মানি করতে আপনার ওয়ালেটে লগইন করুন।','Sign in to your wallet to add money.')}</p>
+      <a class="gp-home-pop-login-btn" href={'/app/wallet/?mode=deposit'+(en?'&lang=en':'')}>{t('লগইন করুন','Sign in')}</a>
+    </div>
+    <form id="gp-home-mfs-form" class="gp-home-pop-form" hidden novalidate>
+      <div class="gp-home-num-card">
+        <div class="gp-home-num-top"><strong id="gp-home-mfs-provider"></strong><span id="gp-home-mfs-type" class="gp-home-type"></span></div>
+        <small>{t('পেমেন্ট নম্বর','Payment number')}</small>
+        <div class="gp-home-num-row"><span id="gp-home-mfs-number" class="gp-home-num"></span><button type="button" id="gp-home-mfs-copy" class="gp-home-copy">{t('কপি','Copy')}</button></div>
+      </div>
+      <p class="gp-home-beta">{t('বেটা মোডে অ্যাড মানি অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, Add Money requests are credited after Admin verification & approval, and you will receive a notification.')}</p>
+      <label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="01XXXXXXXXX" required/></label>
+      <label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেট/উপায় ট্রানজেকশন আইডি','bKash/Nagad/Rocket/Upay transaction ID')}/></label>
+      <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="text" inputmode="decimal" autocomplete="off" required/></label>
+      <label class="gp-home-pin">{t('৬ সংখ্যার পিন','6-digit PIN')}<span class="gp-home-pin-row"><input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••" required/><button type="button" class="gp-home-eye" data-pin-eye aria-pressed="false">{t('দেখুন','Show')}</button></span></label>
+      <div class="gp-home-captcha" data-home-captcha="wallet-order"><div class="captcha-widget"></div><p class="gp-home-captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
+      <p id="gp-home-mfs-status" class="gp-home-pop-status" role="status" aria-live="polite"></p>
+      <button type="submit" class="gp-home-pop-submit">{t('অ্যাড মানি আবেদন জমা দিন','Submit Add Money request')}</button>
+    </form>
+    <button type="button" class="gp-tc-inline-btn" data-home-open-terms>{t('বেটা মোড ও শর্তাবলি: অ্যাডমিন অনুমোদনের পর টাকা যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: Admin approval required. Tap for full Terms & Conditions ↗')}</button>
+  </div>
+</dialog>
+
+<dialog id="gp-home-bank-dialog" class="gp-home-pop" aria-labelledby="gp-home-bank-title">
+  <div class="gp-home-pop-head">
+    <h2 id="gp-home-bank-title">{t('ব্যাংক ট্রান্সফারে অ্যাড মানি','Add Money via Bank Transfer')}</h2>
+    <button type="button" class="gp-home-pop-x" data-home-pop-close aria-label={t('বন্ধ করুন','Close')}>✕</button>
+  </div>
+  <div class="gp-home-pop-body">
+    <div id="gp-home-bank-login" class="gp-home-pop-login" hidden>
+      <p>{t('ব্যাংক ট্রান্সফারে অ্যাড মানি করতে আপনার ওয়ালেটে লগইন করুন।','Sign in to your wallet to add money via bank transfer.')}</p>
+      <a class="gp-home-pop-login-btn" href={'/app/wallet/?mode=international'+(en?'&lang=en':'')}>{t('লগইন করুন','Sign in')}</a>
+    </div>
+    <div id="gp-home-bank-tabs" class="gp-home-bank-tabs" role="tablist" aria-label={t('দেশ','Country')} hidden></div>
+    <div id="gp-home-bank-list-step">
+      <p id="gp-home-bank-loading" class="gp-home-pop-status" role="status">{t('ব্যাংকের তথ্য লোড হচ্ছে…','Loading bank details…')}</p>
+      <div id="gp-home-bank-grid" class="gp-home-bank-grid"></div>
+    </div>
+    <div id="gp-home-bank-detail-step" hidden>
+      <button type="button" id="gp-home-bank-back" class="gp-home-back">{t('← ব্যাংক পরিবর্তন','← Change bank')}</button>
+      <div id="gp-home-bank-details" class="gp-home-bank-details"></div>
+      <form id="gp-home-bank-form" class="gp-home-pop-form" novalidate>
+        <label id="gp-home-bank-amount-label">{t('পাঠানো অর্থের পরিমাণ','Amount sent')}<input name="amount" type="text" inputmode="decimal" autocomplete="off" required/></label>
+        <p id="gp-home-bank-quote" class="gp-home-pop-status" aria-live="polite"></p>
+        <label>{t('প্রেরক ব্যাংক / ট্রান্সফার রেফারেন্স (ঐচ্ছিক)','Sender bank / transfer reference (optional)')}<input name="reference" maxlength="100" autocomplete="off" placeholder={t('থাকলে দিন, না দিলেও চলবে','Optional')}/></label>
+        <p class="gp-home-beta">{t('বেটা মোডে ব্যাংক ট্রান্সফার অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, bank transfer requests are credited after Admin verification & approval, and you will receive a notification.')}</p>
+        <label class="gp-home-pin">{t('৬ সংখ্যার পিন','6-digit PIN')}<span class="gp-home-pin-row"><input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••" required/><button type="button" class="gp-home-eye" data-pin-eye aria-pressed="false">{t('দেখুন','Show')}</button></span></label>
+        <div class="gp-home-captcha" data-home-captcha="wallet-bank-submit"><div class="captcha-widget"></div><p class="gp-home-captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
+        <button type="submit" class="gp-home-pop-submit">{t('ব্যাংক ট্রান্সফার আবেদন জমা দিন','Submit bank transfer request')}</button>
+      </form>
+    </div>
+    <p id="gp-home-bank-status" class="gp-home-pop-status" role="status" aria-live="polite"></p>
+    <button type="button" class="gp-tc-inline-btn" data-home-open-terms>{t('বেটা মোড ও শর্তাবলি: ব্যাংক ট্রান্সফার অ্যাডমিন অনুমোদনের পর যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: Bank transfers require Admin approval. Tap for full Terms & Conditions ↗')}</button>
+  </div>
+</dialog>
+
+<dialog id="gp-terms-dialog" class="gp-home-pop gp-home-terms" aria-labelledby="gp-terms-title">
+  <div class="gp-home-pop-head">
+    <h2 id="gp-terms-title">{t('Global Pay ট্রান্স অ্যান্ড কন্ডিশন','Global Pay Terms & Conditions')}</h2>
+    <button type="button" id="gp-terms-close" class="gp-home-pop-x" aria-label={t('বন্ধ করুন','Close')}>✕</button>
+  </div>
+  <div class="gp-home-pop-body gp-terms-body">
+    <p class="gp-terms-regulatory"><strong>{t('বাংলাদেশ ব্যাংকের নিয়ন্ত্রক কাঠামোর আওতাধীন ডিজিটাল আর্থিক সেবাগুলোকে এক প্ল্যাটফর্মে আনার লক্ষ্যে Global Pay।','Global Pay aims to bring digital financial services under the Bangladesh Bank regulatory framework into one platform.')}</strong></p>
+    <h3>{t('১. বেটা মোড ও অ্যাডমিন অনুমোদন','1. Beta Mode & Admin Approval')}</h3>
+    <p>{t('Global Pay বর্তমানে বেটা মোডে পরিচালিত হচ্ছে। প্রতিটি মোবাইল ব্যাংকিং (বিকাশ, নগদ, রকেট, উপায়) ও ব্যাংক ট্রান্সফার অ্যাড মানি অনুরোধ অ্যাডমিন প্যানেলে প্রকৃত লেনদেন যাচাইয়ের পর অনুমোদন করা হয়। অনুমোদন সম্পন্ন হলে আপনার ওয়ালেটে ব্যালেন্স যুক্ত হবে এবং তাৎক্ষণিক নোটিফিকেশন পাবেন।','Global Pay is currently in Beta mode. Every Mobile Banking (bKash, Nagad, Rocket, Upay) and Bank Transfer Add Money request is verified and approved in the Admin Panel. Upon approval, balance is credited and you receive an in-wallet notification.')}</p>
+    <h3>{t('২. ফি, ইন্টারেস্ট ও বোনাস নীতিমালা','2. Fees, Interest & Bonus Policy')}</h3>
+    <ul>
+      <li>{t('সেন্ড মানি ও QR পেমেন্ট: ০% চার্জ ও ০% ইন্টারেস্ট (সম্পূর্ণ ফ্রি)।','Send Money & QR Pay: 0% fee & 0% interest (free).')}</li>
+      <li>{t('অ্যাড মানি: ০% ইন্টারেস্ট; অ্যাড মানি ও ক্যাশ আউট এজেন্টে ৫% চার্জ প্রযোজ্য।','Add Money: 0% interest; 5% applies at Agent / Cash Out.')}</li>
+      <li>{t('প্রথম ডিপোজিট: প্রথম ডিপোজিটে ইনস্ট্যান্ট বোনাস (শর্ত প্রযোজ্য)।','First Deposit: Instant Bonus on first deposit (terms apply).')}</li>
+      <li>{t('অ্যাড মানি সাপ্তাহিক বোনাস: ৩০-৫০% সাপ্তাহিক বোনাস (ক্যাম্পেইন শর্ত প্রযোজ্য)।','Add Money Weekly Bonus: 30%–50% weekly bonus (terms apply).')}</li>
+      <li>{t('রেফারাল বোনাস: রেফারাল লিংক থেকে নতুন অ্যাকাউন্ট খুললে ১০% ইনস্ট্যান্ট ক্যাশব্যাক (শর্ত প্রযোজ্য)।','Referral Bonus: 10% instant cashback when opening a new account via a referral link (terms apply).')}</li>
+    </ul>
+    <h3>{t('৩. আপকামিং ও বেটা সেবা','3. Upcoming & Beta Services')}</h3>
+    <p>{t('বীমা, সঞ্চয়, ঋণ ও অন্যান্য আপকামিং সেবা: আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন। Google Play Store ও Apple App Store-এ অ্যাপ প্রকাশের প্রসেসিং চলছে।','Insurance, Savings, Loans & other upcoming services: We are actively working on these updates; you will be notified soon. Google Play Store and Apple App Store publishing is currently in progress.')}</p>
+    <h3>{t('৪. নিরাপত্তা ও গোপনীয়তা','4. Security & Privacy')}</h3>
+    <p>{t('আপনার ৬ সংখ্যার পিন বা OTP কখনো কারো সাথে শেয়ার করবেন না। ভুয়া TrxID বা অসত্য তথ্য জমা দিলে অনুরোধ বাতিল বলে গণ্য হবে।','Never share your 6-digit PIN or OTP with anyone. Fake TrxIDs or false submissions will be rejected.')}</p>
+  </div>
+  <div class="gp-home-pop-foot">
+    <button type="button" id="gp-terms-ok" class="gp-home-pop-submit">{t('বুঝেছি','Got it')}</button>
+  </div>
+</dialog>
