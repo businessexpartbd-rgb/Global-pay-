@@ -51,7 +51,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
         assert not result['errors'] and json.loads(result['data']) == manifest
         print(path, cdp.send('Page.getInstallabilityErrors'))
         assert page.locator('[data-install-wallet]:not([hidden])').count()
-        assert page.evaluate('caches.keys()') == []
+        # Since ff6e33e the wallet SW precaches ONLY public static logos/icons (0ms header logo).
+        # Authenticated pages, API responses and navigations must never be cached.
+        assert page.evaluate('caches.keys()') == ['gp-wallet-assets-v2']
+        cached = page.evaluate("async () => (await Promise.all((await caches.keys()).map(async k => (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname)))).flat()")
+        assert cached and all(c.startswith('/images/') or c == '/global-pay-favicon.png' or c.startswith('/fonts/') or c.startswith('/_astro/') for c in cached), cached
         server.disconnected = True
         assert page.reload().status == 503
         assert 'Reconnect' in page.inner_text('body')
