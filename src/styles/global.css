@@ -425,3 +425,6 @@ img,svg,video{max-width:100%}
 }
 @media(max-width:360px){.gp-install-mobile{padding:8px;font-size:13px}.gp-install-bar-inner{gap:8px}.gp-install-bar-text strong{font-size:14px}.gp-install-bar-text small{font-size:11.5px}.gp-install-bar-btn{padding:8px 10px}}
 @media(display-mode:standalone){.gp-install-bar{display:none!important}}
+/* Keep the ad-landing install bar visible while visitors scroll and browse. */
+.gp-install-bar{position:sticky;top:0;z-index:21}
+body.gp-has-install-bar .header{top:var(--gp-install-bar-h,0px)}

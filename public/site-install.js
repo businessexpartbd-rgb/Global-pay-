@@ -29,6 +29,7 @@
     if (!bar) return;
     bar.hidden = !(wantsBar && !barDismissed && !installed() && !installedNow);
     document.body.classList.toggle('gp-has-install-bar', !bar.hidden);
+    document.body.style.setProperty('--gp-install-bar-h', bar.hidden ? '0px' : bar.offsetHeight + 'px');
   }
 
   window.addEventListener('beforeinstallprompt', event => {
@@ -100,4 +101,5 @@
   }
 
   refreshBar();
+  window.addEventListener('resize', refreshBar);
 })();
