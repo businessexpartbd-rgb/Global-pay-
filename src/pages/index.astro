@@ -23,6 +23,8 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 <meta name="description" content={t(site.description)}/><meta name="robots" content="index,follow,max-image-preview:large"/>
 <meta name="theme-color" content="#FFFFFF"/><meta name="color-scheme" content="light"/><link rel="canonical" href={en?"https://globalpay.agency/?lang=en":"https://globalpay.agency/"}/><link rel="alternate" hreflang="bn-BD" href="https://globalpay.agency/"/><link rel="alternate" hreflang="en" href="https://globalpay.agency/?lang=en"/><link rel="alternate" hreflang="x-default" href="https://globalpay.agency/"/><title>{t(site.title)}</title>
 <link rel="icon" type="image/png" sizes="192x192" href="/global-pay-favicon.png?v=20261217"/><link rel="apple-touch-icon" href="/global-pay-favicon.png?v=20261217"/>
+<link rel="manifest" href="/site.webmanifest"/><meta name="mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="Global Pay"/>
+<script is:inline>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__gpInstallPrompt=e;});</script>
 <meta property="og:locale" content={en?"en_US":"bn_BD"}/><meta property="og:locale:alternate" content={en?"bn_BD":"en_US"}/><meta property="og:type" content="website"/><meta property="og:site_name" content="Global Pay"/><meta property="og:url" content={en?"https://globalpay.agency/?lang=en":"https://globalpay.agency/"}/><meta property="og:title" content={t(site.title)}/><meta property="og:description" content={t(site.description)}/>
 <meta property="og:image" content="https://globalpay.agency/global-pay-og.png?v=20261217"/><meta property="og:image:secure_url" content="https://globalpay.agency/global-pay-og.png?v=20261217"/><meta property="og:image:type" content="image/png"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta property="og:image:alt" content="Global Pay Digital wallet"/>
 <meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content={t(site.title)}/><meta name="twitter:description" content={t(site.description)}/><meta name="twitter:image" content="https://globalpay.agency/global-pay-og.png?v=20261217"/>
@@ -78,13 +80,22 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 </style>
 </head>
 <body>
+<div class="gp-install-bar" id="gp-install-bar" role="region" aria-label={l('অ্যাপ ইনস্টল','Install app')} hidden>
+<div class="container gp-install-bar-inner">
+<img src="/images/wallet-192.png" width="40" height="40" alt="" decoding="async"/>
+<div class="gp-install-bar-text"><strong>{l('গ্লোবাল পে অ্যাপ ইনস্টল করুন','Install the Global Pay app')}</strong><small>{l('এক ট্যাপেই ইনস্টল হবে, ওয়েবসাইটও খোলা থাকবে।','Installs in one tap while the website stays open.')}</small></div>
+<button type="button" class="gp-install-bar-btn" data-gp-install>{l('ইনস্টল করুন','Install')}</button>
+<button type="button" class="gp-install-bar-x" data-gp-install-dismiss aria-label={l('বন্ধ করুন','Dismiss')}>×</button>
+</div>
+</div>
 <a class="skip" href="#main">{l('মূল কনটেন্টে যান','Skip to content')}</a>
 
 <header class="header">
   <div class="container nav-wrap">
     <a class="brand" href={en?'/?lang=en':'/'}><img class="brand-logo" src="/images/global-pay-nav.svg?v=20261217" alt="" width="904" height="560" decoding="async"/><span>{site.brand}</span></a>
     <nav id="navigation" aria-label={l('মূল মেনু','Main navigation')}>{site.nav.map(([id,bn,english])=><a href={'#'+id}>{l(bn,english)}</a>)}</nav>
-    <div class="nav-actions"><a class="language" hreflang={en?'bn':'en'} aria-label={l('EN · English','বাংলা')} href={en?'/':'/?lang=en'} lang={en?'bn':'en'}><Icon name="globe"/>{en?'বাংলা':'EN'}</a><a class="button desktop-cta" href={appHref}>{appLabel}<Icon name="arrow"/></a><button class="icon-button menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false" aria-label={l('মেনু','Menu')}><Icon name="menu"/></button></div>
+    <div class="nav-actions"><a class="language" hreflang={en?'bn':'en'} aria-label={l('EN · English','বাংলা')} href={en?'/':'/?lang=en'} lang={en?'bn':'en'}><Icon name="globe"/>{en?'বাংলা':'EN'}</a><button type="button" class="button desktop-cta gp-install-cta" data-gp-install><Icon name="mobile"/>{l('অ্যাপ ইনস্টল করুন','Install App')}</button>
+<button type="button" class="button gp-install-cta gp-install-mobile" data-gp-install aria-label={l('অ্যাপ ইনস্টল করুন','Install App')}><Icon name="mobile"/><span>{l('ইনস্টল','Install')}</span></button><button class="icon-button menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false" aria-label={l('মেনু','Menu')}><Icon name="menu"/></button></div>
   </div>
 </header>
 <main id="main" tabindex="-1">
@@ -94,7 +105,8 @@ const appLabel = l('অ্যাপের তথ্য','App details');
       <div class="hero-copy">
         <div class="mobile-art" aria-hidden="true"><Icon name={slide.visual}/></div>
         <h1>{t(slide.title)}<br/><span>{t(slide.accent)}</span></h1><p>{t(slide.detail)}</p>
-        <div class="actions"><a class="button" href={appHref}>{appLabel}<Icon name="arrow"/></a><a class="button secondary" href="#services">{l('সেবাসমূহ জানুন','Explore services')}</a></div>
+        <div class="actions"><button type="button" class="button gp-install-cta" data-gp-install><Icon name="mobile"/>{l('অ্যাপ ইনস্টল করুন','Install App')}</button>
+<a class="button secondary" href="#services">{l('সেবাসমূহ জানুন','Explore services')}</a></div>
       </div>
       <div class={'hero-art art-'+slide.visual+(('serviceSlide' in slide && slide.serviceSlide)?' hero-service-art':'')} aria-hidden="true">
         <div class="art-orbit"></div>
@@ -335,4 +347,26 @@ import { mountSiteOfferSlider } from "../lib/site-offer-slider.js";
 mountSiteOfferSlider(document.getElementById("site-offer-slider"));
 </script>
 <script is:inline>document.querySelectorAll('[data-gp-coming-soon]').forEach(button=>button.addEventListener('click',()=>document.getElementById('gp-social-soon')?.showModal()));</script>
+<dialog id="gp-install-dialog" class="gp-install-dialog" aria-labelledby="gp-install-dialog-title">
+<form method="dialog" class="gp-install-dialog-close"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}><Icon name="close"/></button></form>
+<div class="gp-install-dialog-icon" aria-hidden="true"><img src="/images/wallet-192.png" width="64" height="64" alt=""/></div>
+<h2 id="gp-install-dialog-title">{l('গ্লোবাল পে অ্যাপ','Global Pay app')}</h2>
+<div data-gp-install-mode="ios">
+<p>{l('iPhone / iPad-এ অ্যাপটি হোম স্ক্রিনে যুক্ত করতে:','To add the app to your Home Screen on iPhone / iPad:')}</p>
+<ol class="gp-install-steps"><li>{l('নিচের বা ওপরের Share (↑) আইকনে চাপুন।','Tap the Share (↑) icon.')}</li><li>{l('“Add to Home Screen” / “হোম স্ক্রিনে যোগ করুন” নির্বাচন করে “Add” চাপুন।','Choose “Add to Home Screen”, then tap “Add”.')}</li></ol>
+<p class="gp-install-note">{l('Facebook বা Instagram-এর ভেতরের ব্রাউজারে থাকলে আগে মেনু (⋯) থেকে “Open in Safari” বেছে নিন।','If you are inside the Facebook or Instagram browser, first choose “Open in Safari” from the menu (⋯).')}</p>
+</div>
+<div data-gp-install-mode="fallback" hidden>
+<p>{l('ব্রাউজারের মেনু (⋮) খুলে “অ্যাপ ইনস্টল করুন” বা “Install app” চাপুন।','Open your browser menu (⋮) and choose “Install app”.')}</p>
+<a class="button" href="https://wallet.globalpay.agency/" target="_blank" rel="noopener noreferrer">{l('গ্লোবাল পে ওয়ালেট খুলুন','Open Global Pay Wallet')}<Icon name="arrow"/></a>
+</div>
+<div data-gp-install-mode="installed" hidden>
+<p>{l('অ্যাপটি ইতিমধ্যে ইনস্টল করা আছে।','The app is already installed.')}</p>
+<a class="button" href="https://wallet.globalpay.agency/" target="_blank" rel="noopener noreferrer">{l('গ্লোবাল পে ওয়ালেট খুলুন','Open Global Pay Wallet')}<Icon name="arrow"/></a>
+</div>
+<div data-gp-install-mode="done" hidden>
+<p>{l('ধন্যবাদ! গ্লোবাল পে অ্যাপ ইনস্টল হয়েছে।','Thank you! The Global Pay app has been installed.')}</p>
+</div>
+</dialog>
+<script is:inline defer src="/site-install.js"></script>
 </body></html>
