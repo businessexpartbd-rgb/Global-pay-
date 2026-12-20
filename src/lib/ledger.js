@@ -17,6 +17,7 @@ const phone = (v, provider) => typeof v === 'string' && (provider==='rocket' ? /
 const ref = v => typeof v === 'string' && /^[A-Za-z0-9 .:_/-]{4,100}$/.test(v);
 const amountOK = n => Number.isSafeInteger(n) && n>=100 && n<=10000000;
 const accountTypes=['personal','agent'];
+const payoutTypes=['personal','merchant','agent'];
 const sessionCookie = '__Host-gp-wallet';
 const lifetime = 30 * 86400;
 const mode = env => env.GP_WALLET_MODE === 'manual';
@@ -93,7 +94,7 @@ export async function customerLedger(c) {
  }
  if(a==='wallet-receipt'){
    if(!uuid(b.id))return reply(400);
-   const row=await sql("SELECT id,kind,provider,destination,amount,fee,status,created,destination_type FROM gp_wallet_order_state WHERE id=? AND (uid=? OR (kind='internal' AND destination=?))",b.id,uid,uid).first();
+   const row=await sql("SELECT s.id,s.kind,s.provider,s.destination,s.amount,s.fee,s.status,s.created,s.destination_type, coalesce(m.flow, CASE WHEN s.kind='external' THEN 'cashout' WHEN s.kind='internal' THEN 'wallet' ELSE '' END) AS flow, coalesce(m.account_type,'') AS payout_type FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta m ON m.order_id=s.id WHERE s.id=? AND (s.uid=? OR (s.kind='internal' AND s.destination=?))",b.id,uid,uid).first();
    return row?reply(200,{receipt:row}):reply(404);
  }
  if(a==='wallet-loan-eligibility'){
@@ -141,7 +142,7 @@ export async function customerLedger(c) {
    const [balance,reserved,orders,incoming,providers,pk]=await db.batch([
      sql('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS amount','user:'+uid),
      sql("SELECT coalesce(sum(amount+fee),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
-     sql('SELECT id,kind,provider,destination,amount,fee,status,created FROM gp_wallet_order_state WHERE uid=? ORDER BY seq DESC LIMIT 50',uid),
+     sql("SELECT s.id,s.kind,s.provider,s.destination,s.amount,s.fee,s.status,s.created, coalesce(m.flow, CASE WHEN s.kind='external' THEN 'cashout' WHEN s.kind='internal' THEN 'wallet' ELSE '' END) AS flow, coalesce(m.account_type,'') AS payout_type FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta m ON m.order_id=s.id WHERE s.uid=? ORDER BY s.seq DESC LIMIT 50",uid),
      sql("SELECT o.id,o.amount,o.created FROM gp_wallet_orders o WHERE kind='internal' AND destination=? ORDER BY seq DESC LIMIT 50",uid),
      sql("SELECT provider,destination,account_type,enabled FROM gp_wallet_channels ORDER BY "+CHANNEL_ORDER_SQL),
      sql('SELECT count(*) AS n FROM gp_wallet_passkeys WHERE uid=?',uid),
@@ -169,7 +170,7 @@ export async function customerLedger(c) {
  const plan=b.plan??'';
  if(!amountOK(amount)||!uuid(nonce))return reply(400);
  let trx=rawTrx;
- let fee=0;
+ let fee=0,payoutFlow='',payoutType='';
  if(kind==='deposit'){
    if(await limited('wallet-deposit:'+uid,15,3600000))return reply(429);
    if(!accountTypes.includes(destination_type)||!channels.includes(provider)||!phone(destination,provider)||!phone(sender,provider)||plan!=='')return reply(400);
@@ -183,9 +184,14 @@ export async function customerLedger(c) {
    const receiver=await sql('SELECT name FROM gp_wallet_profiles WHERE uid=?',destination).first();
    if(!receiver||receiver.name!==b.recipientName)return reply(409,{code:'recipient_changed'});
  }else if(kind==='external'){
-   // Cash Out: 5% server-enforced fee, atomically debited (amount + fee) from verified D1 balance.
+   // Cash Out (5% server-enforced fee) and MFS Send Money (0% fee): both debit the verified D1 balance atomically.
    if(!channels.includes(provider)||!phone(destination,provider)||sender||rawTrx||plan)return reply(400);
-   fee=calcCashoutFee(amount);
+   if(b.flow!==undefined&&!['send','cashout'].includes(b.flow))return reply(400);
+   payoutFlow=b.flow==='send'?'send':'cashout';
+   const wantedType=b.payoutType===undefined||b.payoutType===''?(payoutFlow==='send'?'personal':'merchant'):b.payoutType;
+   if(!payoutTypes.includes(wantedType))return reply(400,{code:'invalid_account_type'});
+   payoutType=wantedType;
+   fee=payoutFlow==='send'?0:calcCashoutFee(amount);
  }else if(kind==='recharge'){
    fee=0;
    if(!networks.includes(provider)||!phone(destination)||!['prepaid','postpaid'].includes(plan)||sender||rawTrx)return reply(400);
@@ -193,15 +199,19 @@ export async function customerLedger(c) {
  // Mandatory 6-digit numeric PIN OR verified Biometric/Passkey on EVERY transaction.
  const pinErr=await verifyPin();
  if(pinErr)return reply(pinErr.status,{code:pinErr.code});
- const sameOrder=row=>row&&Object.entries({kind,provider,destination,sender,trx,plan,amount,fee,destination_type}).every(([k,v])=>row[k]===v);
- const result=row=>reply(200,{id:row.id,status:row.status,fee:row.fee||0,totalDebit:(row.amount||0)+(row.fee||0),receipt:{id:row.id,kind:row.kind,provider:row.provider,destination:row.destination,amount:row.amount,fee:row.fee||0,status:row.status,created:row.created,destination_type:row.destination_type}});
- const previous=await sql('SELECT * FROM gp_wallet_order_state WHERE uid=? AND nonce=?',uid,nonce).first();
+ const sameOrder=row=>row&&Object.entries({kind,provider,destination,sender,trx,plan,amount,fee,destination_type}).every(([k,v])=>row[k]===v)&&(kind!=='external'||((row.flow||'cashout')===payoutFlow&&(!row.payout_type||row.payout_type===payoutType)));
+ const result=row=>reply(200,{id:row.id,status:row.status,fee:row.fee||0,totalDebit:(row.amount||0)+(row.fee||0),receipt:{id:row.id,kind:row.kind,provider:row.provider,destination:row.destination,amount:row.amount,fee:row.fee||0,status:row.status,created:row.created,destination_type:row.destination_type,flow:row.flow||(row.kind==='external'?payoutFlow:''),payout_type:row.payout_type||(row.kind==='external'?payoutType:'')}});
+ const payoutSelect="SELECT s.*, coalesce(m.flow,'') AS flow, coalesce(m.account_type,'') AS payout_type FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta m ON m.order_id=s.id";
+ const previous=await sql(payoutSelect+' WHERE s.uid=? AND s.nonce=?',uid,nonce).first();
  if(previous)return sameOrder(previous)?result(previous):reply(409,{code:'conflict'});
  const id=crypto.randomUUID();
  try {
    const inserted=await sql(`INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,fee,destination_type)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)
     ON CONFLICT(uid,nonce) DO NOTHING RETURNING id`,id,uid,nonce,now,kind,provider,destination,sender,trx,plan,amount,fee,destination_type,token,uid,now).first();
+   if(inserted&&kind==='external'){
+    await sql('INSERT OR IGNORE INTO gp_wallet_payout_meta(order_id,flow,account_type,created) VALUES(?,?,?,?)',id,payoutFlow,payoutType,now).run();
+   }
    if(inserted){
     // ANTI-FAKE PROTECTION: Deposits NEVER auto-approve — they stay 'pending' until Admin verifies real funds.
     // Outgoing verified-balance orders (external Cash Out with 5% fee, recharge) settle immediately from real D1 balance.
@@ -213,7 +223,7 @@ export async function customerLedger(c) {
      ]);
     }
    }
-   const row=await sql('SELECT * FROM gp_wallet_order_state WHERE uid=? AND nonce=?',uid,nonce).first();
+   const row=await sql(payoutSelect+' WHERE s.uid=? AND s.nonce=?',uid,nonce).first();
    if(!sameOrder(row))return reply(409,{code:'conflict'});
    if(inserted)await push();
    return result(row);
@@ -281,8 +291,8 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  if(a==='ledger-queue'){
    if(!await sql('SELECT 1 AS ok WHERE '+auth,hash,now).first())return reply(401);
    const [pending,all,channels,banks]=await db.batch([
-     sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.status IN ('pending','processing') AND s.kind IN ('deposit','external','recharge') ORDER BY s.created DESC LIMIT 500"),
-     sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid ORDER BY s.created DESC LIMIT 300"),
+     sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.status IN ('pending','processing') AND s.kind IN ('deposit','external','recharge') ORDER BY s.created DESC LIMIT 500"),
+     sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid ORDER BY s.created DESC LIMIT 300"),
      sql('SELECT * FROM gp_wallet_channels ORDER BY '+CHANNEL_ORDER_SQL),
      sql('SELECT * FROM gp_wallet_international_banks WHERE deleted=0 ORDER BY country,bank_name')
    ]);
@@ -292,7 +302,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  if(a==='ledger-list'){
    const before=Number.isSafeInteger(b.before)?b.before:Number.MAX_SAFE_INTEGER;
    const [orders,providers,audit,orderTotals,bankTotals,balTotals]=await db.batch([
-      sql("SELECT s.*, p.name AS user_name, p.phone AS user_phone, (SELECT reference FROM gp_wallet_actions WHERE order_id=s.id ORDER BY seq DESC LIMIT 1) AS review_ref FROM gp_wallet_order_state s LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE seq<? ORDER BY seq DESC LIMIT 50",before),
+      sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone, (SELECT reference FROM gp_wallet_actions WHERE order_id=s.id ORDER BY seq DESC LIMIT 1) AS review_ref FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.seq<? ORDER BY s.seq DESC LIMIT 50",before),
       sql('SELECT * FROM gp_wallet_channels ORDER BY '+CHANNEL_ORDER_SQL),
       sql('SELECT * FROM gp_wallet_audit ORDER BY seq DESC LIMIT 50'),
       sql(`SELECT

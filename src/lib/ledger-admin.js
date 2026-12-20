@@ -59,9 +59,9 @@ export function createLedgerAdmin({api,t,isActive}){
    tail=data.orders.at(-1)?.seq;$('ledger-older').hidden=data.orders.length<50;
    $('ledger-orders').replaceChildren();
    for(const row of data.orders){
-    const card=el('article','');card.append(el('strong',(names[row.kind]||row.kind)+' · ৳'+(row.amount/100).toFixed(2)+' · '+labels[row.status]));
+    const card=el('article','');card.append(el('strong',(row.kind==='external'?(row.flow==='send'?t('টাকা পাঠান','Send Money'):t('ক্যাশ আউট','Cash Out')):(names[row.kind]||row.kind))+' · ৳'+(row.amount/100).toFixed(2)+' · '+labels[row.status]));
     addProviderIcon(card,row.provider);
-    for(const line of ['#'+row.seq+' · '+row.id,row.provider+' · '+row.destination+(row.destination_type?' · '+row.destination_type:''),row.uid,row.review_ref||'',row.kind==='deposit'?row.sender+' · '+row.trx:row.plan])if(line)card.append(el('p',line));
+    for(const line of ['#'+row.seq+' · '+row.id,row.provider+' · '+row.destination+(row.destination_type?' · '+row.destination_type:'')+(row.payout_type?' · '+row.payout_type:''),row.uid,row.review_ref||'',row.kind==='deposit'?row.sender+' · '+row.trx:row.plan])if(line)card.append(el('p',line));
     const options=row.kind==='deposit'&&row.status==='pending'?['approve','reject']:['external','recharge'].includes(row.kind)&&row.status==='pending'?['claim','refund']:row.status==='processing'?['settle','refund']:[];
     for(const action of options){
       const btn=el('button',actions[action]);btn.type='button';
@@ -481,11 +481,11 @@ export function createLedgerAdmin({api,t,isActive}){
   const card=el('article','');card.className='arb-card';card.dataset.arbId=row.id;
   const head=el('div','');head.className='arb-card-head';
   const amt=el('strong',arbTaka(row.amount));amt.className='arb-amount';
-  head.append(el('span',kindName[row.kind]||row.kind),amt);card.append(head);
+  head.append(el('span',row.kind==='external'&&row.flow==='send'?t('টাকা পাঠান (সেন্ড মানি)','Send Money'):(kindName[row.kind]||row.kind)),amt);card.append(head);
   card.append(arbRow(t('ব্যবহারকারী','User'),(row.user_name||t('নাম নেই','No name'))+' · '+(row.user_phone||'')));
   card.append(arbRow(t('মাধ্যম','Method'),providerNames[row.provider]||row.provider));
   if(row.kind==='deposit'){card.append(arbRow(t('প্রেরক নম্বর','Sender number'),row.sender));card.append(arbRow(t('ট্রানজেকশন আইডি','Transaction ID'),row.trx));}
-  else{card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));if(row.fee)card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee)));}
+  else{card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));if(row.payout_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.payout_type==='merchant'?t('মার্চেন্ট','Merchant'):row.payout_type==='agent'?t('এজেন্ট','Agent'):t('পার্সোনাল','Personal')));if(row.kind==='external')card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee||0)));else if(row.fee)card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee)));}
   {const line=arbRow(t('স্ট্যাটাস','Status'),'');const badge=line.querySelector('b');badge.textContent=arbStatusLabel(row);badge.className='arb-badge '+row.status;card.append(line);}
   card.append(arbRow(t('সময়','Time'),arbWhen(row.created)));
   if(actionable&&row.kind==='deposit'&&row.status==='pending')arbActions(card,[

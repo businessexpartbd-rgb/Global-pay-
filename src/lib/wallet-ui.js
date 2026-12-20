@@ -368,7 +368,7 @@ function openPanel(id) {
 
   if(document.body.dataset.walletMode==="manual"){
     if(id==="wallet"){balance.click();return;}
-    const routes={send:"internal",mobile:"recharge",withdraw:"external",payment:"payment",deposit:"deposit",history:"history",profile:"profile",users:"referral",international:"international"};
+    const routes={send:"mfssend",mobile:"recharge",withdraw:"external",payment:"payment",deposit:"deposit",history:"history",profile:"profile",users:"referral",international:"international"};
     if(Object.hasOwn(routes,id)){
       location.assign("/app/wallet/?lang="+(document.documentElement.lang==="en"?"en":"bn")+"&mode="+routes[id]);
       return;

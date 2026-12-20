@@ -284,6 +284,62 @@ for(let i=0;i<12;i++){
   await call('wallet-state',{},aa,200,base,'198.51.100.42');
 }
 console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin Turnstile, 5-admin & zero IP lock tests passed');
+
+// === Send Money (MFS bKash/Nagad/Rocket/Upay) & Cash Out (Merchant/Agent/Personal) ===
+{
+ const pinA=password;
+ const cUser=await signup('01700000013','Test Three'),cc=cUser.cookie;
+ // Fund via Admin Panel manual credit (balance given from Admin panel)
+ const mc=await call('ledger-manual-create',{uid:cUser.id,amount:1000000,note:'Payout test funding'},owner);
+ await call('ledger-manual-review',{id:mc.id,decision:'approved'},owner);
+ const balOf=async c=>(await call('wallet-state',{},c)).balance;
+ const startA=await balOf(cc);
+ assert(startA>=2000,'need funded wallet for payout tests, got '+startA);
+ const combos=[['bkash','personal'],['nagad','merchant'],['rocket','agent'],['upay','personal']];
+ let expect=startA;
+ for(const [provider,payoutType] of combos){
+  const r=await call('wallet-order',{kind:'external',flow:'send',payoutType,provider,destination:provider==='rocket'?'017000000045':'01700000004',amount:200,nonce:randomUUID(),pin:pinA},cc);
+  assert.equal(r.status,'completed');assert.equal(r.fee,0);assert.equal(r.totalDebit,200);
+  assert.equal(r.receipt.flow,'send');assert.equal(r.receipt.payout_type,payoutType);
+  expect-=200;assert.equal(await balOf(cc),expect);
+  const rc=await call('wallet-receipt',{id:r.id},cc);assert.equal(rc.receipt.flow,'send');assert.equal(rc.receipt.payout_type,payoutType);
+ }
+ for(const [provider,payoutType] of [['bkash','merchant'],['nagad','agent'],['upay','personal'],['rocket','merchant']]){
+  const r=await call('wallet-order',{kind:'external',flow:'cashout',payoutType,provider,destination:'01800000005',amount:1000,nonce:randomUUID(),pin:pinA},cc);
+  assert.equal(r.status,'completed');assert.equal(r.fee,50);assert.equal(r.totalDebit,1050);
+  assert.equal(r.receipt.flow,'cashout');assert.equal(r.receipt.payout_type,payoutType);
+  expect-=1050;assert.equal(await balOf(cc),expect);
+ }
+ const legacy=await call('wallet-order',{kind:'external',provider:'bkash',destination:'01800000005',amount:100,nonce:randomUUID(),pin:pinA},cc);
+ assert.equal(legacy.fee,5);assert.equal(legacy.receipt.flow,'cashout');assert.equal(legacy.receipt.payout_type,'merchant');expect-=105;
+ assert.equal(await balOf(cc),expect);
+ await call('wallet-order',{kind:'external',flow:'send',payoutType:'personal',provider:'bkash',destination:'01700000004',amount:100,nonce:randomUUID(),pin:'111111'},cc,403);
+ await call('wallet-order',{kind:'external',flow:'cashout',payoutType:'merchant',provider:'bkash',destination:'01700000004',amount:100,nonce:randomUUID()},cc,400);
+ await call('wallet-order',{kind:'external',flow:'send',payoutType:'vip',provider:'bkash',destination:'01700000004',amount:100,nonce:randomUUID(),pin:pinA},cc,400);
+ await call('wallet-order',{kind:'external',flow:'other',provider:'bkash',destination:'01700000004',amount:100,nonce:randomUUID(),pin:pinA},cc,400);
+ await call('wallet-order',{kind:'external',flow:'send',provider:'paypal',destination:'01700000004',amount:100,nonce:randomUUID(),pin:pinA},cc,400);
+ await call('wallet-order',{kind:'external',flow:'send',provider:'bkash',destination:'12345',amount:100,nonce:randomUUID(),pin:pinA},cc,400);
+ assert.equal(await balOf(cc),expect);
+ const overAmount=Math.min(10000000,Math.floor(expect/100)*100+100);
+ const over=await call('wallet-order',{kind:'external',flow:'send',provider:'nagad',destination:'01700000004',amount:overAmount,nonce:randomUUID(),pin:pinA},cc,409);
+ assert.equal(over.code,'insufficient_balance');
+ // Cash Out: amount itself fits, but amount + 5% fee exceeds balance
+ const fit=Math.floor(expect/100)*100;
+ if(fit>=100&&fit<=expect&&fit+Math.round(fit*0.05)>expect){
+  const oc=await call('wallet-order',{kind:'external',flow:'cashout',provider:'nagad',destination:'01700000004',amount:fit,nonce:randomUUID(),pin:pinA},cc,409);
+  assert.equal(oc.code,'insufficient_balance');
+ }
+ assert.equal(await balOf(cc),expect);
+ const hist=await call('wallet-history',{},cc);
+ assert(hist.rows.some(x=>x.kind==='external'&&x.flow==='send'&&x.payout_type==='agent'),'history missing MFS send');
+ assert(hist.rows.some(x=>x.kind==='external'&&x.flow==='cashout'&&x.payout_type==='merchant'),'history missing cash out');
+ const st=await call('wallet-state',{},cc);
+ assert(st.orders.some(x=>x.flow==='send'&&x.provider==='upay'));
+ const adminList=await call('ledger-list',{},owner);
+ assert(adminList.orders.some(x=>x.flow==='send'&&x.provider==='upay'&&x.status==='completed'),'admin list missing MFS send');
+ assert(adminList.orders.some(x=>x.flow==='cashout'&&x.payout_type==='agent'),'admin list missing cash out type');
+ console.log('Send Money (MFS) & Cash Out payout tests passed');
+}
 await call('wallet-revoke',{},bb);await call('wallet-state',{},bb,401);
 await call('revoke',{},owner);await call('ledger-list',{},owner,401);
 console.log('Local Worker API authorization, origin, concurrent approvals/transfers, reserves/refunds, manual settlement and revocation passed');

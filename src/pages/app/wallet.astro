@@ -97,6 +97,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <section class="dash-actions unified-home-card">
 <div class="choices">
 <button data-mode="deposit" type="button"><span class="service-symbol"><Icon name="deposit"/></span><span>{t('অ্যাড মানি','Add Money')}</span></button>
+<button data-mode="mfssend" type="button" hidden aria-hidden="true" tabindex="-1"></button>
 <button data-mode="internal" type="button"><span class="service-symbol"><Icon name="send"/></span><span>{t('টাকা পাঠান','Send Money')}</span></button>
 <button data-mode="external" type="button"><span class="service-symbol"><Icon name="withdraw"/></span><span>{t('ক্যাশ আউট','Cash Out')}</span></button>
 <button id="open-international-transfer" type="button"><span class="service-symbol"><Icon name="bank"/></span><span>{t('ব্যাংক','Bank')}</span></button>
@@ -175,6 +176,24 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
   <p id="mfs-empty-notice" class="gp-mfs-empty-notice" hidden role="status"></p>
 </div>
 <div id="provider-box"><label>{t('মাধ্যম','Provider')}<select id="provider" name="provider"></select></label><div id="provider-logo"></div><p id="provider-type" class="small" hidden></p></div>
+<div id="payout-provider-panel" class="gp-payout-panel" hidden>
+  <span class="gp-payout-label" id="payout-provider-label">{t('মাধ্যম নির্বাচন করুন','Choose provider')}</span>
+  <div class="gp-mfs-grid gp-payout-grid" role="group" aria-labelledby="payout-provider-label">
+    <button type="button" class="gp-mfs-card" data-payout-pick="bkash" aria-pressed="true"><img src="/images/bkash.svg" alt="bKash" width="76" height="40" loading="eager" decoding="sync"/><span>{t('বিকাশ','bKash')}</span></button>
+    <button type="button" class="gp-mfs-card" data-payout-pick="nagad" aria-pressed="false"><img src="/images/nagad.png" alt="Nagad" width="76" height="40" loading="eager" decoding="sync"/><span>{t('নগদ','Nagad')}</span></button>
+    <button type="button" class="gp-mfs-card" data-payout-pick="rocket" aria-pressed="false"><img src="/images/rocket.svg" alt="Rocket" width="76" height="40" loading="eager" decoding="sync"/><span>{t('রকেট','Rocket')}</span></button>
+    <button type="button" class="gp-mfs-card" data-payout-pick="upay" aria-pressed="false"><img src="/images/upay.svg" alt="Upay" width="76" height="40" loading="eager" decoding="sync"/><span>{t('উপায়','Upay')}</span></button>
+  </div>
+  <button type="button" id="payout-wallet-option" class="gp-payout-wallet-btn" hidden>{t('Global Pay ওয়ালেট থেকে ওয়ালেটে পাঠান','Send Global Pay wallet to wallet')}</button>
+</div>
+<div id="payout-type-panel" class="gp-payout-panel" hidden>
+  <span class="gp-payout-label" id="payout-type-label">{t('প্রাপকের অ্যাকাউন্টের ধরন','Recipient account type')}</span>
+  <div class="gp-payout-types" role="group" aria-labelledby="payout-type-label">
+    <button type="button" data-payout-type="personal" aria-pressed="false">{t('পার্সোনাল','Personal')}</button>
+    <button type="button" data-payout-type="merchant" aria-pressed="false">{t('মার্চেন্ট','Merchant')}</button>
+    <button type="button" data-payout-type="agent" aria-pressed="false">{t('এজেন্ট','Agent')}</button>
+  </div>
+</div>
 <div id="deposit-box" hidden>
   <div class="gp-pay-num-row"><label>{t('পেমেন্ট নম্বর','Payment number')}<input id="payment-number" readonly/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button></div>
   <p class="anti-fake-notice">{t('বেটা মোডে অ্যাড মানি অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, Add Money requests are credited after Admin verification & approval, and you will receive an in-wallet notification.')}</p>
@@ -191,6 +210,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div class="wallet-captcha tx-captcha" data-captcha-action="wallet-order"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
 <p id="order-hint"></p><button type="submit" class="auth-primary">{t('অনুরোধ নিশ্চিত করুন','Confirm request')}</button>
 </form>
+<p id="order-balance-warning" class="gp-balance-warning" role="alert" hidden>{t('আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই','Insufficient balance in your wallet')}</p>
 <article id="order-receipt" hidden><h3>{t('লেনদেনের রসিদ','Transaction receipt')}</h3><p id="receipt-text"></p><button id="receipt-copy" type="button">{t('রসিদ কপি করুন','Copy receipt')}</button></article>
 </section>
 <div id="home-banner-host"><section id="default-banner" class="dash-default-banner"><div><small>{t('নিরাপত্তা','Safety')}</small><h2>{t('নিজের তথ্য সুরক্ষিত রাখুন','Keep your details safe')}</h2><p>{t('পাসওয়ার্ড বা OTP শেয়ার করবেন না।','Never share your password or OTP.')}</p></div><WalletArt kind="shield"/></section><section class="dash-banner" id="banner-section" aria-label={t('অফার ও ঘোষণা','Offers and updates')} hidden><div id="banner-slide"></div><div class="banner-controls"><button id="banner-prev" type="button" aria-label={t('আগের ছবি','Previous slide')}><Icon name="left"/></button><div id="banner-dots"></div><button id="banner-next" type="button" aria-label={t('পরের ছবি','Next slide')}><Icon name="right"/></button><button id="banner-pause" type="button" aria-label={t('স্লাইড বন্ধ করুন','Pause slides')}><Icon name="pause"/></button></div></section></div>
@@ -318,6 +338,21 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
   </form>
 </dialog>
 
+<style is:global>
+.gp-payout-panel{margin:4px 0 12px}
+.gp-payout-panel[hidden]{display:none!important}
+.gp-payout-label{display:block;font-weight:700;font-size:14px;color:#4a2a3b;margin:6px 0 8px}
+.gp-payout-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gp-payout-grid .gp-mfs-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:0;padding:8px 4px;min-height:74px;border-radius:14px;border:1.5px solid #f1d4e2;background:#fff;color:#4a2a3b;font-weight:700;font-size:12.5px}
+.gp-payout-grid .gp-mfs-card img{max-width:100%;height:32px;object-fit:contain}
+.gp-payout-grid .gp-mfs-card[aria-pressed="true"]{border-color:#e2136e;background:#fff0f6;box-shadow:0 0 0 2px #e2136e33}
+.gp-payout-wallet-btn{display:block;width:100%;margin:10px 0 0;background:#fff;color:#a3094b;border:1.5px dashed #e9a8c6;font-weight:700;font-size:13px}
+.gp-payout-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gp-payout-types button{margin:0;background:#fff;color:#a3094b;border:1.5px solid #f1d4e2;font-weight:700;font-size:13.5px}
+.gp-payout-types button[aria-pressed="true"]{background:#b50d56;border-color:#b50d56;color:#fff}
+.gp-balance-warning{margin:8px 0;padding:10px 12px;border-radius:12px;background:#fdecec;border:1px solid #f3b4b4;color:#b91c1c;font-weight:700}
+.gp-balance-warning[hidden]{display:none!important}
+</style>
 </body></html>
 <style is:global>
 .service-line-icon{width:32px;height:32px;display:block;color:#c20e5e;flex:none}.payment-qr-cta .service-line-icon{display:inline-block;vertical-align:middle;margin-right:8px;width:24px;height:24px}
