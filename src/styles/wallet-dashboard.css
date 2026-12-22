@@ -322,3 +322,9 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 .gp-support-form input{flex:1;border:1.5px solid #e6c6d5;border-radius:12px;padding:10px 12px;font-size:14px;margin:0}
 .gp-support-form button{background:#e2136e;color:#fff;border:0;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;white-space:nowrap}
 @media (max-width:420px){.gp-mfs-grid{gap:7px}.gp-mfs-card{padding:10px 4px;min-height:76px}.gp-mfs-card img{width:46px;height:28px}}
+
+/* Live-support footer tab and explicit ticket closure. */
+.dash-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dash-nav button{padding-inline:1px;font-size:clamp(10px,2.6vw,12px)}
+.gp-support-end{display:block;width:calc(100% - 24px);margin:9px 12px 0;min-height:36px;padding:6px 9px;border:1px solid #e8bdcf;border-radius:10px;background:#fff4f9;color:#8d124c;font-size:12px;font-weight:700;text-align:center}
+.gp-support-end:disabled{opacity:.5}

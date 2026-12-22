@@ -66,6 +66,15 @@ export async function customerSupport({ b, env, sql, db, uid, now, reply, limite
     return reply(200, { tickets: list, activeTicket, messages, adminActive });
   }
 
+  if (a === "wallet-support-close") {
+    if (!isUuid(b.ticketId)) return reply(400);
+    const closed = await sql(
+      "UPDATE gp_support_tickets SET status='closed',handler='ai',admin_active_until=0,updated=? WHERE id=? AND uid=? AND status='open' RETURNING id",
+      now, b.ticketId, uid,
+    ).first();
+    return reply(closed?200:404, { ok:!!closed });
+  }
+
   if (a === "wallet-support-send") {
     if (await limited("wallet-support-send:" + uid, 30, 600000)) return reply(429);
     const body = cleanSupportText(b.message, 1000);

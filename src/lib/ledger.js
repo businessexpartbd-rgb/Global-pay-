@@ -137,7 +137,7 @@ export async function customerLedger(c) {
    referrals:listRows.results||[],
   });
  }
- if(['wallet-support-list','wallet-support-send','wallet-support-ai-reply'].includes(a))return customerSupport({b,env,sql,db,uid,now,reply,limited});
+ if(['wallet-support-list','wallet-support-send','wallet-support-ai-reply','wallet-support-close'].includes(a))return customerSupport({b,env,sql,db,uid,now,reply,limited});
  if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply});
  if(a==='wallet-state'){
    const [balance,reserved,orders,incoming,providers,pk]=await db.batch([

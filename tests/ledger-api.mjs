@@ -374,6 +374,18 @@ await call('ledger-support-handoff',{ticketId,mode:'close'},owner);
 const nextChat=await call('wallet-support-send',{ticketId,message:'New separate request'},aa);
 assert.notEqual(nextChat.ticket.id,ticketId);
 assert.equal(nextChat.countdownSeconds,5);
+assert.equal((await call('wallet-support-close',{ticketId:nextChat.ticket.id},aa)).ok,true);
+const reopened=await call('wallet-support-send',{ticketId:nextChat.ticket.id,message:'Another new chat'},aa);
+assert.notEqual(reopened.ticket.id,nextChat.ticket.id);
+assert.equal(reopened.countdownSeconds,5);
+await call('wallet-support-close',{ticketId:reopened.ticket.id},bb,404);
+const {applyGreetingRule}=await import('../src/lib/support-chat.js');
+assert.equal(applyGreetingRule('Your request is noted.',true,'Hello'),'Assalamu Alaikum. Hello Sir, Your request is noted.');
+assert.equal(applyGreetingRule('Assalamu Alaikum! Hello Sir, Happy to help.',true,'Hello'),'Assalamu Alaikum. Hello Sir, Happy to help.');
+assert.equal(applyGreetingRule('Hello Sir, Please check your payment number.',false,'Hello'),'Sir, Please check your payment number.');
+assert.equal(applyGreetingRule('আপনার ডিপোজিট যাচাই করা হচ্ছে।',true,'আমার ডিপোজিট'),'আসসালামু আলাইকুম। হ্যালো স্যার, আপনার ডিপোজিট যাচাই করা হচ্ছে।');
+assert.equal(applyGreetingRule('আসসালামু আলাইকুম। হ্যালো স্যার, আবার লিখুন।',false,'আমার ডিপোজিট'),'স্যার, আবার লিখুন।');
+assert.equal(applyGreetingRule('অনুরোধ গ্রহণ করেছি।',false,'আমার ডিপোজিট'),'স্যার, অনুরোধ গ্রহণ করেছি।');
 console.log('Support ticket first-countdown, admin takeover, exclusive Gemini and resume tests passed');
 
 await call('wallet-revoke',{},bb);await call('wallet-state',{},bb,401);

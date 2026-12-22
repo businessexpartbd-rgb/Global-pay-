@@ -268,6 +268,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button id="open-qr" class="dash-primary-qr" type="button"><span class="dash-qr-circle"><Icon name="qr"/></span>{t('QR স্ক্যান','QR scan')}</button>
 <button data-view="offers" type="button"><Icon name="gift"/>{t('অফার','Offers')}</button>
 <button data-view="profile" type="button"><Icon name="users"/>{t('প্রোফাইল','Profile')}</button>
+<button type="button" id="open-wallet-support-nav"><Icon name="chat"/>{t('সাপোর্ট','Support')}</button>
 </nav>
 </div>
 <dialog id="qr-dialog" aria-labelledby="qr-title"><div class="qr-header"><h2 id="qr-title">{t('QR পেমেন্ট','QR payment')}</h2><button id="qr-close" type="button" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button></div>
@@ -331,6 +332,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
     </div>
     <button type="button" id="wallet-support-close" class="gp-modal-x" aria-label={t('বন্ধ করুন','Close')}>✕</button>
   </div>
+  <button type="button" id="wallet-support-end" class="gp-support-end">{t('চ্যাট শেষ করুন · নতুন চ্যাট শুরু করা যাবে','End chat · Start a new chat anytime')}</button>
   <div id="wallet-support-thread" class="gp-support-thread" aria-live="polite"></div>
   <div id="wallet-support-countdown" class="gp-support-countdown" hidden role="status" aria-live="polite"></div>
   <form id="wallet-support-form" class="gp-support-form">

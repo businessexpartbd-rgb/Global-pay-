@@ -1438,8 +1438,24 @@ if($('open-wallet-support')){
  };
 }
 if($('open-wallet-support-tile'))$('open-wallet-support-tile').onclick=()=>$('open-wallet-support')?.click();
+if($('open-wallet-support-nav'))$('open-wallet-support-nav').onclick=()=>$('open-wallet-support')?.click();
 if($('wallet-support-close')){
  $('wallet-support-close').onclick=()=>{stopSupportCountdown();supDialog?.close();};
+}
+if($('wallet-support-end')){
+ $('wallet-support-end').onclick=async()=>{
+  if(!activeSupportTicketId)return;
+  const button=$('wallet-support-end');button.disabled=true;
+  try{
+   await api('wallet-support-close',{ticketId:activeSupportTicketId});
+   activeSupportTicketId=null;stopSupportCountdown();
+   supDialog?.close();
+   if(supThread)supThread.replaceChildren();
+   msg(t('চ্যাট শেষ হয়েছে। নতুন চ্যাট শুরু করলে নতুন করে সাপোর্ট পাবেন।','Chat ended. Open Live Support to start a new conversation.'));
+  }catch{
+   if(supStatus)supStatus.textContent=t('চ্যাট শেষ করা যায়নি। আবার চেষ্টা করুন।','Could not end chat. Please try again.');
+  }finally{button.disabled=false}
+ };
 }
 supDialog?.addEventListener('close',stopSupportCountdown);
 setInterval(()=>{void pollSupportTicket()},4000);
