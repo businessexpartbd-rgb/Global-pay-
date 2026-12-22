@@ -346,7 +346,7 @@ await call('ledger-channel',{provider:'nagad',destination:nagadVirtualFixture,en
 assert.equal((await call('wallet-state',{},aa)).providers.find(p=>p.provider==='nagad')?.destination,nagadVirtualFixture);
 await call('ledger-channel',{provider:'nagad',destination:'985600000000000',enabled:true,accountType:'personal'},owner,400);
 await call('ledger-channel',{provider:'bkash',destination:nagadVirtualFixture,enabled:true,accountType:'personal'},owner,400);
-const virtualDeposit=await call('wallet-order',{...deposit,provider:'nagad',destination:nagadVirtualFixture,trx:'NAGADVC0001',nonce:randomUUID()},aa);
+const virtualDeposit=await call('wallet-order',{...deposit,provider:'nagad',destination:nagadVirtualFixture,trx:'NAGADVC0001',nonce:randomUUID(),pin:'654321'},aa);
 assert.equal(virtualDeposit.status,'pending');
 await call('wallet-order',{kind:'external',provider:'nagad',destination:nagadVirtualFixture,amount:100,nonce:randomUUID(),pin:password},aa,400);
 console.log('Nagad virtual-number admin -> Wallet -> pending deposit and payout validation passed');
