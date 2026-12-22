@@ -29,6 +29,8 @@ try:
           'ledger-manual-list':{'rows':[]},'ledger-bill-list':{'categories':[],'billers':[],'orders':[]},
           'team-list':{'members':[],'capacity':5}}.get(a,{})
     if a=='calc-lock':data={'ok':True}
+    if a=='calc-unlock':data={'state':'passcode' if b.get('code')=='12345' else 'none'}
+    if a=='calc-keepalive':data={'unlockUntil':int(time.time()*1000)+120000}
     route.fulfill(status=200,json=data)
    page.route('**/app/control',api)
    page.route('https://challenges.cloudflare.com/**',lambda r:r.abort())
@@ -55,14 +57,27 @@ try:
    page.locator('[data-admin-nav="ledger-admin"]').click()
    page.locator('#ledger-admin').wait_for(state='visible')
    page.locator('#ledger-channels img[src="/images/nagad.png"]').wait_for()
-   page.reload()
-   page.locator('#panel').wait_for(state='visible')
-   # Clock-fast-forward proves refresh did not renew the original deadline.
-   page.clock.fast_forward(121000)
+   assert page.locator('#admin-section-dialog').is_visible()
+   page.locator('#admin-dialog-close').click()
+   assert page.locator('#admin-section-dialog').is_hidden()
+   for link in page.locator('.admin-nav-grid a').all():
+    target=link.get_attribute('data-admin-nav')
+    link.click()
+    assert page.locator('#admin-section-dialog').is_visible(),target
+    assert page.locator('#admin-dialog-content #'+target).count()==1,target
+    assert page.locator('#admin-dialog-content > :is(section,details)').is_visible(),target
+    page.locator('#admin-dialog-close').click()
+    assert page.locator('#admin-section-dialog').is_hidden(),target
+   page.locator('#admin-clear-cache').click()
+   page.wait_for_function("document.querySelector('#status').textContent.includes('Cache cleared') || document.querySelector('#status').textContent.includes('ক্যাশ পরিষ্কার হয়েছে')")
+   page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
    page.locator('#calc-shell').wait_for(state='visible')
+   assert page.locator('#panel').is_hidden()
+   for digit in '12345':page.locator('[data-num="'+digit+'"]').click()
+   page.locator('#passcode-modal').wait_for(state='visible')
    assert page.locator('#panel').is_hidden()
    assert not errors,errors
    ctx.close()
   browser.close()
- print('Admin bilingual mobile/tablet/desktop, navigation, provider icons, filters and calculator expiry passed')
+ print('Admin bilingual mobile/tablet/desktop, navigation, provider icons, filters and calculator exit lock passed')
 finally:server.shutdown()

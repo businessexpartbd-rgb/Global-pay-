@@ -182,6 +182,10 @@ function inputDigit(d) {
     calcCur = calcCur === "0" && d !== "." ? d : calcCur + d;
   }
   renderCalc();
+  // The primary calculator shortcut only opens the existing server-validated
+  // login gate. A saved session still requires the account's own PIN.
+  if (calcCur === "12345" && calcOp === null && calcStored === null && !calcChecking && !active)
+    void handleEquals();
 }
 
 function inputOp(nextOp) {
@@ -219,6 +223,7 @@ async function handleEquals() {
       calcChecking = true;
       try {
         const res = await api("calc-unlock", { code: candidate });
+        if(calcCur!==candidate || calcOp!==null)return;
         if (res.state === "setup") {
           calcReset();
           openSetupModal();
@@ -472,12 +477,14 @@ $("setup-form").onsubmit = async (e) => {
   try {
     const turnstileToken = adminCaptchas.get("setup-form")?.token || "";
     if (adminSitekey && !turnstileToken) { msg.textContent = t("নিরাপত্তা যাচাই সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করুন।", "Please wait for security verification."); return; }
-    const registered=await api("setup", { email, confirmEmail, code, confirmCode, calculatorPin, confirmCalculatorPin, ...(turnstileToken ? { turnstileToken } : {}) });
+    const registered=await api("setup", { email, confirmEmail, code, confirmCode, calculatorPin, confirmCalculatorPin, token: f.elements.token.value, ...(turnstileToken ? { turnstileToken } : {}) });
     closeSetupModal();
     await unlockPanel(registered.unlockUntil);
   } catch (err) {
     msg.textContent =
-      (err.status === 403 || err.status === 409)
+      err.code === "admin_enrollment_required"
+        ? t("নতুন অ্যাডমিনের জন্য অনুমোদিত নিবন্ধন কোড প্রয়োজন।","An authorized enrollment code is required for new administrators.")
+        : (err.status === 403 || err.status === 409)
         ? t(
             "অ্যাডমিন অ্যাকাউন্ট ইতিমধ্যে তৈরি হয়ে গেছে।",
             "Admin account already exists.",
@@ -538,6 +545,9 @@ async function refreshTeam(){
 $("team-section").addEventListener("toggle",()=>{if($("team-section").open)refreshTeam()});
 
 /* ====== Panel Visibility (Cover vs Logout) ====== */
+const exitLockKey="gp-admin-exit-lock";
+function isExitLocked(){try{return sessionStorage.getItem(exitLockKey)==="1"}catch{return false}}
+function setExitLocked(on){try{if(on)sessionStorage.setItem(exitLockKey,"1");else sessionStorage.removeItem(exitLockKey)}catch{}}
 let calcUnlockDeadline=0;
 let calcUnlockTimeout=null;
 function stopCalculatorTimer(){
@@ -559,8 +569,9 @@ function checkCalculatorLease(){
  return active;
 }
 async function unlockPanel(until) {
-  // Only the authenticated server can grant a two-minute window.
+  // Only the authenticated server can grant or renew the short lease.
   if(!scheduleCalculatorLock(until))return;
+  setExitLocked(false);
   active = true;
   const v = version;
   $("calc-shell").hidden = true;
@@ -577,6 +588,8 @@ async function unlockPanel(until) {
 }
 
 function coverToCalculator() {
+  setExitLocked(true);
+  closeAdminPopup();
   stopCalculatorTimer();
   calcUnlockDeadline=0;
   version++;
@@ -589,6 +602,8 @@ function coverToCalculator() {
 }
 
 function lock() {
+  setExitLocked(true);
+  closeAdminPopup();
   stopCalculatorTimer();
   calcUnlockDeadline=0;
   version++;
@@ -890,7 +905,7 @@ $("change-code-form").onsubmit = async (e) => {
 // The settings tab is normally collapsed; surface both personal PIN and
 // payment-number management directly from the top bar.
 $("open-number-settings")?.addEventListener("click",()=>{
- document.querySelector('[data-arb-tab="channels"]')?.click();
+ openAdminPopup("ledger-admin",t("নম্বর যোগ করুন","Add number"));
  requestAnimationFrame(()=>{
   const form=$("ledger-channel-form");
   if(!form)return;
@@ -901,7 +916,7 @@ $("open-number-settings")?.addEventListener("click",()=>{
  });
 });
 $("open-calculator-settings")?.addEventListener("click",()=>{
- document.querySelector('[data-arb-tab="channels"]')?.click();
+ openAdminPopup("owner-security",t("আমার PIN","My PIN"));
  const form=$("calculator-pin-form");
  const details=form?.closest("details");
  if(details)details.open=true;
@@ -967,7 +982,7 @@ $("change-email-form").onsubmit = async (e) => {
   // The server validates the HttpOnly session cookie; never cache credentials locally.
   const session=await api("admin-session");
   // Keep the same server-issued deadline across refresh; never reset its clock.
-  if(Number(session.unlockUntil)>Date.now())await unlockPanel(session.unlockUntil);
+  if(!isExitLocked()&&Number(session.unlockUntil)>Date.now())await unlockPanel(session.unlockUntil);
   else coverToCalculator();
  }catch(e){
   // Offline/network errors must not revoke the stored session or expose admin data.
@@ -1104,7 +1119,7 @@ addEventListener("online", () => {
   } else if ($("panel").hidden) {
     // Restore only a still-valid server session after reconnecting.
     api("admin-session").then(session=>{
-      if(Number(session.unlockUntil)>Date.now())void unlockPanel(session.unlockUntil);
+      if(!isExitLocked()&&Number(session.unlockUntil)>Date.now())void unlockPanel(session.unlockUntil);
       else coverToCalculator();
     }).catch(()=>{});
   }
@@ -1122,53 +1137,92 @@ function syncPendingAlerts(){
   if(reg?.active)reg.active.postMessage("sync");
  }).catch(()=>{});
 }
-// Refresh, tab switching, app minimization and focus changes do not reset the
-// two-minute timer. A late browser wake-up checks the original deadline.
-async function resumeActiveCalculator(){
- if(!checkCalculatorLease())return;
+// A foreground dashboard renews its server-issued short lease. Leaving the
+// screen locks only this session's calculator shell, not the saved login.
+let renewing=false;
+async function renewActiveCalculator(){
+ if(!active||document.hidden||renewing||!checkCalculatorLease())return;
+ renewing=true;
  const v=version;
  try{
-  const session=await api("admin-session");
-  if(v!==version||!active)return;
-  // A manual lock or account change in another tab must not keep this
-  // tab's stale dashboard open. Refresh or the personal PIN revalidates it.
-  if(Number(session.unlockUntil)!==calcUnlockDeadline){coverToCalculator();return;}
-  if(checkCalculatorLease()){feed();syncPendingAlerts();}
- }catch(e){if(v===version&&active&&(e.status===401||e.status===403))lock();}
+  const result=await api("calc-keepalive",{unlockUntil:calcUnlockDeadline});
+  if(v===version&&active&&!document.hidden)scheduleCalculatorLock(result.unlockUntil);
+ }catch(e){
+  if(v===version&&active&&[401,403,423].includes(e.status))coverToCalculator();
+ }finally{renewing=false;}
 }
-document.addEventListener("visibilitychange", () => {
-  if(!document.hidden)void resumeActiveCalculator();
+function relockForReentry(){
+ if(!active)return;
+ // Fetch keepalive preserves same-origin credentials and the anti-CSRF header.
+ // Lock the screen locally even if the browser cannot deliver the request;
+ // the server lease expires without an active foreground heartbeat.
+ void fetch("/app/control",{
+  method:"POST",credentials:"same-origin",cache:"no-store",keepalive:true,
+  headers:{"Content-Type":"application/json","X-GP":"1"},
+  body:JSON.stringify({action:"calc-lock"})
+ }).catch(()=>{});
+ coverToCalculator();
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden)relockForReentry();
 });
-addEventListener("pageshow",()=>{void resumeActiveCalculator();});
-setInterval(() => {
-  if (
-    checkCalculatorLease() &&
-    !document.hidden &&
-    navigator.onLine &&
-    $("rows").childElementCount <= 50
-  )
-    feed();
-}, 15000);
+addEventListener("pagehide",relockForReentry);
+setInterval(()=>{
+ if(checkCalculatorLease()&&!document.hidden&&navigator.onLine){
+  void renewActiveCalculator();
+  if($("rows").childElementCount<=50)void feed();
+ }
+},15000);
 
-// Wallet-aligned quick navigation: open collapsed panels before scrolling.
-document.querySelectorAll('[data-admin-nav]').forEach(link=>{
- link.addEventListener('click',event=>{
-  const id=link.getAttribute('data-admin-nav'),target=document.getElementById(id);
-  if(!target)return;
+// Open the actual sections in an accessible modal; move, never clone, the
+// forms and history so their existing listeners and data remain intact.
+const adminDialog=$("admin-section-dialog");
+let popupRestore=null;
+function closeAdminPopup(){
+ if(!adminDialog?.open)return;
+ adminDialog.close();
+ restorePopup();
+}
+function restorePopup(){
+ if(!popupRestore)return;
+ const {target,marker}=popupRestore;
+ marker.replaceWith(target);
+ popupRestore=null;
+}
+adminDialog?.addEventListener("close",()=>{if(!adminDialog.open)restorePopup();});
+$("admin-dialog-close")?.addEventListener("click",closeAdminPopup);
+function openAdminPopup(id,title){
+ if(!active||!adminDialog)return;
+ closeAdminPopup();
+ let target=$(id);
+ if(!target)return;
+ if(id==="queue"||id==="rows")target=target.closest("section");
+ if(!target)return;
+ if(id==="admin-support-section"&&$("admin-support-content").hidden)$("admin-support-toggle").click();
+ if(target.tagName==="DETAILS")target.open=true;
+ const marker=document.createComment("admin-section");
+ target.before(marker);
+ popupRestore={target,marker};
+ $("admin-dialog-title").textContent=title;
+ $("admin-dialog-content").append(target);
+ adminDialog.showModal();
+}
+document.querySelectorAll("[data-admin-nav]").forEach(link=>{
+ link.addEventListener("click",event=>{
   event.preventDefault();
-  if(id==='admin-support-section' && $('admin-support-content').hidden)$('admin-support-toggle').click();
-  if(!['admin-support-section','live-notifs','admin-review-board'].includes(id)){
-   document.querySelector('[data-arb-tab="channels"]')?.click();
-   if(id==='queue')target.closest('section').hidden=false;
-  }
-  if(target.tagName==='DETAILS')target.open=true;
-  for(let parent=target.parentElement;parent;parent=parent.parentElement){
-   if(parent.tagName==='DETAILS')parent.open=true;
-  }
-  document.getElementById('admin-nav-status').textContent=link.querySelector('strong')?.textContent||'';
-  target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
-  history.replaceState(null,'','#'+id);
+  openAdminPopup(link.dataset.adminNav,link.querySelector("strong")?.textContent||"");
  });
+});
+$("admin-clear-cache")?.addEventListener("click",async()=>{
+ const btn=$("admin-clear-cache");
+ btn.disabled=true;
+ try{
+  if("caches" in window)for(const name of await caches.keys()) {
+   if(location.hostname==="admin.globalpay.agency"||/^(gp-admin|gp-calc|calculator)/i.test(name))await caches.delete(name);
+  }
+  message(t("ক্যাশ পরিষ্কার হয়েছে। লগইন ও হিস্ট্রি অক্ষত।","Cache cleared. Login and history preserved."));
+ }catch{message(t("ক্যাশ পরিষ্কার করা যায়নি।","Unable to clear cache."));}
+ finally{btn.disabled=false;}
 });
 
 initPrivacyShield({

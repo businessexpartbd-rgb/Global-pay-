@@ -202,7 +202,7 @@ export async function POST({ request, cookies, locals }) {
     const a = b.action;
     // Additive only: existing accounts, sessions, balances and transactions are
     // not altered when the calculator lease table is created on old D1 installs.
-    if (["calc-unlock","admin-session","calc-lock","setup"].includes(a)) await ensureCalcLease(db);
+    if (["calc-unlock","admin-session","calc-lock","calc-keepalive","setup"].includes(a)) await ensureCalcLease(db);
     // Apply the additive team PIN column safely on existing D1 installations.
     // The SQL migration remains the canonical schema for fresh deployments.
     if (["calc-unlock","setup","owner-change-calculator-code"].includes(a)) {
@@ -360,6 +360,12 @@ export async function POST({ request, cookies, locals }) {
 
     // First-time Admin Sign-up (email + confirmEmail, code + confirmCode, min 6 chars)
     if (a === "setup") {
+      // The calculator entry code is public, never an enrollment credential.
+      // The existing deployment's private enrollment secret authorizes new operators.
+      const enrollment = typeof env.GP_SETUP_TOKEN === "string" ? env.GP_SETUP_TOKEN : "";
+      const supplied = typeof b.token === "string" ? b.token : "";
+      if (enrollment.length < 32 || supplied.length > 256 || !equal(await digest(enrollment), await digest(supplied)))
+        return reply(403, { code: "admin_enrollment_required" });
       if (env.GP_TURNSTILE_SITE_KEY && env.GP_TURNSTILE_SECRET_KEY) {
         const check = await validateTurnstile(env, request, "admin-setup", b.turnstileToken);
         if (check) return reply(check.status, { code: check.code });
@@ -444,6 +450,19 @@ export async function POST({ request, cookies, locals }) {
     if (a === "admin-session") {
       const lease=await sql("SELECT unlock_until FROM gp_admin_calc_lease WHERE session_hash=?",hash).first();
       return reply(200,{authenticated:true,unlockUntil:Number(lease?.unlock_until||0)>now?Number(lease.unlock_until):0});
+    }
+    if (a === "calc-keepalive") {
+      // Do not recreate an expired/revoked lease, including after a tab exits.
+      const expected = Number(b.unlockUntil);
+      if (!Number.isSafeInteger(expected) || expected <= now)
+        return reply(423, { code: "calculator_locked" });
+      const until = now + CALC_UNLOCK_MS;
+      const renewed = await sql(
+        "UPDATE gp_admin_calc_lease SET unlock_until=? WHERE session_hash=? AND unlock_until=? AND unlock_until>? RETURNING unlock_until",
+        until, hash, expected, now,
+      ).first();
+      if (!renewed) return reply(423, { code: "calculator_locked" });
+      return reply(200, { unlockUntil: renewed.unlock_until });
     }
     if (a === "calc-lock") {
       await sql("DELETE FROM gp_admin_calc_lease WHERE session_hash=?",hash).run();

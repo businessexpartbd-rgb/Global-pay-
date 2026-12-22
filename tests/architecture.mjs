@@ -50,5 +50,6 @@ assert.ok(consoleJs.includes('credentials: "same-origin"')&&consoleJs.includes('
  'Admin API must send its own HttpOnly session cookie and bypass cached session results.');
 assert.ok(control.includes('return reply(200, { state: "none" });') && control.includes('A valid session must NEVER be sent back'),
  'Valid Admin session + wrong calculator PIN may not open email/password login.');
-assert.ok(!consoleJs.includes('addEventListener("pagehide", relockForReentry)'),'Backgrounding must not immediately lock a valid two-minute session.');
+assert.ok(consoleJs.includes('addEventListener("pagehide",relockForReentry)')&&consoleJs.includes('calc-keepalive'),'Foreground lease renewal and exit lock required.');
+assert.ok(control.includes('admin_enrollment_required'),'New admin accounts require an authorized enrollment code.');
 console.log('Architecture guard passed: globalpay-agency serves all four globalpay.agency domains with globalpay_db');

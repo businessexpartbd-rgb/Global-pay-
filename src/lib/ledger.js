@@ -226,17 +226,8 @@ export async function customerLedger(c) {
    if(inserted&&kind==='external'){
     await sql('INSERT OR IGNORE INTO gp_wallet_payout_meta(order_id,flow,account_type,created) VALUES(?,?,?,?)',id,payoutFlow,payoutType,now).run();
    }
-   if(inserted){
-    // ANTI-FAKE PROTECTION: Deposits NEVER auto-approve — they stay 'pending' until Admin verifies real funds.
-    // Outgoing verified-balance orders (external Cash Out with 5% fee, recharge) settle immediately from real D1 balance.
-    if(kind==='external'||kind==='recharge'){
-     const clmRef=('AUTO-CLM-'+id).toUpperCase(),setRef=('AUTO-SET-'+id).toUpperCase();
-     await db.batch([
-      sql("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,?,?)",id,'claim',clmRef,'auto-system',now),
-      sql("INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created) VALUES(?,?,?,?,?)",id,'settle',setRef,'auto-system',now),
-     ]);
-    }
-   }
+   // The D1 insert reserves an outgoing payment. No provider payment has
+   // occurred here, so never create a claim or settlement automatically.
    const row=await sql(payoutSelect+' WHERE s.uid=? AND s.nonce=?',uid,nonce).first();
    if(!sameOrder(row))return reply(409,{code:'conflict'});
    if(inserted)await push();
@@ -420,6 +411,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  // 1-tap review: reference/amount may be omitted; the stored order values are used (works for older auto-ref DEP... orders too).
  const givenRef=typeof b.reference==='string'?b.reference.trim().toUpperCase():'';
  if(givenRef&&!ref(givenRef))return reply(400);
+ if(b.decision==='settle'&&(!givenRef||/^(AUTO-|ORD-)/.test(givenRef)||!amountOK(b.amount)))return reply(400,{code:'verified_provider_reference_required'});
  if(b.amount!==undefined&&!amountOK(b.amount))return reply(400);
  const target=await sql('SELECT id,uid,trx,kind,provider,amount FROM gp_wallet_orders WHERE id=?').bind(b.id).first();
  if(!target)return reply(404);

@@ -29,10 +29,8 @@ export async function billCustomer({b,sql,uid,now,reply,verifyPin}){
  try{
   const result=await sql('INSERT INTO gp_bill_orders(id,uid,biller_id,account,amount,created,updated,nonce) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_bill_catalog WHERE id=? AND enabled=1) ON CONFLICT(uid,nonce) DO NOTHING RETURNING id',id,uid,b.billerId,b.account,b.amount,now,now,b.nonce,b.billerId).first();
   if(!result)return reply(409,{code:'biller_unavailable'});
-  const refCode=('AUTO-BILL-'+id.slice(0,12)).toUpperCase();
-  await sql("UPDATE gp_bill_orders SET status='processing',updated=? WHERE id=? AND status='pending'",now,id).run();
-  await sql("UPDATE gp_bill_orders SET status='completed',reference=?,updated=? WHERE id=? AND status='processing'",refCode,now,id).run();
-  return reply(200,{id,status:'completed',reference:refCode,providerIntegrated:false});
+  // Reservation is local only. Actual provider settlement requires review.
+  return reply(200,{id,status:'pending',providerIntegrated:false});
  }catch(e){if(/insufficient_balance/.test(String(e)))return reply(409,{code:'insufficient_balance'});throw e}
 }
 export async function billAdmin({b,sql,now,reply,hash,limited}){
@@ -54,7 +52,7 @@ export async function billAdmin({b,sql,now,reply,hash,limited}){
   if(!validUuid(b.id)||!['processing','completed','refunded'].includes(b.status))return reply(400);
   const reference=message(b.reference),note=message(b.note);
   if(note.length>500||reference.length>100)return reply(400);
-  if(b.status==='completed'&&reference.length<4)return reply(400,{code:'verified_provider_reference_required'});
+  if(b.status==='completed'&&(reference.length<4||/^(AUTO-|ORD-)/i.test(reference)))return reply(400,{code:'verified_provider_reference_required'});
   const old=b.status==='completed'?'processing':b.status==='processing'?'pending':null;
   const result=await sql(`UPDATE gp_bill_orders SET status=?,reference=?,admin_note=?,updated=? WHERE id=? AND status IN (${old?"?":"'pending','processing'"}) RETURNING uid`,...(old?[b.status,reference,note,now,b.id,old]:[b.status,reference,note,now,b.id])).first();
   return result?reply(200,{ok:true}):reply(409,{code:'invalid_transition'});

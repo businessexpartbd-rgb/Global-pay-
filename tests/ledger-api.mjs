@@ -7,6 +7,7 @@ const secret=process.env.LOCAL_TEST_TOKEN;
 assert(secret && secret.length>=32);
 async function call(action,data={},cookie='',status=200,origin=base,ip){
  if(['wallet-login','wallet-phone-login','wallet-easy-signup','wallet-signup','wallet-recover-reset','wallet-order','wallet-bill-submit','wallet-bank-submit'].includes(action)&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|'+action+'|'+randomUUID()};
+ if(action==='setup'&&!Object.hasOwn(data,'token'))data={...data,token:secret};
  if(action==='setup'&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|admin-setup|'+randomUUID()};
  if(action==='calc-unlock'&&data.fromModal&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|admin-login|'+randomUUID()};
  const r=await (globalThis.__ledgerTestFetch||fetch)(base+'/app/control',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-GP':'1',...(ip?{'cf-connecting-ip':ip}:{})},body:JSON.stringify({action,...data})});
@@ -17,6 +18,7 @@ async function call(action,data={},cookie='',status=200,origin=base,ip){
  return {...body,codeStatus:r.status,cookie:raw?.split(';')[0]};
 }
 const password="123456";
+await call('setup',{token:'wrong'},'',403);
 const ownerCreated=await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret,calculatorPin:'573921',confirmCalculatorPin:'573921'});
 const owner=ownerCreated.cookie;
 assert(ownerCreated.unlockUntil>Date.now()+105*1000);
@@ -29,6 +31,8 @@ const leaseStart=await call('admin-session',{},owner);
 assert.equal(leaseStart.unlockUntil,ownerCreated.unlockUntil,'Refresh must not renew the two-minute window');
 // Calculator PIN changes must affect both the signed-in cover and the
 // signed-out calculator -> email/password modal. Never unlock without a session.
+const renewed=await call('calc-keepalive',{unlockUntil:leaseStart.unlockUntil},owner);
+assert(renewed.unlockUntil>=leaseStart.unlockUntil);
 const leaseAfterPin=await call('calc-unlock',{code:'573921'},owner);
 assert.equal(leaseAfterPin.state,'unlocked');
 assert(leaseAfterPin.unlockUntil>Date.now()+105*1000);
@@ -36,6 +40,7 @@ assert.equal((await call('admin-session',{},owner)).unlockUntil,leaseAfterPin.un
 await globalThis.__expireAdminLease(owner);
 assert.equal((await call('admin-session',{},owner)).unlockUntil,0);
 await call('ledger-list',{},owner,423);
+await call('calc-keepalive',{unlockUntil:renewed.unlockUntil},owner,423);
 assert.equal((await call('calc-unlock',{code:'573921'},owner)).state,'unlocked');
 assert.equal((await call('calc-unlock',{code:'573921'},'')).state,'passcode');
 await call('owner-change-calculator-code',{currentCode:'00000',newCode:'906173',confirmCode:'906173'},owner,401);
@@ -208,16 +213,22 @@ assert(!(await call('wallet-history',{},aa)).rows.some(row=>row.kind==='incoming
 await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID()},bb,400);
 // Cash Out 5% fee: 5000 paisa + 250 paisa (5% fee) = 5250 total debit from 9000 -> balance 3750
 const payout=await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID(),pin:password},bb);
-assert.equal(payout.status,'completed');
+assert.equal(payout.status,'pending');
 assert.equal(payout.fee,250);
 assert.equal(payout.totalDebit,5250);
+assert.equal((await call('wallet-state',{},bb)).reserved,5250);
+await call('ledger-action',{id:payout.id,decision:'settle',amount:5000,confirmed:true},owner,400);
+await call('ledger-action',{id:payout.id,decision:'claim',amount:5000,reference:'LOCAL-CLAIM',confirmed:true},owner);
+await call('ledger-action',{id:payout.id,decision:'settle',amount:5000,reference:'LOCAL-SETTLE',confirmed:true},owner);
 assert.equal((await call('wallet-state',{},bb)).reserved,0);
 assert.equal((await call('wallet-state',{},bb)).balance,3750);
 // Cash Out overdraft rejection when balance < amount + 5% fee (3750 < 3600 + 180 = 3780)
 await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:3600,nonce:randomUUID(),pin:password},bb,409);
 await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID(),pin:'000000'},bb,403);
 const recharge=await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID(),pin:password},bb);
-assert.equal(recharge.status,'completed');
+assert.equal(recharge.status,'pending');
+await call('ledger-action',{id:recharge.id,decision:'claim',amount:1000,reference:'LOCAL-RC-CLAIM',confirmed:true},owner);
+await call('ledger-action',{id:recharge.id,decision:'settle',amount:1000,reference:'LOCAL-RC-SETTLE',confirmed:true},owner);
 assert.equal((await call('wallet-state',{},bb)).balance,2750);
 // Per-country international exchange rates: admin save (validated, owner-only) and customer read.
 assert.equal((await call('wallet-bank-rates',{},bb,200,base,'203.0.113.77')).rates.some(r=>r.country==='BD'&&r.rate_paisa===100),true);
@@ -293,7 +304,9 @@ assert(!(await call('wallet-international-banks',{},bb)).banks.some(x=>x.id==='b
 // Bill Pay debits real verified balance
 await call('ledger-bill-biller',{id:'desco-test',category:'electricity',name:'DESCO Test',logoUrl:'',paymentNumber:'01711000000',enabled:true},owner);
 const billRes=await call('wallet-bill-submit',{billerId:'desco-test',account:'BILL12345',amount:500,nonce:randomUUID(),pin:password},bb);
-assert.equal(billRes.status,'completed');
+assert.equal(billRes.status,'pending');
+await call('ledger-bill-review',{id:billRes.id,status:'processing'},owner);
+await call('ledger-bill-review',{id:billRes.id,status:'completed',reference:'LOCAL-BILL-TEST'},owner);
 assert.equal((await call('wallet-state',{},bb)).balance,322350);
 
 // bKash-style 5-minute PIN Lock (423 pin_locked without logging out -> unlock with 6-digit PIN, ZERO Turnstile)
@@ -385,14 +398,14 @@ console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin 
  let expect=startA;
  for(const [provider,payoutType] of combos){
   const r=await call('wallet-order',{kind:'external',flow:'send',payoutType,provider,destination:provider==='rocket'?'017000000045':'01700000004',amount:200,nonce:randomUUID(),pin:pinA},cc);
-  assert.equal(r.status,'completed');assert.equal(r.fee,0);assert.equal(r.totalDebit,200);
+  assert.equal(r.status,'pending');assert.equal(r.fee,0);assert.equal(r.totalDebit,200);
   assert.equal(r.receipt.flow,'send');assert.equal(r.receipt.payout_type,payoutType);
   expect-=200;assert.equal(await balOf(cc),expect);
   const rc=await call('wallet-receipt',{id:r.id},cc);assert.equal(rc.receipt.flow,'send');assert.equal(rc.receipt.payout_type,payoutType);
  }
  for(const [provider,payoutType] of [['bkash','merchant'],['nagad','agent'],['upay','personal'],['rocket','merchant']]){
   const r=await call('wallet-order',{kind:'external',flow:'cashout',payoutType,provider,destination:'01800000005',amount:1000,nonce:randomUUID(),pin:pinA},cc);
-  assert.equal(r.status,'completed');assert.equal(r.fee,50);assert.equal(r.totalDebit,1050);
+  assert.equal(r.status,'pending');assert.equal(r.fee,50);assert.equal(r.totalDebit,1050);
   assert.equal(r.receipt.flow,'cashout');assert.equal(r.receipt.payout_type,payoutType);
   expect-=1050;assert.equal(await balOf(cc),expect);
  }
@@ -422,7 +435,7 @@ console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin 
  const st=await call('wallet-state',{},cc);
  assert(st.orders.some(x=>x.flow==='send'&&x.provider==='upay'));
  const adminList=await call('ledger-list',{},owner);
- assert(adminList.orders.some(x=>x.flow==='send'&&x.provider==='upay'&&x.status==='completed'),'admin list missing MFS send');
+ assert(adminList.orders.some(x=>x.flow==='send'&&x.provider==='upay'&&x.status==='pending'),'admin list missing MFS send');
  assert(adminList.orders.some(x=>x.flow==='cashout'&&x.payout_type==='agent'),'admin list missing cash out type');
  console.log('Send Money (MFS) & Cash Out payout tests passed');
 }
