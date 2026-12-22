@@ -18,6 +18,24 @@ async function call(action,data={},cookie='',status=200,origin=base,ip){
 }
 const password="123456";
 const owner=(await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret})).cookie;
+// Calculator PIN changes must affect both the signed-in cover and the
+// signed-out calculator -> email/password modal. Never unlock without a session.
+assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'unlocked');
+assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'passcode');
+await call('owner-change-calculator-code',{currentCode:'00000',newCode:'906173',confirmCode:'906173'},owner,401);
+await call('owner-change-calculator-code',{currentCode:'12345',newCode:'906173',confirmCode:'906174'},owner,400);
+assert.equal((await call('owner-change-calculator-code',{currentCode:'12345',newCode:'906173',confirmCode:'906173'},owner)).ok,true);
+assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'none');
+assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'none');
+assert.equal((await call('calc-unlock',{code:'906173'},owner)).state,'unlocked');
+assert.equal((await call('calc-unlock',{code:'906173'},'')).state,'passcode');
+assert.equal((await call('calc-unlock',{code:'906170'},owner)).state,'none');
+const ownerLoginAfterPinChange=await call('calc-unlock',{email:'owner@example.test',code:secret,fromModal:true},'');
+assert.equal(ownerLoginAfterPinChange.state,'unlocked');
+assert.equal((await call('owner-change-calculator-code',{currentCode:'906173',newCode:'817264',confirmCode:'817264'},owner)).ok,true);
+assert.equal((await call('calc-unlock',{code:'906173'},owner)).state,'none');
+assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
+console.log('Calculator PIN change, previous PIN rejection and signed-out re-entry tests passed');
 await call('wallet-register',{password},'',410);
 const details={phone:'01700000019',name:'Easy Account',password,confirm:password,accepted:true};
 await call('wallet-easy-signup',{...details,turnstileToken:''},'',400);
@@ -275,6 +293,14 @@ assert.equal(admin2.ok,true);
 await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true,turnstileToken:''},'',400);
 const admin2Login=await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true},'');
 assert.equal(admin2Login.state,'unlocked');
+// Five administrators keep independent gates. A changed team PIN must never
+// overwrite the primary owner's currently saved calculator PIN.
+assert.equal((await call('calc-unlock',{code:'12345'},admin2Login.cookie)).state,'unlocked');
+assert.equal((await call('owner-change-calculator-code',{currentCode:'12345',newCode:'631845',confirmCode:'631845'},admin2Login.cookie)).ok,true);
+assert.equal((await call('calc-unlock',{code:'631845'},admin2Login.cookie)).state,'unlocked');
+assert.equal((await call('calc-unlock',{code:'631845'},'')).state,'passcode');
+assert.equal((await call('calc-unlock',{code:'12345'},admin2Login.cookie)).state,'none');
+assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
 const team=await call('team-list',{},admin2Login.cookie);
 assert.equal(team.capacity,5);
 assert.equal(team.members.length,1);

@@ -125,6 +125,7 @@ Astro.response.headers.set(
       </div>
       <div class="admin-top-actions">
         <span id="top-unread" class="badge">0</span>
+        <button type="button" id="open-calculator-settings" class="btn-chip">{t('ক্যালকুলেটর PIN','Calculator PIN')}</button>
         <button type="button" id="lock-btn" class="btn-chip">{t('লক', 'Lock')}</button>
         <button type="button" id="top-logout" class="btn-chip">{t('লগআউট', 'Log out')}</button>
         <a class="btn-chip" href={en ? '?lang=bn' : '?lang=en'}>{en ? 'বাংলা' : 'English'}</a>
@@ -458,12 +459,13 @@ Astro.response.headers.set(
 
       <details class="sec-card">
         <summary>{t('ক্যালকুলেটর আনলক কোড পরিবর্তন','Change calculator unlock PIN')}</summary>
+        <p class="small">{t('এটি আপনার নিজের ক্যালকুলেটর PIN। ৫–১৮ সংখ্যার নতুন কোড দিন। এরপর ক্যালকুলেটরে নতুন কোড লিখে = চাপলে আনলক হবে; সাইন আউট থাকলে ইমেইল ও সিক্রেট কোড দিয়ে লগইন করতে হবে।','This is your personal calculator PIN. Use 5–18 digits. Enter the new PIN and press = to unlock; signed-out admins must still sign in using email and secret code.')}</p>
         <form id="calculator-pin-form" method="post">
           <label>{t('বর্তমান ক্যালকুলেটর কোড','Current calculator PIN')}<input type="password" name="currentCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
           <label>{t('নতুন ক্যালকুলেটর কোড','New calculator PIN')}<input type="password" name="newCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
           <label>{t('নতুন কোড আবার লিখুন','Confirm new PIN')}<input type="password" name="confirmCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
           <button type="submit">{t('ক্যালকুলেটর কোড সংরক্ষণ','Save calculator PIN')}</button>
-          <p id="calculator-pin-status" role="status"></p>
+          <p id="calculator-pin-status" role="status" aria-live="polite"></p>
         </form>
       </details>
 

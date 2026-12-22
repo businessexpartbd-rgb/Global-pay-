@@ -842,11 +842,36 @@ $("change-code-form").onsubmit = async (e) => {
   }
 };
 
+// The Settings tab is normally collapsed in the review board; make the
+// account-specific calculator PIN editor reachable directly from the top bar.
+$("open-calculator-settings")?.addEventListener("click",()=>{
+ document.querySelector('[data-arb-tab="channels"]')?.click();
+ const form=$("calculator-pin-form");
+ const details=form?.closest("details");
+ if(details)details.open=true;
+ requestAnimationFrame(()=>{
+  $("owner-security")?.scrollIntoView({behavior:"smooth",block:"start"});
+  form?.elements?.currentCode?.focus({preventScroll:true});
+ });
+});
 $("calculator-pin-form").onsubmit=async e=>{
- e.preventDefault();const f=e.currentTarget.elements,msg=$("calculator-pin-status");msg.textContent="";
- if(f.newCode.value!==f.confirmCode.value){msg.textContent=t("কোড দুটি মিলছে না।","PINs do not match.");return}
- try{await api("owner-change-calculator-code",{currentCode:f.currentCode.value,newCode:f.newCode.value,confirmCode:f.confirmCode.value});e.currentTarget.reset();msg.textContent=t("ক্যালকুলেটর কোড পরিবর্তন হয়েছে।","Calculator PIN updated.");}
- catch(err){msg.textContent=err.status===401?t("বর্তমান ক্যালকুলেটর কোড ভুল।","Incorrect current calculator PIN."):t("কোড পরিবর্তন করা যায়নি।","Could not change calculator PIN.");}
+ e.preventDefault();
+ const form=e.currentTarget, f=form.elements, msg=$("calculator-pin-status");
+ const save=form.querySelector('button[type="submit"]');
+ msg.textContent="";
+ const currentCode=f.currentCode.value,newCode=f.newCode.value,confirmCode=f.confirmCode.value;
+ if(!/^[0-9]{5,18}$/.test(currentCode)||!/^[0-9]{5,18}$/.test(newCode)){
+  msg.textContent=t("৫–১৮ সংখ্যার শুধু ডিজিট ব্যবহার করুন।","Use 5–18 numeric digits only.");return;
+ }
+ if(newCode!==confirmCode){msg.textContent=t("নতুন কোড দুটি মিলছে না।","New PINs do not match.");return;}
+ save.disabled=true;
+ try{
+  await api("owner-change-calculator-code",{currentCode,newCode,confirmCode});
+  form.reset();
+  msg.textContent=t("ক্যালকুলেটর PIN সফলভাবে পরিবর্তন হয়েছে। এখন নতুন PIN লিখে = চাপুন।","Calculator PIN updated. Enter the new PIN and press = to unlock.");
+ }catch(err){
+  msg.textContent=err.status===401?t("বর্তমান ক্যালকুলেটর PIN ভুল।","Current calculator PIN is incorrect."):err.status===429?t("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।","Too many attempts. Please retry later."):t("ক্যালকুলেটর PIN সংরক্ষণ হয়নি। আবার চেষ্টা করুন।","Could not save calculator PIN. Please try again.");
+ }finally{save.disabled=false;}
 };
 
 $("change-email-form").onsubmit = async (e) => {

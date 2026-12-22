@@ -62,6 +62,13 @@ async function verifier(password, pattern, salt) {
   return hex(material);
 }
 
+// The calculator gate is distinct from the account's email/password login.
+async function matchesCalculatorGate(account, code) {
+  if (!account || !/^[0-9]{5,18}$/.test(code)) return false;
+  if (!account.gate) return code === "12345"; // pre-migration legacy account only
+  return equal(await digest(account.salt + code), account.gate);
+}
+
 async function verifyOwnerCode(code, owner) {
   if (!owner || typeof code !== "string" || code.length < 5 || code.length > 128)
     return false;
@@ -276,20 +283,30 @@ export async function POST({ request, cookies, locals }) {
         return reply(200, { state: "none" });
       if (await limited("calc-unlock-all", 600, 900000)) return reply(429);
       const owner = await sql("SELECT * FROM gp_owner WHERE id=1").first();
-      if (!b.fromModal && code === "12345") return reply(200, { state: owner ? "passcode" : "setup" });
-      if (!owner) return reply(200, { state: "none" });
+      if (!owner) return reply(200, { state: !b.fromModal && code === "12345" ? "setup" : "none" });
       if (!b.fromModal && /^[0-9]{5,18}$/.test(code)) {
-        const sid=cookies.get(admin)?.value;
-        if(sid){const h=await digest(sid);const saved=await sql("SELECT expires,team_admin_id FROM gp_sessions WHERE hash=? AND expires>?",h,now).first();
-          if(saved){
-            const member=saved.team_admin_id==null?null:await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1",saved.team_admin_id).first();
-            const pinOwner=saved.team_admin_id==null?owner:member;
-            if(pinOwner && (pinOwner.gate ? equal(await digest(pinOwner.salt+code),pinOwner.gate) : code==="12345"))return reply(200,{state:"unlocked"});
+        const sid = cookies.get(admin)?.value;
+        if (sid) {
+          const hash = await digest(sid);
+          const session = await sql("SELECT team_admin_id FROM gp_sessions WHERE hash=? AND expires>?", hash, now).first();
+          if (session) {
+            const account = session.team_admin_id == null
+              ? owner
+              : await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1", session.team_admin_id).first();
+            if (await matchesCalculatorGate(account, code)) return reply(200, { state: "unlocked" });
           }
         }
+        // A signed-out administrator must be able to enter THEIR new numeric gate
+        // and continue to the separate email/password + Turnstile challenge.
+        // Never unlock a dashboard from a PIN without a valid matching session.
+        if (await matchesCalculatorGate(owner, code)) return reply(200, { state: "passcode" });
+        const admins = await sql("SELECT salt,gate FROM gp_team_admins WHERE enabled=1").all();
+        for (const account of admins.results || []) {
+          if (await matchesCalculatorGate(account, code)) return reply(200, { state: "passcode" });
+        }
       }
-      // Existing calculator opens a separate email/password sign-in dialog.
-      // No secret alone authenticates a team member.
+      // The calculator gate only reveals the secure sign-in dialog for signed-out users.
+      // Email, password and human verification are still mandatory to create a session.
       if (b.fromModal) {
         if (env.GP_TURNSTILE_SITE_KEY && env.GP_TURNSTILE_SECRET_KEY) {
           const check = await validateTurnstile(env, request, "admin-login", b.turnstileToken);
@@ -411,10 +428,12 @@ export async function POST({ request, cookies, locals }) {
       const account=session.team_admin_id===null
         ?await sql("SELECT salt,gate FROM gp_owner WHERE id=1").first()
         :await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1",session.team_admin_id).first();
-      if(!account||!(account.gate ? equal(await digest(account.salt+old),account.gate) : old==="12345"))return reply(401);
+      if(!(await matchesCalculatorGate(account,old)))return reply(401,{code:"wrong_calculator_pin"});
       const gate=await digest(account.salt+next);
-      if(session.team_admin_id===null)await sql("UPDATE gp_owner SET gate=? WHERE id=1",gate).run();
-      else await sql("UPDATE gp_team_admins SET gate=? WHERE id=?",gate,session.team_admin_id).run();
+      const changed=session.team_admin_id===null
+        ?await sql("UPDATE gp_owner SET gate=? WHERE id=1 RETURNING id",gate).first()
+        :await sql("UPDATE gp_team_admins SET gate=? WHERE id=? AND enabled=1 RETURNING id",gate,session.team_admin_id).first();
+      if(!changed)return reply(409,{code:"account_not_found"});
       return reply(200,{ok:true});
     }
     if (a === "owner-change-code") {
