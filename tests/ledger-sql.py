@@ -116,8 +116,10 @@ with sqlite3.connect(':memory:') as old:
         if file.name.startswith('0025'): break
         old.executescript(file.read_text())
     old.execute("INSERT INTO gp_wallet_channels(provider,destination,enabled,changed,account_type) VALUES('nagad','01700000014',1,123,'personal')")
+    old.execute("INSERT INTO gp_wallet_channels(provider,destination,enabled,changed,account_type) VALUES('bkash','01700000001',1,120,'unclassified')")
     old.executescript((root/'migrations'/'0026_multi_mfs_channels.sql').read_text())
     assert old.execute("SELECT destination,enabled FROM gp_wallet_channel_entries WHERE id='legacy-nagad'").fetchone()==('01700000014',1)
+    assert old.execute("SELECT enabled,account_type FROM gp_wallet_channel_entries WHERE id='legacy-bkash'").fetchone()==(1,'unclassified'), 'Legacy unclassified channel must not make migration fail'
     old.execute("INSERT INTO gp_wallet_channel_entries(id,provider,destination,enabled,changed,account_type) VALUES('virtual','nagad','9856000000000000',1,125,'personal')")
     old.executescript((root/'migrations'/'0026_multi_mfs_channels.sql').read_text())
     assert old.execute("SELECT count(*) FROM gp_wallet_channel_entries WHERE provider='nagad'").fetchone()[0]==2

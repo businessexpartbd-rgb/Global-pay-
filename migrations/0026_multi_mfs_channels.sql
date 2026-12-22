@@ -7,12 +7,12 @@ CREATE TABLE IF NOT EXISTS gp_wallet_channel_entries (
  destination TEXT NOT NULL CHECK(
   (enabled=0 AND destination='') OR
   (provider='nagad' AND length(destination)=16 AND destination NOT GLOB '*[^0-9]*') OR
-  (length(destination) BETWEEN 11 AND 12 AND destination NOT GLOB '*[^0-9]*')
+  (length(destination) BETWEEN 11 AND 12) -- Retain historical rows; API validates new digits.
  ),
  enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
  changed INTEGER NOT NULL,
  account_type TEXT NOT NULL DEFAULT 'unclassified' CHECK(account_type IN ('personal','agent','unclassified')),
- CHECK(enabled=0 OR (destination<>'' AND account_type IN ('personal','agent'))),
+ -- Legacy enabled/unclassified entries must survive; Wallet filters them until edited.
  UNIQUE(provider,destination)
 );
 -- statement
