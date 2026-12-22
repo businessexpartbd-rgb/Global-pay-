@@ -378,6 +378,13 @@ for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>
  const providers=kind==='deposit'?[...new Set(state.providers.map(x=>x.provider))]:kind==='internal'?['globalpay']:['external','mfssend'].includes(kind)?['bkash','nagad','rocket','upay']:['gp','robi','airtel','banglalink','teletalk'];
  payoutType=kind==='mfssend'?'personal':'merchant';
  $('provider').replaceChildren(...providers.map(p=>new Option(names[p]+(kind==='deposit'?' · '+(state.providers.find(x=>x.provider===p)?.account_type==='agent'?'Agent':'Personal'):''),p)));
+ $('provider').required=kind==='recharge';
+ if(kind==='recharge'){
+  const placeholder=new Option(t('অপারেটর বাছুন','Choose an operator'),'',true,true);
+  placeholder.disabled=true;
+  $('provider').prepend(placeholder);
+  $('provider').value='';
+ }
  const mfsPanel=$('mfs-picker-panel');
  if(mfsPanel)mfsPanel.hidden=kind!=='deposit';
  if($('mfs-empty-notice'))$('mfs-empty-notice').hidden=true;
@@ -418,6 +425,12 @@ $('order').onsubmit=async e=>{
  if(!/^\d+(\.\d{1,2})?$/.test(value))return fail({status:400});
  const [whole,fraction='']=value.split('.');
  const body={kind:kind==='mfssend'?'external':kind,provider:$('provider').value,destination:kind==='deposit'?$('payment-number').value:f.destination.value.trim(),sender:kind==='deposit'?f.sender.value.trim():'',trx:kind==='deposit'?f.trx.value.trim():'',plan:kind==='recharge'?f.plan.value:'',amount:Number(whole)*100+Number(fraction.padEnd(2,'0'))};
+ if(kind==='recharge'){
+  body.destination=normalizeRechargeNumber(body.destination);
+  if(!/^01[3-9][0-9]{8}$/.test(body.destination)){
+   msg(t('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।','Enter a valid 11-digit mobile number.'));return;
+  }
+ }
  if(kind==='deposit')body.accountType=state.providers.find(x=>x.provider===body.provider&&x.destination===body.destination)?.account_type;
  if(['mfssend','external'].includes(kind)){
   body.flow=kind==='mfssend'?'send':'cashout';body.payoutType=payoutType;
@@ -545,25 +558,30 @@ function paintSendContacts(){
 }
 $('send-query').oninput=paintSendContacts;
 $('send-back').onclick=()=>location.assign(unifiedHomeUrl());
+const normalizeRechargeNumber=value=>String(value||'').trim()
+ .replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+ .replace(/[\s-]/g,'').replace(/^\+?88(?=01)/,'');
 let rechargeRecords=[];
 async function renderRechargeContacts(){
  const identityId=state?.id;
  $('recharge-recent').textContent=t('লোড হচ্ছে…','Loading…');
- try{const data=await api('wallet-history');if(state?.id!==identityId)return;rechargeRecords=(data.rows||[]).filter(r=>r.kind==='recharge'&&r.status==='completed'&&/^01[3-9]\\d{8}$/.test(r.destination||''));}
+ try{const data=await api('wallet-history');if(state?.id!==identityId)return;rechargeRecords=(data.rows||[]).filter(r=>r.kind==='recharge'&&r.status==='completed'&&/^01[3-9]\d{8}$/.test(r.destination||''));}
  catch{rechargeRecords=[];$('recharge-message').textContent=t('লেনদেনের তালিকা পাওয়া যায়নি।','Could not load transaction history.');}
  paintRechargeContacts();
 }
 function paintRechargeContacts(){
- const q=$('recharge-query').value.trim().toLowerCase();
+ const q=normalizeRechargeNumber($('recharge-query').value);
  const seen=new Set(),rows=rechargeRecords.filter(r=>{if(seen.has(r.destination))return false;seen.add(r.destination);return r.destination.includes(q)});
  const draw=(target,items,empty)=>{target.replaceChildren();if(!items.length){target.textContent=empty;return}for(const row of items){const button=document.createElement('button');button.type='button';button.className='recharge-contact';const avatar=document.createElement('i');avatar.textContent=row.destination.slice(-2);const info=document.createElement('span'),name=document.createElement('strong'),phone=document.createElement('small');name.textContent=row.destination;phone.textContent=names[row.provider]||row.provider||'';info.append(name,phone);button.append(avatar,info);button.onclick=()=>{switchView('home');rechargeDirect=true;document.querySelector('[data-mode="recharge"]').click();rechargeDirect=false;$('order').elements.destination.value=row.destination;if(row.provider&&[...$('provider').options].some(o=>o.value===row.provider)){$('provider').value=row.provider;$('provider').dispatchEvent(new Event('change'))}};target.append(button)}};
  draw($('recharge-recent'),rows.slice(0,20),t('সাম্প্রতিক সফল রিচার্জ নেই।','No completed recharges yet.'));
- const typed=$('recharge-query').value.trim().replace(/[\\s-]/g,'');const validNumber=/^01[3-9]\\d{8}$/.test(typed);
+ const typed=q;const validNumber=/^01[3-9]\d{8}$/.test(typed);
  const mine=$('recharge-mine');mine.replaceChildren();
  if(validNumber){const button=document.createElement('button');button.type='button';button.className='recharge-contact';const avatar=document.createElement('i');avatar.textContent='৳';const info=document.createElement('span');const title=document.createElement('strong');title.textContent=typed;const subtitle=document.createElement('small');subtitle.textContent=t('এই নম্বরে রিচার্জ করতে ট্যাপ করুন','Tap to recharge this number');info.append(title,subtitle);button.append(avatar,info);button.onclick=()=>{switchView('home');rechargeDirect=true;document.querySelector('[data-mode="recharge"]').click();rechargeDirect=false;$('order').elements.destination.value=typed;$('order').elements.destination.dispatchEvent(new Event('input',{bubbles:true}));};mine.append(button)}else mine.textContent=typed?t('১১ সংখ্যার সঠিক মোবাইল নম্বর লিখুন।','Enter a valid 11-digit mobile number.'):t('নিজের নম্বর এখনো যুক্ত হয়নি।','No own number linked yet.');
  draw($('recharge-contacts'),[],t('কন্ট্যাক্ট অনুমতি ছাড়া ফোনের নম্বর পড়া হয় না।','Phone contacts are not accessed without permission.'));
 }
 $('recharge-query').oninput=paintRechargeContacts;
+$('recharge-offers-open').onclick=()=>$('recharge-offers').showModal();
+$('recharge-offers-close').onclick=()=>$('recharge-offers').close();
 $('recharge-back').onclick=()=>location.assign(unifiedHomeUrl());
 function renderPaymentContacts(){
  const q=$('payment-query').value.trim().toLowerCase();
