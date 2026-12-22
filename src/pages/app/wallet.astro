@@ -292,9 +292,10 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
     <img src="/images/global-pay-nav.svg" width="92" height="64" alt="Global Pay" class="pin-lock-brand"/>
     <h2 id="pin-lock-title">{t('ওয়ালেট লক করা আছে','Wallet locked')}</h2>
     <p id="pin-lock-user" class="pin-lock-user"></p>
-    <p class="small pin-lock-sub">{t('নিরাপত্তার জন্য ৫ মিনিট নিষ্ক্রিয় থাকায় ওয়ালেট লক হয়েছে। আপনার ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Locked after 5 minutes of inactivity for your security. Enter your 6-digit PIN to unlock.')}</p>
+    <p id="pin-lock-sub" class="small pin-lock-sub">{t('নিরাপত্তার জন্য ৫ মিনিট নিষ্ক্রিয় থাকায় ওয়ালেট লক হয়েছে। আপনার ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Locked after 5 minutes of inactivity for your security. Enter your 6-digit PIN to unlock.')}</p>
+    <button type="button" id="pin-lock-biometric-btn" class="gp-biometric-btn" hidden><Icon name="fingerprint"/><span>{t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক','Unlock with biometrics')}</span></button>
     <form id="pin-unlock-form">
-      <WalletPinBoxes id="pin-unlock-input" label={t('৬ সংখ্যার পিন দিন','Enter your 6-digit PIN')} name="pin" en={en} autoSubmit={true} biometricButtonId="pin-lock-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন','Unlock with Fingerprint')}/>
+      <WalletPinBoxes id="pin-unlock-input" label={t('৬ সংখ্যার পিন দিন','Enter your 6-digit PIN')} name="pin" en={en} autoSubmit={true}/>
       <div id="pin-upgrade-fields" hidden>
         <p class="small">{t('এখন থেকে সব লেনদেনের জন্য ৬ সংখ্যার শুধু নাম্বার পিন সেট করুন:','Set your 6-digit numeric PIN for all future transactions:')}</p>
         <PasswordField id="pin-upgrade-new" label={t('নতুন ৬ সংখ্যার পিন','New 6-digit PIN')} name="newPin" autocomplete="new-password" pin={true} en={en}/>
@@ -421,6 +422,10 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 #pin-lock-overlay .gp-pin-single-wrap,#pin-lock-overlay .gp-pin-single-input{background:#fff;border-radius:0;box-shadow:none}
 #pin-lock-overlay .gp-pin-single-input{border:0;border-bottom:2px solid #e2136e;text-align:left;letter-spacing:.3em;font-size:25px;padding:12px 4px;min-height:56px}
 #pin-lock-overlay .gp-pin-eye{border:0;background:none;color:#b30c55}
+#pin-lock-biometric-btn{margin:14px auto 0;min-height:48px;max-width:340px}
+#pin-lock-biometric-btn[hidden]{display:none!important}
+#pin-lock-overlay .gp-pin-single-input:focus{outline:none;border-bottom:3px solid #a81052;box-shadow:none}
+#pin-lock-biometric-btn:focus-visible{outline:2px solid #a81052;outline-offset:3px}
 .pin-lock-user{font-weight:700;color:#291c32;margin:0 0 6px}
 .pin-lock-sub{color:#5e4656;margin:0 0 12px}
 .pin-lock-error{color:#b91c1c;font-weight:600;min-height:20px;margin:6px 0}

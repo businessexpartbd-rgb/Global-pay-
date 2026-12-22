@@ -15,12 +15,12 @@ try:
   browser=pw.chromium.launch(executable_path=os.getenv('GP_TEST_CHROME'),headless=True,args=['--no-sandbox'])
   for lang in ('bn','en'):
    ctx=browser.new_context(viewport={'width':320,'height':780},is_mobile=True,has_touch=True)
-   p=ctx.new_page();errors=[];sent=[];display={};notice={'unread':True,'locked':False};history_rows=[];notice_id='38063bba-e10d-4e2b-8bd2-0e49973cc599'
+   p=ctx.new_page();errors=[];sent=[];display={};notice={'unread':True,'locked':False,'passkeys':0};history_rows=[];notice_id='38063bba-e10d-4e2b-8bd2-0e49973cc599'
    p.on('pageerror',lambda e:errors.append(str(e)))
    def api(route):
     b=route.request.post_data_json;a=b['action']
     if notice['locked'] and a in ('wallet-state','wallet-notice-status','wallet-manual-history'):
-     route.fulfill(status=423,json={'code':'pin_locked','pinIsSixDigit':True,'profile':{'name':'Local account'}});return
+     route.fulfill(status=423,json={'code':'pin_locked','pinIsSixDigit':True,'passkeyCount':notice['passkeys'],'profile':{'name':'Local account'}});return
     data={
      'wallet-state':{'id':ME,'balance':100000,'reserved':0,'orders':[],'incoming':[],'providers':[{'id':'bkash-1','provider':'bkash','destination':'01700000001','account_type':'agent','enabled':True},{'id':'nagad-1','provider':'nagad','destination':'01700000002','account_type':'personal','enabled':True},{'id':'nagad-v','provider':'nagad','destination':'9856000000000000','account_type':'personal','enabled':True}]},
      'wallet-profile':{'profile':{'name':'Local account','phone':'01700000000','phone_verified':1},'recoveryEmail':None},
@@ -244,6 +244,23 @@ try:
    p.locator('#pin-lock-overlay [data-pin-boxes-toggle]').click()
    assert pin.get_attribute('type')=='password'
    assert p.locator('#manual-wallet-messages').is_hidden()
+   assert p.locator('#pin-lock-biometric-btn').is_hidden()
+   # A cold-start locked session with a D1-registered passkey must show the
+   # existing authenticated biometrics path first, without focusing the PIN.
+   notice['passkeys']=1
+   p.goto(BASE+'/test-wallet-'+lang+'.html?mode=offers')
+   p.locator('#pin-lock-overlay').wait_for(state='visible')
+   biometric=p.locator('#pin-lock-biometric-btn')
+   assert biometric.is_visible()
+   assert biometric.bounding_box()['y'] < p.locator('#pin-unlock-input').bounding_box()['y']
+   assert p.evaluate("document.activeElement.id")!='pin-unlock-input'
+   assert p.locator('#pin-unlock-input').is_visible()
+   # No authenticator in this fixture: rejected verification cannot unlock.
+   biometric.click()
+   p.wait_for_function("document.querySelector('#pin-lock-error').textContent.length > 0")
+   assert p.locator('#pin-lock-overlay').is_visible()
+   assert p.locator('#pin-unlock-input').is_visible()
+   assert p.locator('#wallet-panel').is_hidden()
    assert not errors,errors
    ctx.close()
    print(lang,'10 banners, provider type, My QR rendering and responsive widths passed')

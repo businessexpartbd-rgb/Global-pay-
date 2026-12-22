@@ -122,8 +122,18 @@ function showPinLock(info={}){
  closeWalletNotice();
  $('auth').hidden=true;$('wallet-panel').hidden=true;
  document.body.classList.remove('wallet-booting','wallet-signed-out');
+ // The 423 response already contains the current account's D1 passkey count.
+ // On an in-memory inactivity lock, use the most recent authenticated state.
+ const count=Number(info.passkeyCount??state?.passkeyCount??0);
+ const canUseBiometric=supportsPasskey&&count>0;
+ const biometric=$('pin-lock-biometric-btn');
+ biometric.hidden=!canUseBiometric;
+ $('pin-lock-sub').textContent=canUseBiometric
+  ?t('নিরাপত্তার জন্য ওয়ালেট লক হয়েছে। ফিঙ্গারপ্রিন্ট / নিরাপদ ডিভাইস যাচাই করুন, অথবা ৬ সংখ্যার পিন দিন।','Wallet locked for your security. Use biometric / secure device verification, or enter your 6-digit PIN.')
+  :t('নিরাপত্তার জন্য ওয়ালেট লক হয়েছে। ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Wallet locked for your security. Enter your 6-digit PIN to unlock.');
  overlay.hidden=false;
- setTimeout(()=>$('pin-unlock-input')?.focus(),60);
+ // Do not summon the keyboard or auto-submit a biometric request.
+ // Both verification routes always require a deliberate user action.
 }
 function hidePinLock(){
  pinLocked=false;
@@ -1313,7 +1323,7 @@ function updateBiometricButtons(countOverride){
   badge.className='profile-bio-badge '+(count>0?'is-active':'is-inactive');
   badge.textContent=count>0?t(count+'টি Passkey নিবন্ধিত',count+' registered passkey'+(count>1?'s':'')):t('সেট করা নেই','Not set');
  }
- for(const id of ['order-biometric-btn','intl-biometric-btn','bill-biometric-btn','pin-lock-biometric-btn']){
+ for(const id of ['order-biometric-btn','intl-biometric-btn','bill-biometric-btn']){
   const btn=$(id);if(btn)btn.hidden=!active;
  }
 }
@@ -1347,7 +1357,7 @@ if($('pin-lock-biometric-btn')){
    await api('wallet-passkey-unlock',{response});
    hidePinLock();lastActivityAt=Date.now();await refresh();
   }catch{
-   err.textContent=t('ফিঙ্গারপ্রিন্ট যাচাই হয়নি — ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Fingerprint failed — unlock with your 6-digit PIN.');
+   err.textContent=t('ডিভাইস যাচাই সম্পন্ন হয়নি। আবার চেষ্টা করুন অথবা ৬ সংখ্যার পিন দিন।','Device verification was not completed. Try again or enter your 6-digit PIN.');
   }finally{btn.disabled=false}
  };
 }
