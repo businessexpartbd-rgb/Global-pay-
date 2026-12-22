@@ -324,8 +324,10 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 @media (max-width:420px){.gp-mfs-grid{gap:7px}.gp-mfs-card{padding:10px 4px;min-height:76px}.gp-mfs-card img{width:46px;height:28px}}
 
 /* Live-support footer tab and explicit ticket closure. */
-.dash-nav{grid-template-columns:repeat(7,minmax(0,1fr))}
-.dash-nav button:nth-child(3){grid-column:4}
+.dash-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+.dash-nav button:nth-child(3){grid-column:3}
 .dash-nav button{padding-inline:1px;font-size:clamp(10px,2.6vw,12px)}
 .gp-support-end{display:block;width:calc(100% - 24px);margin:9px 12px 0;min-height:36px;padding:6px 9px;border:1px solid #e8bdcf;border-radius:10px;background:#fff4f9;color:#8d124c;font-size:12px;font-weight:700;text-align:center}
 .gp-support-end:disabled{opacity:.5}
+
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle[aria-pressed=true] strong{color:#151515;font-weight:800;font-variant-numeric:tabular-nums}

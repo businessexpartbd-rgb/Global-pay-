@@ -50,7 +50,8 @@ try:
    home_nav.wait_for(state='visible')
    assert p.locator('.gp-service:visible').count()==8
    assert home_nav.locator('.wallet-home-nav-left > *').count()==2
-   assert home_nav.locator('.wallet-home-nav-right > *').count()==3
+   assert home_nav.locator('.wallet-home-nav-right > *').count()==2
+   assert home_nav.locator('a,button').count()==5
    assert home_nav.locator('a.wallet-home-nav-support[href*="mode=support"]').count()==1
    assert home_nav.locator('#all').count()==1
    for width in (320,360,390,430,768):
@@ -63,6 +64,18 @@ try:
      assert rect is not None and rect['x']>=nav_box['x']-1 and rect['x']+rect['width']<=nav_box['x']+nav_box['width']+1,(lang,width,item.inner_text(),'footer overflow')
     assert p.evaluate('document.documentElement.scrollWidth')==width,(lang,width,'home overflow')
    p.set_viewport_size({'width':320,'height':780})
+   p.locator('#home-profile-open').click()
+   drawer=p.locator('#wallet-profile-drawer')
+   drawer.wait_for(state='visible')
+   p.wait_for_function("Math.abs(document.querySelector('#wallet-profile-drawer').getBoundingClientRect().left)<1")
+   assert drawer.locator('[data-profile-route="settings"]').get_attribute('href').endswith('section=settings')
+   assert drawer.locator('.gp-profile-drawer-links').evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==1
+   p.locator('#gp-profile-drawer-close').click()
+   assert drawer.is_hidden()
+   p.locator('#balance').click()
+   p.wait_for_function("document.querySelector('#balance').getAttribute('aria-pressed')==='true'")
+   assert p.locator('#balance span').evaluate("e=>getComputedStyle(e).color")=='rgb(20, 20, 20)'
+   p.locator('#balance').click()
    offer=home_nav.locator('[data-open="gift"]')
    offer.locator('[data-wallet-notice-badge]').wait_for(state='visible')
    offer.click()
@@ -125,7 +138,14 @@ try:
    p.locator('#balance-toggle').click()
    assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='false'
    p.locator('#open-profile').click()
+   p.locator('#wallet-profile-drawer [data-profile-route="profile"]').click()
    assert p.locator('#profile-view').is_visible() and p.locator('#dashboard-identity').is_hidden()
+   p.locator('#profile-settings-open').click()
+   p.locator('#wallet-settings-dialog').wait_for(state='visible')
+   p.locator('#settings-biometric summary').click()
+   assert p.locator('#passkey-card').is_visible()
+   p.locator('#wallet-settings-close').click()
+   assert p.locator('#wallet-settings-dialog').is_hidden()
    p.locator('#edit-profile').click()
    assert p.locator('#profile-edit-form [name=name]').input_value()=='Local account'
    # The cancel button is hidden in the current profile editor; only click it when shown.
@@ -135,6 +155,7 @@ try:
    with p.expect_file_chooser() as choose:
     p.locator('#edit-avatar').click()
    choose.value.set_files({'name':'photo.png','mimeType':'image/png','buffer':base64.b64decode(png)})
+   p.locator('#edit-profile').click()
    p.fill('#profile-edit-form [name=name]','Test user with a deliberately long display name for mobile layout')
    p.locator('#profile-edit-form button[type=submit]').click()
    p.wait_for_function("document.querySelector('#header-name').textContent.startsWith('Test user')")
@@ -156,13 +177,15 @@ try:
    assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundImage")=='none'
    assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundColor")!='rgb(255, 255, 255)'
    p.locator('#open-profile').click()
+   p.locator('#wallet-profile-drawer [data-profile-route="profile"]').click()
    if p.locator('#wallet-theme').count():
     p.locator('#wallet-theme').select_option('light')
    p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit');p.locator('#wallet-panel').wait_for(state='visible')
    assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='false'
-   assert p.locator('.dash-nav button').count()==6
+   assert p.locator('.dash-nav button').count()==5
    assert p.locator('.dash-nav button').nth(2).get_attribute('id')=='open-qr'
-   assert p.locator('.dash-nav button').nth(5).get_attribute('id')=='open-wallet-support-nav'
+   assert p.locator('.dash-nav button').nth(4).get_attribute('id')=='open-wallet-support-nav'
+   assert p.locator('.dash-nav [data-view=profile]').count()==0
    assert abs(p.locator('#open-qr').bounding_box()['x']+p.locator('#open-qr').bounding_box()['width']/2-160)<2
 
    p.locator('#banner-dots button').nth(9).wait_for()
@@ -199,6 +222,10 @@ try:
    elapsed.wait_for(state='visible')
    assert 'Time since submission' in elapsed.inner_text() if lang=='en' else 'জমার পর সময়' in elapsed.inner_text()
    assert 'Pending verification' in p.locator('#wallet-history').inner_text() if lang=='en' else 'যাচাইয়ের অপেক্ষায়' in p.locator('#wallet-history').inner_text()
+   p.goto(BASE+'/test-wallet-'+lang+'.html?mode=profile&section=settings')
+   p.locator('#wallet-settings-dialog').wait_for(state='visible')
+   assert p.locator('#settings-biometric summary').is_visible()
+   p.locator('#wallet-settings-close').click()
    notice['locked']=True
    p.goto(BASE+'/test-home-'+lang+'.html')
    p.locator('.wallet-home-bottom-nav [data-open="gift"]').click()

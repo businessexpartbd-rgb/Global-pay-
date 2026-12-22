@@ -1,3 +1,4 @@
+import {wireProfileDrawer} from "./wallet-profile-drawer.js";
 import {walletNotices} from "./wallet-notices.js";
 // Capture ?ref=<CODE> from the app root URL and persist across navigation to signup.
 try {
@@ -63,6 +64,7 @@ async function loadHomeCustomerName(){
  }catch{/* transient network error: keep whatever valid name is already shown */}
 }
 void loadHomeCustomerName();
+wireProfileDrawer({trigger:$("home-profile-open"),name:$("home-customer-name"),avatar:$("home-customer-avatar")});
 window.addEventListener("pageshow",()=>{void loadHomeCustomerName();});
 const money = (cents) => "৳ " + (cents / 100).toLocaleString(en ? "en-BD" : "bn-BD", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const balance = $("balance"), sheet = $("sheet"), list = $("list"), amount = $("value");

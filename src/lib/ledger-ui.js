@@ -1,3 +1,4 @@
+import {wireProfileDrawer} from "./wallet-profile-drawer.js";
 import {wireTransactionKeypads} from "./transaction-keypad.js";
 import {walletNotices} from "./wallet-notices.js";
 import {qrRecipient,isBanglaQR,drawWalletQR,createWalletScanner} from "./wallet-qr.js";
@@ -9,7 +10,7 @@ import { initPrivacyShield } from "./privacy-shield.js";
 const en=document.documentElement.lang==='en';
 const t=(bn,eng)=>en?eng:bn;
 const $=id=>document.getElementById(id);
-const msg=s=>$('wallet-message').textContent=s;
+const msg=s=>{$('wallet-message').textContent=s;if($('wallet-settings-dialog')?.open)$('wallet-settings-status').textContent=s};
 // Password visibility is independent for each field; copying requires an explicit tap.
 for(const field of document.querySelectorAll('[data-password-field]')){
  const input=field.querySelector('input'),toggle=field.querySelector('[data-password-toggle]'),copyButton=field.querySelector('[data-password-copy]');
@@ -93,6 +94,7 @@ const amountText=n=>(n/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDi
 const money=n=>'৳ '+amountText(n);
 let state,kind,nonce,signature,busy=false,revision=0,rechargeDirect=false,sendDirect=false;
 let initialMode=new URLSearchParams(location.search).get("mode");
+let initialProfileSection=new URLSearchParams(location.search).get("section");
 const unifiedHomeUrl=()=>(location.hostname==='wallet.globalpay.agency'?'/':'/app/')+(document.documentElement.lang==='en'?'?lang=en':'');
 const wantsUnifiedHome=!initialMode||initialMode==='home';
 const goUnifiedHome=()=>location.replace(unifiedHomeUrl());
@@ -116,7 +118,7 @@ function showPinLock(info={}){
  $('pin-upgrade-fields').hidden=!needsUpgrade;
  for(const inp of $('pin-upgrade-fields').querySelectorAll('input')){inp.required=needsUpgrade;inp.disabled=!needsUpgrade}
  $('pin-lock-error').textContent='';
- $('pin-unlock-form').reset();clearPinBoxes($('pin-unlock-form'));
+ $('pin-unlock-form').reset();clearPinBoxes($('pin-unlock-form'));closeProfileOverlays();
  closeWalletNotice();
  $('auth').hidden=true;$('wallet-panel').hidden=true;
  document.body.classList.remove('wallet-booting','wallet-signed-out');
@@ -173,8 +175,8 @@ async function refresh(){
  hidePinLock();const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;resetPinIdleTimer();$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-signed-out','wallet-booting');applyTheme();if(wantsUnifiedHome){goUnifiedHome();return}if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();void loadWalletNoticeBadge();void loadReferral();
  if(first||view==='home')void updateCount();if(view==='history')void refreshPendingHistory();
- if(initialMode==='referral'){switchView('profile');initialMode=null;setTimeout(()=>$('referral-card')?.scrollIntoView({behavior:'smooth',block:'start'}),80)}
- if(['home','history','profile','offers','payment','recharge','send'].includes(initialMode)){switchView(initialMode);initialMode=null}
+ if(initialMode==='referral'){switchView('profile');$('profile-referral-details').open=true;initialMode=null;setTimeout(()=>$('referral-card')?.scrollIntoView({behavior:'smooth',block:'start'}),80)}
+ if(['home','history','profile','offers','payment','recharge','send'].includes(initialMode)){const requested=initialMode;switchView(requested);initialMode=null;if(requested==='profile'&&initialProfileSection){openProfileSettings(initialProfileSection);initialProfileSection=null}}
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
  if(initialMode==='international'){initialMode=null;setTimeout(()=>$('open-international-transfer')?.click(),0)}
  if(initialMode==='support'){initialMode=null;setTimeout(()=>$('open-wallet-support')?.click(),0)}
@@ -325,7 +327,7 @@ async function loadProfile(){
  $('recovery-state').textContent=data.recoveryEmail?t('রিকভারি ইমেইল: ','Recovery email: ')+data.recoveryEmail:t('রিকভারি ইমেইল যুক্ত করা নেই। পাসওয়ার্ড রিকভারির জন্য একটি ইমেইল যুক্ত করুন।','No recovery email yet. Add one so you can recover your password.');
  $('recovery-email-save').textContent=data.recoveryEmail?t('রিকভারি ইমেইল পরিবর্তন করুন','Change recovery email'):t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email');
  $('profile-state').textContent=profile?(profile.phone_verified?t('মোবাইল যাচাইকৃত: ','Mobile verified: '):t('মোবাইল নম্বর: ','Mobile number: '))+profile.phone:t('এখনো মোবাইল নম্বর যাচাই হয়নি।','Mobile number not yet verified.');
- $('link-phone').hidden=!!profile;$('passkey-form').hidden=!profile||!supportsPasskey;state.passkeyCount=Number(data.passkeyCount||0);updateBiometricButtons(state.passkeyCount);
+ $('link-phone').hidden=!!profile;$('passkey-form').hidden=!profile||!supportsPasskey;$('passkey-device-hint').hidden=!!supportsPasskey;state.passkeyCount=Number(data.passkeyCount||0);updateBiometricButtons(state.passkeyCount);
  }catch{$('profile-state').textContent=t('অ্যাকাউন্ট যাচাই এখনো প্রস্তুত নয়।','Account verification is not available yet.');$('passkey-form').hidden=true}
 }
 let selectedDepositId='';
@@ -490,12 +492,13 @@ function renderIdentity(){
  }
 }
 function clearDashboard(){
- closeWalletNotice();
+ closeWalletNotice();closeProfileOverlays();
  closeQR();verifiedRecipient=null;$('order-receipt').hidden=true;$('receipt-text').textContent='';$('order').reset();
  concealBalance();document.body.classList.remove('wallet-signed-in');delete document.body.dataset.walletTheme;
  custom=identity=null;renderIdentity();banners=[];renderBanner();$('profile-edit-form').reset();historyRev++;historyCursor=null;historyLoading=false;$('history-count').textContent='';$('completed-count').textContent='—';
 }
 function switchView(next){
+ if(next!=='profile')closeProfileOverlays();
  view=next;document.body.classList.toggle('wallet-service-open',['send','recharge','payment'].includes(next));concealBalance();msg('');
  $('dashboard-identity').hidden=next==='profile';
  $('offers-view').hidden=next!=='offers';
@@ -564,7 +567,31 @@ $('payment-query').oninput=renderPaymentContacts;
 $('payment-back').onclick=()=>location.assign(unifiedHomeUrl());
 $('payment-qr-button').onclick=()=>$('open-qr').click();
 for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>{if(btn.dataset.view==='home'){location.assign(unifiedHomeUrl());return}switchView(btn.dataset.view);if(btn.dataset.view==='offers')void openWalletNotice()};
-$('open-profile').onclick=$('header-name').onclick=()=>switchView('profile');$('history-shortcut').onclick=()=>switchView('history');
+function closeProfileOverlays(){
+ for(const id of ['wallet-profile-drawer','wallet-settings-dialog']){const d=$(id);if(d?.open)d.close()}
+}
+function openProfileSettings(section='settings'){
+ if(!state||pinLocked)return;
+ switchView('profile');
+ const dialog=$('wallet-settings-dialog');
+ $('wallet-settings-status').textContent='';
+ for(const details of dialog.querySelectorAll('details[id]'))details.open=false;
+ if(['biometric','pin','recovery','devices','preferences'].includes(section))$('settings-'+section).open=true;
+ if(!dialog.open)dialog.showModal();
+}
+wireProfileDrawer({trigger:$('open-profile'),name:$('header-name'),avatar:$('header-avatar'),canOpen:()=>!!state&&!pinLocked,onSelect:route=>{if(route==='settings')openProfileSettings();else switchView('profile')}});
+$('header-name').onclick=()=>switchView('profile');$('history-shortcut').onclick=()=>switchView('history');
+$('profile-settings-open').onclick=()=>openProfileSettings();
+$('wallet-settings-close').onclick=()=>$('wallet-settings-dialog').close();
+$('wallet-settings-dialog').addEventListener('close',()=>{
+ for(const field of $('wallet-settings-dialog').querySelectorAll('[data-password-field]')){
+  const input=field.querySelector('input'),toggle=field.querySelector('[data-password-toggle]');
+  if(input){input.value='';input.type='password'}
+  if(toggle&&toggle.getAttribute('aria-pressed')==='true')toggle.click();
+ }
+ $('wallet-settings-status').textContent='';
+});
+
 function editProfile(){
  const form=$('profile-edit-form');
  form.hidden=false;
@@ -574,7 +601,7 @@ function editProfile(){
 }
 $('edit-profile').onclick=()=>{const el=editProfile().name;el.focus();el.select()};
 $('edit-avatar').onclick=()=>{$('profile-avatar-file').click()};
-$('cancel-edit').onclick=()=>{$('profile-name-input').value=custom?.display_name||identity?.name||''};
+$('cancel-edit').onclick=()=>{$('profile-name-input').value=custom?.display_name||identity?.name||'';$('profile-edit-form').hidden=true;$('edit-profile').focus()};
 $('profile-avatar-file').onchange=async e=>{
  const file=e.target.files?.[0],progress=$('avatar-upload-progress'),uid=state?.id;
  if(!file||!uid)return;
@@ -605,7 +632,7 @@ $('profile-edit-form').onsubmit=e=>submitForm(e,async(body)=>{
  await loadCustomization();
  renderIdentity();
  if(status){status.hidden=false;status.textContent=t('নাম স্থায়ীভাবে সংরক্ষিত হয়েছে।','Name saved permanently.');}
- msg(t('প্রোফাইল নাম সংরক্ষিত হয়েছে।','Profile name saved.'));
+ msg(t('প্রোফাইল নাম সংরক্ষিত হয়েছে।','Profile name saved.'));$('profile-edit-form').hidden=true;
 });
 async function loadReferral(){
  const uid=state?.id;if(!uid)return;

@@ -1,0 +1,22 @@
+/* Profile opens from the left, while the existing Global Pay menu remains on the right. */
+dialog.gp-profile-drawer{position:fixed;inset:0 auto 0 0;margin:0;padding:0;width:min(82vw,340px);max-width:100vw;height:100dvh;max-height:100dvh;box-sizing:border-box;border:0;border-radius:0 16px 16px 0;background:#fff;color:#2f1f2a;overflow:auto}
+dialog.gp-profile-drawer[open]{animation:gp-profile-enter .2s ease-out both}
+@keyframes gp-profile-enter{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+dialog.gp-profile-drawer::backdrop,dialog.gp-settings-dialog::backdrop{background:#24142377}
+.gp-profile-drawer-head,.gp-settings-header{display:flex;align-items:center;justify-content:space-between;padding:16px;gap:8px;background:#fff;color:#2f1f2a;border-bottom:1px solid #f1dce7;position:sticky;top:0;z-index:1}
+.gp-profile-drawer-head button,.gp-settings-header button{margin:0;width:38px;height:38px;min-height:38px;border:0;border-radius:50%;background:#fff0f6;color:#ab1454;font-size:25px;line-height:1;padding:0}
+.gp-profile-drawer-person{display:flex;align-items:center;gap:12px;padding:18px 16px;background:#fff5fa;overflow-wrap:anywhere}
+.gp-profile-drawer-person img{object-fit:cover;border-radius:50%;background:#f2edf0;flex:none}
+.gp-profile-drawer-links{display:grid;grid-template-columns:minmax(0,1fr);padding:10px 14px;gap:5px;position:static;width:auto;background:none;box-shadow:none;height:auto;transform:none;border-radius:0;z-index:auto}
+.gp-profile-drawer-links a{display:grid;grid-template-columns:24px minmax(0,1fr) 18px;align-items:center;gap:12px;min-height:50px;padding:9px;color:#422335;font-size:14px;text-align:left;text-decoration:none;border-bottom:1px solid #f3e4ec;border-radius:8px}
+.gp-profile-drawer-links a svg{width:22px;height:22px;color:#b20a51}
+.gp-profile-drawer-links a:focus-visible{outline:2px solid #e2136e}
+dialog.gp-settings-dialog{width:min(94vw,480px);max-height:88dvh;border:0;border-radius:18px;background:#fff;color:#32202b;padding:0;box-sizing:border-box}
+.gp-settings-body{padding:12px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:9px}
+.gp-settings-body details,.gp-profile-compact{border:1px solid #f0dce7;border-radius:12px;padding:10px;background:#fff}
+.gp-settings-body details>summary,.gp-profile-compact>summary{cursor:pointer;font-size:14px;font-weight:700;color:#60304a;padding:7px 2px}
+.gp-settings-body details[open]>summary{margin-bottom:8px;border-bottom:1px solid #f4e2ec}
+.gp-settings-body .profile-bio-card{margin:0;border:0;padding:4px;background:#fff}
+.gp-settings-body form{margin:0;padding:0}
+.gp-settings-open-btn{width:100%;margin:10px 0;font-weight:700;background:#fff0f6;color:#a81052;border:1px solid #efd5e2}
+@media(prefers-reduced-motion:reduce){dialog.gp-profile-drawer[open]{animation:none}}

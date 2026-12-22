@@ -852,7 +852,7 @@ nav.wallet-home-bottom-nav>.wallet-home-nav-group{
   align-items:stretch;
   grid-template-columns:repeat(2,minmax(0,1fr));
 }
-nav.wallet-home-bottom-nav>.wallet-home-nav-right{grid-template-columns:repeat(3,minmax(0,1fr))}
+nav.wallet-home-bottom-nav>.wallet-home-nav-right{grid-template-columns:repeat(2,minmax(0,1fr))}
 nav.wallet-home-bottom-nav :is(a,button){
   display:flex;
   flex-direction:column;
@@ -906,3 +906,5 @@ nav.wallet-home-bottom-nav :is(a,button):focus-visible{outline:2px solid #c20e5e
  nav.wallet-home-bottom-nav{grid-template-columns:minmax(0,1fr) 60px minmax(0,1fr)}
  nav.wallet-home-bottom-nav :is(a,button){font-size:10px}
 }
+
+#balance[aria-pressed="true"] span{color:#141414;font-weight:800;font-variant-numeric:tabular-nums}

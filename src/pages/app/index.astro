@@ -1,5 +1,7 @@
 ---
 import WalletInstall from "../../components/WalletInstall.astro";
+import WalletProfileDrawer from "../../components/WalletProfileDrawer.astro";
+import "../../styles/wallet-profile.css";
 import WalletHomePopups from "../../components/WalletHomePopups.astro";
 import { env } from 'cloudflare:workers'
 import Icon from '../../components/Icon.astro'
@@ -104,7 +106,7 @@ const slides=[
 <svg class="gp-hdr-cloud gp-hdr-cloud-lg" viewBox="0 0 120 40" focusable="false"><path fill="#fff" d="M14 34c-8 0-13-5-13-11 0-6 5-10 11-10 2-8 10-12 17-10 5 1 8 4 10 7 3-4 8-6 13-5 6 1 10 5 11 10 3-1 6-1 9 0 6 2 9 6 8 11 0 5-4 8-10 8z"/></svg>
 <svg class="gp-hdr-cloud gp-hdr-cloud-sm" viewBox="0 0 90 32" focusable="false"><path fill="#fff" d="M10 27C4 27 1 23 1 19c0-4 4-8 8-8 2-6 8-9 13-7 4 1 6 3 7 6 3-3 7-4 10-3 4 1 7 4 7 7 4-1 8 0 10 3 3 3 2 7-1 9-1 1-3 1-5 1z"/></svg>
 </div>
-<div class="brand"><a class="home-customer-avatar-link" href={en?'/app/wallet/?mode=profile&lang=en':'/app/wallet/?mode=profile'} aria-label={t('আমার প্রোফাইল ও ছবি','My profile & photo')}><img id="home-customer-avatar" class={homeCustomerAvatar?undefined:"is-placeholder"} src={homeCustomerAvatar||"/images/customer-avatar.svg"} alt="" width="48" height="48"/></a>
+<div class="brand"><a id="home-profile-open" class="home-customer-avatar-link" href={en?'/app/wallet/?mode=profile&lang=en':'/app/wallet/?mode=profile'} aria-label={t('আমার প্রোফাইল ও ছবি','My profile & photo')}><img id="home-customer-avatar" class={homeCustomerAvatar?undefined:"is-placeholder"} src={homeCustomerAvatar||"/images/customer-avatar.svg"} alt="" width="48" height="48"/></a>
 <div class="wallet-home-person"><h1 id="home-customer-name" title={t('অ্যাকাউন্টের নাম','Account name')}>{homeCustomerName||t('অতিথি','Guest')}</h1>
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
 <a class="home-support-launch" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/></a>
@@ -161,11 +163,11 @@ const slides=[
   <button type="button" id="all" aria-label={t('QR স্ক্যান','QR scan')}><i><Icon name="qr"/></i>{t('QR স্ক্যান','QR scan')}</button>
   <div class="wallet-home-nav-group wallet-home-nav-right">
     <button type="button" data-open="gift" data-wallet-notice-trigger><Icon name="gift"/><span data-wallet-notice-badge hidden aria-label={t("নতুন বার্তা","New notification")}></span>{t('অফার','Offers')}</button>
-    <button type="button" data-kind="profile" data-open="profile"><Icon name="users"/>{t('প্রোফাইল','Profile')}</button>
     <a class="wallet-home-nav-support" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/>{t('সাপোর্ট','Support')}</a>
   </div>
 </nav>
 </div>
+<WalletProfileDrawer en={en}/>
 <dialog id="home-wallet-notices" class="gp-notice-dialog" aria-labelledby="home-wallet-notice-title"><header class="gp-notice-head"><strong id="home-wallet-notice-title">{t("অফার ও নোটিফিকেশন","Offers & notifications")}</strong><button type="button" id="home-wallet-notice-close" aria-label={t("বন্ধ করুন","Close")}>×</button></header><div id="home-wallet-notice-list" class="gp-notice-list"></div></dialog>
 <dialog aria-labelledby="title" id="sheet">
 <div class="row"><h2 id="title"></h2><button id="close" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button></div>
