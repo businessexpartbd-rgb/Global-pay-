@@ -110,13 +110,13 @@ assert.equal((await call('wallet-state',{},aa)).providers[0].account_type,'perso
 // Test a separate simulated client address so the original rate-limit coverage is unchanged.
 const channelCall=(action,data,cookie,status=200)=>call(action,data,cookie,status,base,'192.0.2.25');
 // The wallet exposes only owner-enabled provider channels, with the actual configured numbers.
-await channelCall('ledger-channel',{provider:'nagad',destination:'01800000001',enabled:true,accountType:'agent'},owner);
+const firstNagad=await channelCall('ledger-channel',{provider:'nagad',destination:'01800000001',enabled:true,accountType:'agent'},owner);
 await channelCall('ledger-channel',{provider:'rocket',destination:'019000000012',enabled:true,accountType:'personal'},owner);
 const configured=(await channelCall('wallet-state',{},aa)).providers;
 assert.deepEqual(configured.map(({provider,destination,account_type})=>[provider,destination,account_type]),[
  ['bkash','01700000001','personal'],['nagad','01800000001','agent'],['rocket','019000000012','personal']
 ]);
-await channelCall('ledger-channel',{provider:'nagad',destination:'01800000001',enabled:false,accountType:'agent'},owner);
+await channelCall('ledger-channel',{id:firstNagad.id,provider:'nagad',destination:'01800000001',enabled:false,accountType:'agent'},owner);
 assert(!(await channelCall('wallet-state',{},aa)).providers.some(x=>x.provider==='nagad'));
 await channelCall('ledger-channel',{provider:'nagad',destination:'01800000001',enabled:true,accountType:'agent'},aa,401);
 
@@ -369,7 +369,17 @@ console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin 
 // Nagad virtual number is available only in Add Money, keeps its 16 digits and is admin-configurable.
 const nagadVirtualFixture='9856000000000000'; // synthetic test identifier, not a customer number
 await call('ledger-channel',{provider:'nagad',destination:nagadVirtualFixture,enabled:true,accountType:'personal'},owner);
-assert.equal((await call('wallet-state',{},aa)).providers.find(p=>p.provider==='nagad')?.destination,nagadVirtualFixture);
+assert((await call('wallet-state',{},aa)).providers.some(p=>p.provider==='nagad'&&p.destination===nagadVirtualFixture));
+const additionalNagad=await call('ledger-channel',{provider:'nagad',destination:'01700000014',enabled:true,accountType:'agent'},owner);
+assert.equal((await call('wallet-state',{},aa)).providers.filter(p=>p.provider==='nagad').length,2);
+assert((await call('wallet-state',{},aa)).providers.some(p=>p.provider==='nagad'&&p.destination==='01700000014'&&p.account_type==='agent'));
+assert.equal((await call('ledger-channel-toggle',{id:additionalNagad.id,enabled:false},owner)).enabled,false);
+assert(!(await call('wallet-state',{},aa)).providers.some(p=>p.destination==='01700000014'));
+assert((await call('wallet-state',{},aa)).providers.some(p=>p.destination===nagadVirtualFixture));
+assert.equal((await call('ledger-channel-toggle',{id:additionalNagad.id,enabled:true},owner)).enabled,true);
+await call('ledger-channel',{provider:'nagad',destination:'01700000014',enabled:true,accountType:'agent'},owner,409);
+await call('ledger-channel-delete',{id:additionalNagad.id},owner);
+assert(!(await call('wallet-state',{},aa)).providers.some(p=>p.destination==='01700000014'));
 await call('ledger-channel',{provider:'nagad',destination:'985600000000000',enabled:true,accountType:'personal'},owner,400);
 await call('ledger-channel',{provider:'bkash',destination:nagadVirtualFixture,enabled:true,accountType:'personal'},owner,400);
 const virtualDeposit=await call('wallet-order',{...deposit,provider:'nagad',destination:nagadVirtualFixture,trx:'NAGADVC0001',nonce:randomUUID(),pin:'654321'},aa);

@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as d:
     for f in sorted((root/'migrations').glob('*.sql')): c.executescript(f.read_text())
     c.execute('PRAGMA journal_mode=WAL')
     for u in ('a','b','c'): c.execute('INSERT INTO gp_wallet_users(id,salt,verifier,created) VALUES(?,?,?,0)',(u,'salt','verifier'))
-    c.execute("INSERT INTO gp_wallet_channels VALUES('bkash','01700000001',1,0,'personal')")
+    c.execute("INSERT INTO gp_wallet_channel_entries(id,provider,destination,enabled,changed,account_type) VALUES('test-bkash','bkash','01700000001',1,0,'personal')")
     def order(conn,uid,kind,provider,destination,amount,trx='',nonce=None):
         oid=str(uuid.uuid4())
         conn.execute('INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,destination_type) VALUES(?,?,?,0,?,?,?,?,?,?,?,?) ON CONFLICT(uid,nonce) DO NOTHING',(oid,uid,nonce or oid,kind,provider,destination,'01700000002' if kind=='deposit' else '',trx,'prepaid' if kind=='recharge' else '',amount,'personal' if kind=='deposit' else ''))
@@ -25,12 +25,17 @@ with tempfile.TemporaryDirectory() as d:
         except sqlite3.IntegrityError: return
         raise AssertionError('expected rejection')
     # A Nagad virtual number can be saved without altering existing MFS channel rules.
-    c.execute("INSERT INTO gp_wallet_channels(provider,destination,enabled,changed,account_type) VALUES('nagad','9856000000000000',1,0,'personal')")
-    assert c.execute("SELECT destination FROM gp_wallet_channels WHERE provider='nagad'").fetchone()[0]=='9856000000000000'
-    denied(lambda:c.execute("UPDATE gp_wallet_channels SET destination='985600000000000' WHERE provider='nagad'"))
-    denied(lambda:c.execute("UPDATE gp_wallet_channels SET destination='98560000000000000' WHERE provider='nagad'"))
-    denied(lambda:c.execute("UPDATE gp_wallet_channels SET destination='98560000A0000000' WHERE provider='nagad'"))
-    denied(lambda:c.execute("UPDATE gp_wallet_channels SET destination='9856000000000000' WHERE provider='bkash'"))
+    c.execute("INSERT INTO gp_wallet_channel_entries(id,provider,destination,enabled,changed,account_type) VALUES('test-nagad','nagad','9856000000000000',1,0,'personal')")
+    assert c.execute("SELECT destination FROM gp_wallet_channel_entries WHERE provider='nagad'").fetchone()[0]=='9856000000000000'
+    denied(lambda:c.execute("UPDATE gp_wallet_channel_entries SET destination='985600000000000' WHERE provider='nagad'"))
+    denied(lambda:c.execute("UPDATE gp_wallet_channel_entries SET destination='98560000000000000' WHERE provider='nagad'"))
+    denied(lambda:c.execute("UPDATE gp_wallet_channel_entries SET destination='98560000A0000000' WHERE provider='nagad'"))
+    denied(lambda:c.execute("UPDATE gp_wallet_channel_entries SET destination='9856000000000000' WHERE provider='bkash'"))
+    c.execute("INSERT INTO gp_wallet_channel_entries(id,provider,destination,enabled,changed,account_type) VALUES('nagad-second','nagad','01700000014',1,0,'agent')")
+    assert c.execute("SELECT count(*) FROM gp_wallet_channel_entries WHERE provider='nagad' AND enabled=1").fetchone()[0]==2
+    c.execute("UPDATE gp_wallet_channel_entries SET enabled=0 WHERE id='nagad-second'")
+    denied(lambda:order(c,'a','deposit','nagad','01700000014',1000,'DISABLED'))
+    c.execute("UPDATE gp_wallet_channel_entries SET enabled=1 WHERE id='nagad-second'")
     dep=order(c,'a','deposit','bkash','01700000001',10000,'TX0001')
     assert bal('user:a')==0
     denied(lambda:order(c,'b','deposit','bkash','01700000001',10000,'TX0001'))
@@ -104,3 +109,17 @@ with sqlite3.connect(':memory:') as upgrade:
     upgrade.execute("INSERT INTO gp_wallet_banners VALUES(10,'New banner','new-image',2)")
     assert upgrade.execute('SELECT count(*) FROM gp_wallet_banners').fetchone()[0]==2
 print('Existing provider and banner migrations preserved; ten-slot limit passed')
+
+# Legacy D1 deployments with 0024 but not 0025 can apply 0026 safely.
+with sqlite3.connect(':memory:') as old:
+    for file in sorted((root/'migrations').glob('*.sql')):
+        if file.name.startswith('0025'): break
+        old.executescript(file.read_text())
+    old.execute("INSERT INTO gp_wallet_channels(provider,destination,enabled,changed,account_type) VALUES('nagad','01700000014',1,123,'personal')")
+    old.executescript((root/'migrations'/'0026_multi_mfs_channels.sql').read_text())
+    assert old.execute("SELECT destination,enabled FROM gp_wallet_channel_entries WHERE id='legacy-nagad'").fetchone()==('01700000014',1)
+    old.execute("INSERT INTO gp_wallet_channel_entries(id,provider,destination,enabled,changed,account_type) VALUES('virtual','nagad','9856000000000000',1,125,'personal')")
+    old.executescript((root/'migrations'/'0026_multi_mfs_channels.sql').read_text())
+    assert old.execute("SELECT count(*) FROM gp_wallet_channel_entries WHERE provider='nagad'").fetchone()[0]==2
+    assert old.execute("PRAGMA integrity_check").fetchone()[0]=='ok'
+print('Multi-number migration preserves pre-0025 D1 data and is reentrant')

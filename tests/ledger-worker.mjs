@@ -61,6 +61,7 @@ try {
    assert.match(html,/id="order"/);
    assert.match(html,/id="payment-number-label"/);
    assert.match(html,/id="copy-number"/);
+   assert.match(html,/id="deposit-number-list"/);
    assert.match(html,/id="qr-dialog"/);
    assert.match(html,/id="transfer-check"/);
    assert.match(r.headers.get('permissions-policy'),/camera=\(self\)/);
