@@ -20,7 +20,7 @@ try:
    def api(route):
     b=route.request.post_data_json;a=b['action']
     data={
-     'wallet-state':{'id':ME,'balance':100000,'reserved':0,'orders':[],'incoming':[],'providers':[{'provider':'bkash','destination':'01700000001','account_type':'agent'},{'provider':'nagad','destination':'01700000002','account_type':'personal'}]},
+     'wallet-state':{'id':ME,'balance':100000,'reserved':0,'orders':[],'incoming':[],'providers':[{'id':'bkash-1','provider':'bkash','destination':'01700000001','account_type':'agent','enabled':True},{'id':'nagad-1','provider':'nagad','destination':'01700000002','account_type':'personal','enabled':True},{'id':'nagad-v','provider':'nagad','destination':'9856000000000000','account_type':'personal','enabled':True}]},
      'wallet-profile':{'profile':{'name':'Local account','phone':'01700000000','phone_verified':1},'recoveryEmail':None},
      'wallet-customization':{'display':display or None},
      'wallet-banners':{'banners':[{'slot':i,'title':f'Banner {i}','image':RASTER} for i in range(1,11)]},
@@ -61,6 +61,20 @@ try:
    p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit')
    p.locator('#wallet-panel').wait_for(state='visible')
    p.wait_for_function("document.querySelector('#header-name').textContent==='Local account'")
+   # Both Nagad recipients must appear independently; selection controls the exact
+   # 16-digit wallet value without numeric conversion or horizontal overflow.
+   p.locator('#order').wait_for(state='visible')
+   p.locator('#provider').select_option('nagad')
+   p.locator('#deposit-number-list .gp-deposit-number-select').nth(1).wait_for(state='visible')
+   assert p.locator('#deposit-number-list .gp-deposit-number-select').count()==2
+   assert p.locator('#deposit-number-list .gp-deposit-number-copy').count()==2
+   p.locator('#deposit-number-list .gp-deposit-number-select').nth(1).click()
+   assert p.input_value('#payment-number')=='9856000000000000'
+   assert p.locator('#deposit-number-list .gp-deposit-number-row').nth(1).get_attribute('aria-current')=='true'
+   for mobile_width in (320,360,390):
+    p.set_viewport_size({'width':mobile_width,'height':780})
+    assert p.evaluate('document.documentElement.scrollWidth')==mobile_width
+   p.set_viewport_size({'width':320,'height':780})
    assert p.locator('#profile-view').is_hidden()
    # Since 21a3588 the signed-in wallet header is permanently pink (#e2136e); controls remain adjacent.
    assert p.locator('#dashboard-identity').evaluate("e=>getComputedStyle(e).backgroundImage")=='none'
