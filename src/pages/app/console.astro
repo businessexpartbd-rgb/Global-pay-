@@ -280,6 +280,7 @@ Astro.response.headers.set(
       <p id="ledger-status" role="status"></p>
       <div id="ledger-live-summary" class="admin-live-summary" aria-live="polite"></div>
 <form id="ledger-channel-form" method="post">
+<input type="hidden" name="id" value=""/>
 <div id="channel-live-preview" class="admin-live-preview" aria-live="polite"></div>
         <label>{t('পেমেন্ট মাধ্যম', 'Payment provider')}
           <select name="provider"><option value="bkash">1. bKash (বিকাশ)</option><option value="nagad">2. Nagad (নগদ)</option><option value="rocket">3. Rocket (রকেট)</option><option value="upay">4. Upay (উপায়)</option></select>
@@ -290,16 +291,18 @@ Astro.response.headers.set(
         </label>
         <label>{t('অ্যাকাউন্টের ধরন ও গ্রাহকের করণীয়', 'Account type and customer action')}
           <select name="accountType">
-            <option value="" disabled selected>{t('ধরন নির্বাচন করুন', 'Choose type')}</option>
             <option value="personal">{t('Personal — Send Money', 'Personal — Send Money')}</option>
             <option value="agent">{t('Agent / Merchant — Cash Out / Payment', 'Agent / Merchant — Cash Out / Payment')}</option>
           </select>
         </label>
-        <label class="channel-enable"><input name="enabled" type="checkbox" checked/> {t('গ্রাহকের অ্যাড মানিতে নম্বরটি চালু রাখুন', 'Show this number in customer Add Money')}</label>
-        <button type="submit" id="ledger-channel-save">{t('নম্বর সংরক্ষণ ও প্রকাশ', 'Save and publish number')}</button>
+        <label class="channel-enable"><input name="enabled" type="checkbox" checked/> {t('চালু (On) — গ্রাহকের অ্যাড মানিতে নম্বর দেখান','On — show this number in customer Add Money')}</label>
+        <div class="admin-card-actions">
+          <button type="submit" id="ledger-channel-save">{t('নম্বর সংরক্ষণ ও প্রকাশ', 'Save and publish number')}</button>
+          <button type="button" id="ledger-channel-new">{t('আরেকটি নম্বর যুক্ত করুন','Add another number')}</button>
+        </div>
          <p id="ledger-channel-feedback" role="status" aria-live="polite"></p>
       </form>
-      <p>{t('সংরক্ষিত ও চালু নম্বর গ্রাহকের অ্যাড মানি স্ক্রিনে মাধ্যম, নম্বর এবং Send Money/Cash Out নির্দেশনাসহ দেখাবে।', 'Saved and enabled numbers appear in customer Add Money with provider, number and Send Money/Cash Out instruction.')}</p>
+      <p>{t('একই পেমেন্ট মাধ্যমে একাধিক নম্বর রাখা যাবে। প্রতিটি নম্বর আলাদাভাবে চালু বা বন্ধ করুন; শুধু চালু নম্বর Wallet-এ নির্বাচন ও Copy করা যাবে।','Add multiple numbers for the same provider. Turn each number on or off independently; only active numbers are selectable and copyable in Wallet.')}</p>
       <div id="ledger-channels"></div>
 
       <details id="international-bank-admin">
@@ -1038,4 +1041,13 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 #ledger-admin .channel-row{overflow-wrap:anywhere}
 .admin-summary-strip .sum-card strong{overflow-wrap:anywhere}
 @media(max-width:390px){#admin-support-section .arb-head{align-items:flex-start;flex-wrap:wrap}#admin-support-section .admin-card-actions{flex-wrap:wrap}}
+</style>
+
+<style is:global>
+#ledger-channel-form .channel-enable{display:flex;align-items:center;gap:8px;color:#352035}
+#ledger-channel-form .channel-enable input[type=checkbox]{width:22px;height:22px;min-height:22px;flex:none;margin:0;accent-color:#b50d56;-webkit-appearance:checkbox;appearance:checkbox}
+#ledger-channel-new{background:#fff0f7;color:#8c134a;border:1px solid #e6afcb}
+#ledger-channels .mfs-entry-switch{display:flex;align-items:center;gap:7px;color:#382335;margin:8px 0}
+#ledger-channels .mfs-entry-switch input{width:21px;height:21px;min-height:21px;margin:0;accent-color:#b50d56;-webkit-appearance:checkbox;appearance:checkbox}
+#ledger-channels .channel-row strong{overflow-wrap:anywhere}
 </style>

@@ -43,15 +43,27 @@ export function createLedgerAdmin({api,t,isActive}){
     addProviderIcon(row,p.provider);
     const acts=document.createElement('div');acts.className='admin-card-actions';
     const copy=el('button',t('নম্বর কপি','Copy number'));copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.destination);note(t('নম্বর কপি হয়েছে।','Number copied.'))}catch{note(t('কপি করা যায়নি।','Could not copy.'))}};
+    const toggleLabel=el('label','');toggleLabel.className='mfs-entry-switch';
+    const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=!!p.enabled;toggle.disabled=!p.destination||p.account_type==='unclassified';
+    const toggleText=el('span',p.enabled?t('চালু · Wallet-এ দৃশ্যমান','On · Visible in Wallet'):t('বন্ধ · Wallet-এ লুকানো','Off · Hidden in Wallet'));
+    toggle.onchange=async()=>{
+     toggle.disabled=true;
+     try{
+      await api('ledger-channel-toggle',{id:p.id,enabled:toggle.checked});
+      $('ledger-channel-feedback').textContent=t('ওয়ালেটের নম্বরের অবস্থা পরিবর্তন হয়েছে।','Wallet number visibility updated.');
+      await load(undefined,true);
+     }catch{toggle.checked=!toggle.checked;toggle.disabled=false;$('ledger-channel-feedback').textContent=t('চালু/বন্ধ করা যায়নি।','Could not update visibility.');}
+    };
+    toggleLabel.append(toggle,toggleText);row.append(toggleLabel);
     const del=el('button',t('মুছুন','Delete'));del.type='button';del.className='btn-danger-delete';
     del.onclick=async()=>{
      if(!confirm(t((providerNames[p.provider]||p.provider)+' ('+p.destination+') নম্বরটি মুছে ফেলবেন? এরপর নতুন নম্বর দিতে পারবেন।','Delete '+(providerNames[p.provider]||p.provider)+' ('+p.destination+')? You can add a new number right after.')))return;
      del.disabled=true;
-     try{await api('ledger-channel-delete',{provider:p.provider});$('ledger-channel-feedback').textContent=t('নম্বরটি মুছে ফেলা হয়েছে। এখন নতুন নম্বর দিন।','Number deleted. You can add a new number now.');await load(undefined,true);}
+     try{await api('ledger-channel-delete',{id:p.id});$('ledger-channel-feedback').textContent=t('নম্বরটি মুছে ফেলা হয়েছে। এখন নতুন নম্বর দিন।','Number deleted. You can add a new number now.');await load(undefined,true);}
      catch{$('ledger-channel-feedback').textContent=t('মুছে ফেলা যায়নি।','Delete failed.');del.disabled=false;}
     };
     acts.append(copy,del);
-    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;renderChannelLivePreview();f.accountType.focus()};
+    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.id.value=p.id;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'personal':p.account_type;f.enabled.checked=!!p.enabled;renderChannelLivePreview();f.destination.focus()};
     acts.append(edit);row.append(acts);return row;
    }));
    if(!data.providers.length)$('ledger-channels').textContent=t('এখনো কোনো নম্বর সংরক্ষিত নেই।','No recipient number has been saved.');
@@ -445,10 +457,14 @@ export function createLedgerAdmin({api,t,isActive}){
  $('bank-review-refresh').onclick=loadBankReceipts;
  $('international-bank-admin').addEventListener('toggle',()=>{if($('international-bank-admin').open){void loadRates();void loadBankReceipts()}});
  $('ledger-channel-form').hidden=true;
+ if($('ledger-channel-new'))$('ledger-channel-new').onclick=()=>{
+  const f=$('ledger-channel-form');f.reset();f.elements.id.value='';f.elements.enabled.checked=true;
+  renderChannelLivePreview();f.elements.provider.focus();
+ };
  $('ledger-channel-form').onsubmit=async e=>{
   e.preventDefault();if(!configured||working||!isActive())return;
   const f=e.currentTarget.elements;working=true;
-  const status=$('ledger-channel-feedback'),provider=f.provider.value,destination=f.destination.value.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[\s-]/g,''),accountType=f.accountType.value,enabled=f.enabled.checked;
+  const status=$('ledger-channel-feedback'),id=f.id.value||'',provider=f.provider.value,destination=f.destination.value.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[\s-]/g,''),accountType=f.accountType.value,enabled=f.enabled.checked;
   status.textContent='';
   if(destination===''){
    if(enabled){status.textContent=t('চালু রাখতে চাইলে সঠিক নম্বর দিন, অথবা খালি রাখতে চেকবক্স বন্ধ করুন।','Enter a valid number to enable, or uncheck to leave blank.');working=false;return;}
@@ -456,11 +472,15 @@ export function createLedgerAdmin({api,t,isActive}){
    status.textContent=t('সঠিক নম্বর ও অ্যাকাউন্টের ধরন নির্বাচন করুন।','Enter a valid number and select its account type.');working=false;return;
   }
   try{
-   await api('ledger-channel',{provider,destination,enabled,accountType});
-   const result=await api('ledger-list'),saved=result.providers.find(p=>p.provider===provider);
-   const visible=saved?.destination===destination&&!!saved.enabled&&['personal','agent'].includes(saved.account_type);
-   status.textContent=visible?t('নম্বর সংরক্ষিত এবং গ্রাহকের অ্যাড মানিতে প্রকাশিত।','Number saved and published to customer Add Money.'):saved?.destination===destination?t('নম্বর সংরক্ষিত, তবে গ্রাহকের জন্য বন্ধ আছে।','Number saved but disabled for customers.'):t('নম্বরের অবস্থা নিশ্চিত হয়নি। রিফ্রেশ করুন।','Could not confirm the saved number. Refresh.');
-  }catch(e){status.textContent=t('সংরক্ষণ ব্যর্থ। লগইন ও ডাটাবেজ সংযোগ যাচাই করুন।','Save failed. Check login and database connectivity.')}finally{working=false;await load(undefined,true)}
+   const outcome=await api('ledger-channel',{id,provider,destination,enabled,accountType});
+   const result=await api('ledger-list'),saved=result.providers.find(p=>p.id===outcome.id);
+   const confirmed=saved?.destination===destination&&saved?.provider===provider&&saved?.account_type===accountType&&!!saved.enabled===enabled;
+   if(!confirmed)throw new Error('save_not_confirmed');
+   status.textContent=enabled?t('নম্বর সংরক্ষিত ও Wallet-এ প্রকাশিত।','Number saved and visible in Wallet.'):t('নম্বর সংরক্ষিত, কিন্তু Wallet-এ বন্ধ আছে।','Number saved, hidden from Wallet.');
+   e.currentTarget.reset();e.currentTarget.elements.id.value='';
+  }catch(e){
+   status.textContent=e?.status===409?t('এই মাধ্যমে নম্বরটি আগেই আছে। সম্পাদনা করুন।','This number already exists. Edit its record.'):t('নম্বর সংরক্ষণ বা ডাটাবেজ যাচাই ব্যর্থ। আবার চেষ্টা করুন।','Could not save or verify the number in the database.');
+  }finally{working=false;await load(undefined,true)}
  };
  $('ledger-refresh').onclick=()=>load();
  $('ledger-older').onclick=()=>load(tail);
