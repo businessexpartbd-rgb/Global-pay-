@@ -152,13 +152,17 @@ const slides=[
 <button class="offer card" data-open="gift"><i><Icon name="gift"/></i><span>{t('অফার ও ভাউচার','Offers & vouchers')}<small>{t('নতুন অফার শিগগিরই আসছে','New offers coming soon')}</small></span><Icon name="right"/></button>
 <WalletInstall/>
 </main>
-<nav aria-label={t('নেভিগেশন','Navigation')}>
-<a href="#top" aria-current="page"><Icon name="home"/>{t('হোম','Home')}</a>
-<button data-open="history"><Icon name="history"/>{t('হিসাব','History')}</button>
-<button id="all" aria-label={t('QR স্ক্যান','QR scan')}><i><Icon name="qr"/></i>{t('QR স্ক্যান','QR scan')}</button>
-<button data-open="gift"><Icon name="gift"/>{t('অফার','Offers')}</button>
-<button data-kind="profile" data-open="profile"><Icon name="users"/>{t('প্রোফাইল','Profile')}</button>
-<a href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/>{t('সাপোর্ট','Support')}</a>
+<nav class="wallet-home-bottom-nav" aria-label={t('নেভিগেশন','Navigation')}>
+  <div class="wallet-home-nav-group wallet-home-nav-left">
+    <a href="#top" aria-current="page"><Icon name="home"/>{t('হোম','Home')}</a>
+    <button type="button" data-open="history"><Icon name="history"/>{t('হিসাব','History')}</button>
+  </div>
+  <button type="button" id="all" aria-label={t('QR স্ক্যান','QR scan')}><i><Icon name="qr"/></i>{t('QR স্ক্যান','QR scan')}</button>
+  <div class="wallet-home-nav-group wallet-home-nav-right">
+    <button type="button" data-open="gift"><Icon name="gift"/>{t('অফার','Offers')}</button>
+    <button type="button" data-kind="profile" data-open="profile"><Icon name="users"/>{t('প্রোফাইল','Profile')}</button>
+    <a class="wallet-home-nav-support" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/>{t('সাপোর্ট','Support')}</a>
+  </div>
 </nav>
 </div>
 <dialog aria-labelledby="title" id="sheet">

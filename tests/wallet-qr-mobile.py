@@ -36,6 +36,27 @@ try:
      data={'id':ME,'status':'completed','receipt':{'id':ME,'kind':'internal','status':'completed','provider':'globalpay','destination':OTHER,'amount':10000,'created':1760000000000}}
     route.fulfill(status=200,content_type='application/json',body=json.dumps(data))
    p.route('**/app/control',api)
+   # Screenshot regression: six bottom actions must remain visible at every small
+   # viewport, QR must be horizontally centered, and Live Support stays in the
+   # footer without changing the wallet-home 4x2 service grid.
+   p.goto(BASE+'/test-home-'+lang+'.html')
+   home_nav=p.locator('.wallet-home-bottom-nav')
+   home_nav.wait_for(state='visible')
+   assert p.locator('.gp-service:visible').count()==8
+   assert home_nav.locator('.wallet-home-nav-left > *').count()==2
+   assert home_nav.locator('.wallet-home-nav-right > *').count()==3
+   assert home_nav.locator('a.wallet-home-nav-support[href*="mode=support"]').count()==1
+   assert home_nav.locator('#all').count()==1
+   for width in (320,360,390,430,768):
+    p.set_viewport_size({'width':width,'height':780})
+    nav_box=home_nav.bounding_box()
+    qr_box=home_nav.locator('#all').bounding_box()
+    assert nav_box and qr_box and abs((qr_box['x']+qr_box['width']/2)-(nav_box['x']+nav_box['width']/2))<2,(lang,width,'QR offset')
+    for item in home_nav.locator('a,button').all():
+     rect=item.bounding_box()
+     assert rect is not None and rect['x']>=nav_box['x']-1 and rect['x']+rect['width']<=nav_box['x']+nav_box['width']+1,(lang,width,item.inner_text(),'footer overflow')
+    assert p.evaluate('document.documentElement.scrollWidth')==width,(lang,width,'home overflow')
+   p.set_viewport_size({'width':320,'height':780})
    # Signed-in /app/wallet/ without an action now returns to the single unified home (/app/); open the dashboard on a service view.
    p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit')
    p.locator('#wallet-panel').wait_for(state='visible')
