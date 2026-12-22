@@ -1,3 +1,4 @@
+import {wireTransactionKeypads} from "./transaction-keypad.js";
 // Wallet Homepage popups: "অ্যাড মানি" -> Mobile Banking popup, "ব্যাংক" -> Bank Transfer popup.
 // Both open as <dialog> modals directly over the homepage (no navigation).
 import { BANK_COUNTRIES, resolveBankLogoSrc } from "./bank-logos.js";
@@ -91,6 +92,12 @@ function wireDialog(dlg) {
 }
 const mfsDlg = $("gp-home-mfs-dialog"), bankDlg = $("gp-home-bank-dialog"), termsDlg = $("gp-terms-dialog");
 [mfsDlg, bankDlg, termsDlg].forEach(wireDialog);
+wireTransactionKeypads();
+for(const d of [mfsDlg,bankDlg])d?.addEventListener('close',()=>{
+ for(const i of d.querySelectorAll('input[name="pin"]')){i.value='';i.type='password'}
+ for(const b of d.querySelectorAll('[data-pin-eye]')){b.setAttribute('aria-pressed','false');b.textContent=t('দেখুন','Show')}
+});
+
 $("gp-terms-close")?.addEventListener("click", () => termsDlg.close());
 $("gp-terms-ok")?.addEventListener("click", () => termsDlg.close());
 for (const b of document.querySelectorAll("[data-home-open-terms]")) b.addEventListener("click", () => { if (termsDlg && !termsDlg.open) termsDlg.showModal(); });
@@ -112,7 +119,7 @@ let selectedMfs = null, mfsNonce = null, mfsSig = "";
 function resetMfs() {
   selectedMfs = null; mfsNonce = null; mfsSig = "";
   mfsForm.hidden = true; mfsForm.reset();
-  $("gp-home-mfs-notice").hidden = true; $("gp-home-mfs-status").textContent = "";
+  $("gp-home-mfs-notice").hidden = true; $("gp-home-mfs-receipt-mark").hidden=true; $("gp-home-mfs-status").textContent = "";
   for (const c of mfsDlg.querySelectorAll("[data-home-mfs]")) c.setAttribute("aria-pressed", "false");
 }
 for (const card of mfsDlg?.querySelectorAll("[data-home-mfs]") || []) card.addEventListener("click", () => {
@@ -127,13 +134,13 @@ for (const card of mfsDlg?.querySelectorAll("[data-home-mfs]") || []) card.addEv
     notice.textContent = code === "upay" ? t("উপায় নাম্বার বর্তমানে যুক্ত করা হয়নি।", "Upay number is not configured yet.") : t(MFS_NAMES[code] + " নাম্বার বর্তমানে যুক্ত করা হয়নি।", MFS_NAMES[code] + " number is not configured yet.");
     return;
   }
-  notice.hidden = true; selectedMfs = ch; mfsNonce = null;
+  notice.hidden = true; $("gp-home-mfs-receipt-mark").hidden=true; selectedMfs = ch; mfsNonce = null;
   $("gp-home-mfs-provider").textContent = MFS_NAMES[code] || code;
   const type = $("gp-home-mfs-type");
   type.textContent = ch.account_type === "agent" ? t("এজেন্ট · ক্যাশ আউট", "Agent · Cash Out") : t("পার্সোনাল · সেন্ড মানি", "Personal · Send Money");
   $("gp-home-mfs-number").textContent = ch.destination;
   $("gp-home-mfs-status").textContent = "";
-  mfsForm.hidden = false;
+  mfsForm.hidden = false; $("gp-home-mfs-biometric-link").hidden=!(window.isSecureContext&&window.PublicKeyCredential&&Number(walletState?.passkeyCount)>0);
   mountCaptcha(mfsForm);
 });
 $("gp-home-mfs-copy")?.addEventListener("click", (e) => { if (selectedMfs) void copyText(selectedMfs.destination, e.currentTarget); });
@@ -161,8 +168,8 @@ mfsForm?.addEventListener("submit", async (e) => {
     mfsForm.reset(); mfsForm.hidden = true; selectedMfs = null; mfsNonce = null;
     for (const c of mfsDlg.querySelectorAll("[data-home-mfs]")) c.setAttribute("aria-pressed", "false");
     status.textContent = "";
-    const notice = $("gp-home-mfs-notice"); notice.hidden = false;
-    notice.textContent = t("অ্যাড মানি আবেদন জমা হয়েছে — অ্যাডমিন যাচাই ও অনুমোদন করলেই ব্যালেন্স যোগ হবে এবং আপনি নোটিফিকেশন পাবেন।", "Add Money request submitted — balance is credited after Admin verification, and you will be notified.");
+    const notice = $("gp-home-mfs-notice"); notice.hidden = false; $("gp-home-mfs-receipt-mark").hidden=false;
+    notice.textContent = t("অ্যাড মানি আবেদন সফলভাবে জমা হয়েছে। বেটা সংস্করণে অ্যাডমিন লেনদেন যাচাই ও অনুমোদন করলে যাচাইকৃত অর্থ এবং প্রযোজ্য অনুমোদিত বোনাস ওয়ালেটে যুক্ত হবে।", "Add Money request submitted successfully. In beta, verified funds and any applicable approved bonus are credited after admin review.");
   } catch (err) { status.textContent = errorText(err); f.pin.value = ""; }
   finally { resetCaptcha(mfsForm); btn.disabled = false; }
 });

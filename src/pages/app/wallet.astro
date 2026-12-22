@@ -7,6 +7,8 @@ import Icon from "../../components/Icon.astro";
 import WalletArt from "../../components/WalletArt.astro";
 import PasswordField from "../../components/WalletPasswordField.astro";
 import WalletPinBoxes from "../../components/WalletPinBoxes.astro";
+import TransactionKeypad from "../../components/TransactionKeypad.astro";
+import "../../styles/transaction-pin.css";
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string,english:string)=>en?english:bn
 Astro.response.headers.set('Cache-Control','private, no-store')
@@ -163,7 +165,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <button id="bill-pay-close" type="button">{t('বন্ধ করুন','Close')}</button>
 </section>
 <form id="order" hidden>
-<h2 id="order-title"></h2>
+<header class="gp-tx-header"><button type="button" class="gp-tx-back" id="order-back" aria-label={t("ফিরে যান","Back")}>←</button><h2 id="order-title"></h2><a id="order-language" href={en?"?lang=bn":"?lang=en"}>{en?"বাংলা":"EN"}</a><img src="/images/global-pay-nav.svg" alt="Global Pay" width="44" height="36"/></header>
 <div id="mfs-picker-panel" class="gp-mfs-picker" hidden>
   <div class="gp-mfs-grid" id="mfs-logo-grid" role="group" aria-label={t('মোবাইল ব্যাংকিং মাধ্যম','Mobile Banking Providers')}>
     <button type="button" class="gp-mfs-card" data-mfs-pick="bkash" aria-pressed="false"><img src="/images/bkash.svg" alt="bKash" width="76" height="40" loading="eager" decoding="sync"/><span>{t('বিকাশ','bKash')}</span></button>
@@ -209,12 +211,13 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step="0.01" inputmode="decimal" required/></label>
 <div id="transfer-check" hidden><button id="recipient-lookup" type="button">{t('প্রাপক যাচাই করুন','Verify recipient')}</button><p id="recipient-preview" role="status"></p></div>
 <div id="order-fee-box" class="tx-fee-box" hidden aria-live="polite"></div>
-<div id="order-pin-box"><WalletPinBoxes id="order-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন (বিকাশ স্টাইল)','6-digit PIN to confirm transaction (bKash style)')} name="pin" en={en} biometricButtonId="order-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/></div>
+<div id="order-tx-summary" class="gp-tx-summary" aria-live="polite"><p id="tx-summary-recipient"></p><div class="gp-tx-summary-grid"><div><small>{t('পরিমাণ','Amount')}</small><strong id="tx-summary-amount">—</strong></div><div><small>{t('চার্জ','Fee')}</small><strong id="tx-summary-fee">—</strong></div><div><small>{t('সর্বমোট','Total')}</small><strong id="tx-summary-total">—</strong></div></div></div>
+<div id="order-pin-box"><WalletPinBoxes id="order-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm transaction')} name="pin" en={en} biometricButtonId="order-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/><TransactionKeypad target="order-tx-pin" en={en}/></div>
 <div class="wallet-captcha tx-captcha" data-captcha-action="wallet-order"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
 <p id="order-hint"></p><button type="submit" class="auth-primary">{t('অনুরোধ নিশ্চিত করুন','Confirm request')}</button>
 </form>
 <p id="order-balance-warning" class="gp-balance-warning" role="alert" hidden>{t('আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই','Insufficient balance in your wallet')}</p>
-<article id="order-receipt" hidden><h3>{t('লেনদেনের রসিদ','Transaction receipt')}</h3><p id="receipt-text"></p><button id="receipt-copy" type="button">{t('রসিদ কপি করুন','Copy receipt')}</button></article>
+<article id="order-receipt" hidden><img class="gp-tx-receipt-brand" src="/images/global-pay-nav.svg" alt="Global Pay" width="96" height="76"/><span id="tx-receipt-mark" class="gp-tx-receipt-mark" aria-hidden="true"></span><p id="tx-receipt-status" role="status"></p><h3>{t('লেনদেনের রসিদ','Transaction receipt')}</h3><p id="receipt-text"></p><button id="receipt-copy" type="button">{t('রসিদ কপি করুন','Copy receipt')}</button></article>
 </section>
 <div id="home-banner-host"><section id="default-banner" class="dash-default-banner"><div><small>{t('নিরাপত্তা','Safety')}</small><h2>{t('নিজের তথ্য সুরক্ষিত রাখুন','Keep your details safe')}</h2><p>{t('পাসওয়ার্ড বা OTP শেয়ার করবেন না।','Never share your password or OTP.')}</p></div><WalletArt kind="shield"/></section><section class="dash-banner" id="banner-section" aria-label={t('অফার ও ঘোষণা','Offers and updates')} hidden><div id="banner-slide"></div><div class="banner-controls"><button id="banner-prev" type="button" aria-label={t('আগের ছবি','Previous slide')}><Icon name="left"/></button><div id="banner-dots"></div><button id="banner-next" type="button" aria-label={t('পরের ছবি','Next slide')}><Icon name="right"/></button><button id="banner-pause" type="button" aria-label={t('স্লাইড বন্ধ করুন','Pause slides')}><Icon name="pause"/></button></div></section></div>
 <section class="dash-summary"><div><small>{t('সম্পন্ন লেনদেন','Completed transactions')}</small><strong id="completed-count">—</strong></div><button id="history-shortcut" type="button">{t('হিসাব দেখুন','View history')} <Icon name="right"/></button></section>

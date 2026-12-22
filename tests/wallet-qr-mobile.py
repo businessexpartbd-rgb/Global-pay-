@@ -15,7 +15,7 @@ try:
   browser=pw.chromium.launch(executable_path=os.getenv('GP_TEST_CHROME'),headless=True,args=['--no-sandbox'])
   for lang in ('bn','en'):
    ctx=browser.new_context(viewport={'width':320,'height':780},is_mobile=True,has_touch=True)
-   p=ctx.new_page();errors=[];sent=[];display={};notice={'unread':True,'locked':False};notice_id='38063bba-e10d-4e2b-8bd2-0e49973cc599'
+   p=ctx.new_page();errors=[];sent=[];display={};notice={'unread':True,'locked':False};history_rows=[];notice_id='38063bba-e10d-4e2b-8bd2-0e49973cc599'
    p.on('pageerror',lambda e:errors.append(str(e)))
    def api(route):
     b=route.request.post_data_json;a=b['action']
@@ -26,7 +26,7 @@ try:
      'wallet-profile':{'profile':{'name':'Local account','phone':'01700000000','phone_verified':1},'recoveryEmail':None},
      'wallet-customization':{'display':display or None},
      'wallet-banners':{'banners':[{'slot':i,'title':f'Banner {i}','image':RASTER} for i in range(1,11)]},
-     'wallet-history':{'rows':[],'total':0,'completed':0,'next':None},
+     'wallet-history':{'rows':history_rows,'total':len(history_rows),'completed':0,'next':None},
      'wallet-manual-history':{'credits':[],'messages':[{'id':notice_id,'message':'Fixture: approved gift credit record','created':1760000000000}]},
      'wallet-notice-status':{'unread':notice['unread']},
      'wallet-recipient':{'recipient':{'id':OTHER,'name':'Verified recipient','phoneVerified':True}},
@@ -86,6 +86,20 @@ try:
    p.locator('#deposit-number-list .gp-deposit-number-select').nth(1).click()
    assert p.input_value('#payment-number')=='9856000000000000'
    assert p.locator('#deposit-number-list .gp-deposit-number-row').nth(1).get_attribute('aria-current')=='true'
+   assert p.locator('.gp-tx-header img').get_attribute('src')=='/images/global-pay-nav.svg'
+   p.locator('#order input[name="amount"]').fill('1000')
+   assert '9856000000000000' in p.locator('#tx-summary-recipient').inner_text()
+   assert '1,000.00' in p.locator('#tx-summary-amount').inner_text() or '১,০০০.০০' in p.locator('#tx-summary-amount').inner_text()
+   pad=p.locator('[data-tx-keypad="order-tx-pin"]')
+   assert pad.locator('button').count()==12
+   pin=p.locator('#order-tx-pin')
+   assert pin.get_attribute('type')=='password'
+   for digit in '123456':pad.locator('[data-tx-key="'+digit+'"]').click()
+   assert pin.input_value()=='123456' and not sent
+   pad.locator('[data-tx-key="delete"]').click()
+   assert pin.input_value()=='12345' and not sent
+   pin.fill('')
+
    for mobile_width in (320,360,390):
     p.set_viewport_size({'width':mobile_width,'height':780})
     assert p.evaluate('document.documentElement.scrollWidth')==mobile_width
@@ -179,6 +193,12 @@ try:
    for width in (320,390,768,1280):
     p.set_viewport_size({'width':width,'height':800})
     assert p.evaluate('document.documentElement.scrollWidth')==width, (lang,width)
+   history_rows.append({'id':'fixture-pending','kind':'deposit','provider':'nagad','destination':'01700000002','amount':100000,'status':'pending','created':int(__import__('time').time()*1000)-5000})
+   p.locator('[data-view="history"]').click()
+   elapsed=p.locator('.gp-tx-elapsed').first
+   elapsed.wait_for(state='visible')
+   assert 'Time since submission' in elapsed.inner_text() if lang=='en' else 'জমার পর সময়' in elapsed.inner_text()
+   assert 'Pending verification' in p.locator('#wallet-history').inner_text() if lang=='en' else 'যাচাইয়ের অপেক্ষায়' in p.locator('#wallet-history').inner_text()
    notice['locked']=True
    p.goto(BASE+'/test-home-'+lang+'.html')
    p.locator('.wallet-home-bottom-nav [data-open="gift"]').click()

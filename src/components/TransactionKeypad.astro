@@ -1,0 +1,7 @@
+---
+interface Props { target: string; en: boolean }
+const { target, en }=Astro.props;
+---
+<div class="gp-tx-keypad" data-tx-keypad={target} role="group" aria-label={en?"PIN keypad":"পিন কীপ্যাড"}>
+ {['1','2','3','4','5','6','7','8','9','delete','0','done'].map(k=><button type="button" data-tx-key={k} aria-label={k==='delete'?(en?'Delete last digit':'শেষ সংখ্যা মুছুন'):k==='done'?(en?'Finish PIN entry':'পিন লেখা শেষ'):k}>{k==='delete'?'⌫':k==='done'?'✓':k}</button>)}
+</div>
