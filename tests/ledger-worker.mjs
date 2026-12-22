@@ -59,6 +59,8 @@ try {
    if(process.env.GP_MOBILE_FIXTURE==='1')await (await import('node:fs/promises')).writeFile('dist/client/test-wallet-'+lang+'.html',html);
    assert.match(html,/id="wallet-panel"/);
    assert.match(html,/id="order"/);
+   assert.match(html,/id="payment-number-label"/);
+   assert.match(html,/id="copy-number"/);
    assert.match(html,/id="qr-dialog"/);
    assert.match(html,/id="transfer-check"/);
    assert.match(r.headers.get('permissions-policy'),/camera=\(self\)/);

@@ -51,7 +51,7 @@ export function createLedgerAdmin({api,t,isActive}){
      catch{$('ledger-channel-feedback').textContent=t('মুছে ফেলা যায়নি।','Delete failed.');del.disabled=false;}
     };
     acts.append(copy,del);
-    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;f.accountType.focus()};
+    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'':p.account_type;f.enabled.checked=!!p.enabled;renderChannelLivePreview();f.accountType.focus()};
     acts.append(edit);row.append(acts);return row;
    }));
    if(!data.providers.length)$('ledger-channels').textContent=t('এখনো কোনো নম্বর সংরক্ষিত নেই।','No recipient number has been saved.');
@@ -312,7 +312,17 @@ export function createLedgerAdmin({api,t,isActive}){
 
  // === Live Preview for MFS Payment Numbers (bKash / Nagad / Rocket) ===
  const chanForm=$('ledger-channel-form'),chanPreview=$('channel-live-preview');
+ function updateChannelNumberHelp(){
+  const isNagad=chanForm.elements.provider.value==='nagad';
+  const destination=chanForm.elements.destination;
+  destination.maxLength=isNagad?19:12; // 16 digits, optionally grouped with three spaces
+  destination.placeholder=isNagad?'01XXXXXXXXX / 9856 0000 0000 0000':'01XXXXXXXXX';
+  const label=$('channel-destination-label'),help=$('channel-number-help');
+  if(label)label.textContent=isNagad?t('নগদ মোবাইল / ভার্চুয়াল নম্বর','Nagad mobile / virtual number'):t('অনুমোদিত পেমেন্ট নম্বর','Authorized payment number');
+  if(help)help.textContent=isNagad?t('নগদে ১১ সংখ্যার মোবাইল অথবা ১৬ সংখ্যার ভার্চুয়াল নম্বর দিন। স্পেস ছাড়া সংরক্ষণ হবে।','Enter an 11-digit Nagad mobile number or 16-digit virtual number. Spaces are removed when saved.'):t('১১ সংখ্যার মোবাইল নম্বর; রকেটে ১২ সংখ্যাও গ্রহণযোগ্য।','11-digit mobile number; Rocket also accepts 12 digits.');
+ }
  function renderChannelLivePreview(){
+  updateChannelNumberHelp();
   if(!chanForm||!chanPreview)return;
   const p=chanForm.elements.provider.value||'bkash';
   const num=(chanForm.elements.destination.value||'01XXXXXXXXX').trim()||'01XXXXXXXXX';
@@ -438,11 +448,11 @@ export function createLedgerAdmin({api,t,isActive}){
  $('ledger-channel-form').onsubmit=async e=>{
   e.preventDefault();if(!configured||working||!isActive())return;
   const f=e.currentTarget.elements;working=true;
-  const status=$('ledger-channel-feedback'),provider=f.provider.value,destination=f.destination.value.trim(),accountType=f.accountType.value,enabled=f.enabled.checked;
+  const status=$('ledger-channel-feedback'),provider=f.provider.value,destination=f.destination.value.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[\s-]/g,''),accountType=f.accountType.value,enabled=f.enabled.checked;
   status.textContent='';
   if(destination===''){
    if(enabled){status.textContent=t('চালু রাখতে চাইলে সঠিক নম্বর দিন, অথবা খালি রাখতে চেকবক্স বন্ধ করুন।','Enter a valid number to enable, or uncheck to leave blank.');working=false;return;}
-  }else if(!(provider==='rocket'?/^01[3-9][0-9]{8,9}$/:/^01[3-9][0-9]{8}$/).test(destination)||!['personal','agent'].includes(accountType)){
+  }else if(!((provider==='nagad'&&/^[0-9]{16}$/.test(destination))||(provider==='rocket'?/^01[3-9][0-9]{8,9}$/:/^01[3-9][0-9]{8}$/).test(destination))||!['personal','agent'].includes(accountType)){
    status.textContent=t('সঠিক নম্বর ও অ্যাকাউন্টের ধরন নির্বাচন করুন।','Enter a valid number and select its account type.');working=false;return;
   }
   try{

@@ -14,6 +14,7 @@ const PROVIDER_LABELS = { bkash: 'বিকাশ (bKash)', nagad: 'নগদ (N
 const networks = ['gp','robi','airtel','banglalink','teletalk'];
 const uuid = v => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
 const phone = (v, provider) => typeof v === 'string' && (provider==='rocket' ? /^01[3-9][0-9]{8,9}$/ : /^01[3-9][0-9]{8}$/).test(v);
+const depositDestination = (v, provider) => phone(v, provider) || (provider==='nagad' && typeof v==='string' && /^[0-9]{16}$/.test(v));
 const ref = v => typeof v === 'string' && /^[A-Za-z0-9 .:_/-]{4,100}$/.test(v);
 const amountOK = n => Number.isSafeInteger(n) && n>=100 && n<=10000000;
 const accountTypes=['personal','agent'];
@@ -173,7 +174,7 @@ export async function customerLedger(c) {
  let fee=0,payoutFlow='',payoutType='';
  if(kind==='deposit'){
    if(await limited('wallet-deposit:'+uid,15,3600000))return reply(429);
-   if(!accountTypes.includes(destination_type)||!channels.includes(provider)||!phone(destination,provider)||!phone(sender,provider)||plan!=='')return reply(400);
+   if(!accountTypes.includes(destination_type)||!channels.includes(provider)||!depositDestination(destination,provider)||!phone(sender,provider)||plan!=='')return reply(400);
    // Transaction ID is MANDATORY: strict format & DB uniqueness (gp_wallet_unique_deposit). No auto-generated tags.
    if(!rawTrx)return reply(400,{code:'trx_required'});
    if(!/^[A-Z0-9]{5,40}$/.test(rawTrx))return reply(400,{code:'invalid_trx'});
@@ -335,7 +336,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
    });
  }
  if(a==='ledger-channel'){
-   if(!channels.includes(b.provider)||!phone(b.destination,b.provider)||typeof b.enabled!=='boolean'||!accountTypes.includes(b.accountType))return reply(400);
+   if(!channels.includes(b.provider)||!depositDestination(b.destination,b.provider)||typeof b.enabled!=='boolean'||!accountTypes.includes(b.accountType))return reply(400);
    const r=await sql(`INSERT INTO gp_wallet_channels(provider,destination,enabled,changed,account_type) SELECT ?,?,?,?,? WHERE ${auth}
      ON CONFLICT(provider) DO UPDATE SET destination=excluded.destination,enabled=excluded.enabled,changed=excluded.changed,account_type=excluded.account_type RETURNING provider`,
      b.provider,b.destination,b.enabled?1:0,now,b.accountType,hash,now).first();

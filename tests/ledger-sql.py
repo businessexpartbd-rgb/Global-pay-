@@ -24,6 +24,13 @@ with tempfile.TemporaryDirectory() as d:
         try: fn()
         except sqlite3.IntegrityError: return
         raise AssertionError('expected rejection')
+    # A Nagad virtual number can be saved without altering existing MFS channel rules.
+    c.execute("INSERT INTO gp_wallet_channels(provider,destination,enabled,changed,account_type) VALUES('nagad','9856000000000000',1,0,'personal')")
+    assert c.execute("SELECT destination FROM gp_wallet_channels WHERE provider='nagad'").fetchone()[0]=='9856000000000000'
+    denied(lambda:c.execute("UPDATE gp_wallet_channels SET destination='985600000000000' WHERE provider='nagad'"))
+    denied(lambda:c.execute("UPDATE gp_wallet_channels SET destination='98560000000000000' WHERE provider='nagad'"))
+    denied(lambda:c.execute("UPDATE gp_wallet_channels SET destination='98560000A0000000' WHERE provider='nagad'"))
+    denied(lambda:c.execute("UPDATE gp_wallet_channels SET destination='9856000000000000' WHERE provider='bkash'"))
     dep=order(c,'a','deposit','bkash','01700000001',10000,'TX0001')
     assert bal('user:a')==0
     denied(lambda:order(c,'b','deposit','bkash','01700000001',10000,'TX0001'))

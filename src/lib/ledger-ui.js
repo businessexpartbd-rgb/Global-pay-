@@ -331,7 +331,12 @@ function providerChange(){
  const channel=kind==='deposit'?state?.providers.find(x=>x.provider===p):null;
  $('provider-type').hidden=!channel;
  $('provider-type').textContent=channel?(channel.account_type==='agent'?t('Agent · Cash Out করে পাঠান','Agent · Use Cash Out'):t('Personal · Send Money করে পাঠান','Personal · Use Send Money')):'';
- if(kind==='deposit')$('payment-number').value=channel?.destination||'';
+ if(kind==='deposit'){
+  const number=channel?.destination||'';
+  $('payment-number').value=number;
+  const label=$('payment-number-label');
+  if(label)label.textContent=p==='nagad'&&/^[0-9]{16}$/.test(number)?t('নগদ ভার্চুয়াল নম্বর','Nagad virtual number'):t('পেমেন্ট নম্বর','Payment number');
+ }
 }
 $('provider').onchange=()=>{providerChange();if(kind==='deposit'){const cur=$('provider').value;for(const c of document.querySelectorAll('[data-mfs-pick]'))c.setAttribute('aria-pressed',String(c.dataset.mfsPick===cur));if($('mfs-empty-notice'))$('mfs-empty-notice').hidden=true;}};
 for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>{

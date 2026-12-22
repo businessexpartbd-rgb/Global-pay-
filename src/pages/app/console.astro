@@ -246,8 +246,9 @@ Astro.response.headers.set(
         <label>{t('পেমেন্ট মাধ্যম', 'Payment provider')}
           <select name="provider"><option value="bkash">1. bKash (বিকাশ)</option><option value="nagad">2. Nagad (নগদ)</option><option value="rocket">3. Rocket (রকেট)</option><option value="upay">4. Upay (উপায়)</option></select>
         </label>
-        <label>{t('অনুমোদিত পেমেন্ট নম্বর', 'Authorized payment number')}
-          <input name="destination" type="tel" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="01XXXXXXXXX (উপায় খালি রাখা যাবে)"/>
+        <label><span id="channel-destination-label">{t('অনুমোদিত পেমেন্ট নম্বর', 'Authorized payment number')}</span>
+          <input name="destination" type="tel" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="01XXXXXXXXX" aria-describedby="channel-number-help"/>
+          <small id="channel-number-help" class="small">{t('১১ সংখ্যার মোবাইল নম্বর; রকেটে ১২ সংখ্যাও গ্রহণযোগ্য।','11-digit mobile number; Rocket also accepts 12 digits.')}</small>
         </label>
         <label>{t('অ্যাকাউন্টের ধরন ও গ্রাহকের করণীয়', 'Account type and customer action')}
           <select name="accountType">
