@@ -87,10 +87,10 @@ Astro.response.headers.set(
       <button type="button" id="setup-toggle-confirm" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button>
     </label>
     <div class="admin-personal-pin">
-      <strong>{t('নিজস্ব ৬ সংখ্যার Calculator PIN','Your personal 6-digit Calculator PIN')}</strong>
-      <p class="small">{t('প্রত্যেক অ্যাডমিন আলাদা PIN দেবেন। এই PIN দিয়ে ক্যালকুলেটর খুলবেন; ইমেইল ও সিক্রেট কোড দিয়ে সাইন ইন করবেন।','Each administrator chooses their own PIN for the calculator; sign-in still requires email and secret code.')}</p>
-      <label>{t('আমার ৬ সংখ্যার PIN','My 6-digit PIN')}<input type="password" name="calculatorPin" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required placeholder="••••••"/></label>
-      <label>{t('PIN নিশ্চিত করুন','Confirm PIN')}<input type="password" name="confirmCalculatorPin" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required placeholder="••••••"/></label>
+      <strong>{t('প্রাথমিক Calculator কোড: 12345','Initial calculator entry code: 12345')}</strong>
+      <p class="small">{t('প্রথমে 12345 দিয়ে Sign-in খুলুন। পরে নিজের অ্যাকাউন্টের “আমার PIN” থেকে ৬ সংখ্যার PIN পরিবর্তন করুন। চাইলে এখনই নিজের ৬ সংখ্যার PIN দিতে পারেন।','Enter 12345 to reach secure sign-in; later change to a personal 6-digit PIN from My PIN. Optionally choose a personal 6-digit PIN now.')}</p>
+      <label>{t('আমার ৬ সংখ্যার PIN','My 6-digit PIN')}<input type="password" name="calculatorPin" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" placeholder={t('ঐচ্ছিক · না দিলে 12345','Optional · defaults to 12345')}/></label>
+      <label>{t('PIN নিশ্চিত করুন','Confirm PIN')}<input type="password" name="confirmCalculatorPin" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" placeholder={t('ঐচ্ছিক · না দিলে 12345','Optional · defaults to 12345')}/></label>
     </div>
     <div class="admin-captcha" data-captcha-action="admin-setup"><div class="captcha-widget"></div><p class="modal-msg captcha-status" role="status"></p></div>
     <p id="setup-msg" class="modal-msg" role="status"></p>
@@ -131,6 +131,7 @@ Astro.response.headers.set(
       </div>
       <div class="admin-top-actions">
         <span id="top-unread" class="badge">0</span>
+        <small class="admin-unlock-note" title={t('আনলক হওয়ার পর ৫ মিনিট পর্যন্ত রিফ্রেশেও খোলা থাকবে','Remains unlocked across refresh for five minutes')}>{t('৫ মিনিট অটো-লক','5-minute auto-lock')}</small>
         <button type="button" id="open-number-settings" class="btn-chip">{t('নম্বর যোগ করুন','Add number')}</button>
         <button type="button" id="open-calculator-settings" class="btn-chip">{t('আমার PIN','My PIN')}</button>
         <button type="button" id="lock-btn" class="btn-chip">{t('লক', 'Lock')}</button>
@@ -1073,3 +1074,5 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 #ledger-channels .channel-row{min-width:0}
 @media(max-width:390px){#panel .admin-top-actions .btn-chip{min-height:38px;font-size:12px;padding:6px 8px}}
 </style>
+
+<style is:global>.admin-unlock-note{color:#781444;background:#fff0f7;border:1px solid #e8bfd3;border-radius:9px;padding:5px 7px;font-size:11px;font-weight:700;white-space:nowrap}@media(max-width:390px){.admin-unlock-note{font-size:10px}}</style>

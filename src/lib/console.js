@@ -227,7 +227,7 @@ async function handleEquals() {
         }
         if (res.state === "unlocked") {
           calcReset();
-          await unlockPanel();
+          await unlockPanel(res.unlockUntil);
           return;
         }
       } catch {
@@ -436,8 +436,8 @@ $("setup-form").onsubmit = async (e) => {
   const confirmEmail = f.elements.confirmEmail.value.trim().toLowerCase();
   const code = f.elements.code.value;
   const confirmCode = f.elements.confirmCode.value;
-  const calculatorPin = f.elements.calculatorPin.value;
-  const confirmCalculatorPin = f.elements.confirmCalculatorPin.value;
+  const calculatorPin = f.elements.calculatorPin.value.trim();
+  const confirmCalculatorPin = f.elements.confirmCalculatorPin.value.trim();
   const msg = $("setup-msg");
   msg.textContent = "";
 
@@ -460,17 +460,18 @@ $("setup-form").onsubmit = async (e) => {
     msg.textContent = t("দুটি সিক্রেট কোড মিলছে না।", "Secret codes do not match.");
     return;
   }
-  if (!/^[0-9]{6}$/.test(calculatorPin) || calculatorPin !== confirmCalculatorPin || calculatorPin === code) {
-    msg.textContent = t("নিজস্ব ৬ সংখ্যার Calculator PIN দিন, PIN দুটি মিলিয়ে নিন এবং সিক্রেট কোডের থেকে আলাদা রাখুন।", "Choose your own 6-digit Calculator PIN, confirm it and keep it different from your secret code.");
+  if ((calculatorPin || confirmCalculatorPin) &&
+      (!/^[0-9]{6}$/.test(calculatorPin) || calculatorPin !== confirmCalculatorPin || calculatorPin === code)) {
+    msg.textContent = t("নিজস্ব PIN দিলে ৬ সংখ্যা লিখুন এবং দুটি PIN মিলিয়ে নিন। খালি রাখলে প্রাথমিক 12345 হবে।", "To set a personal PIN enter the same 6 digits twice, or leave both blank for the initial 12345.");
     return;
   }
   $("setup-submit").disabled = true;
   try {
     const turnstileToken = adminCaptchas.get("setup-form")?.token || "";
     if (adminSitekey && !turnstileToken) { msg.textContent = t("নিরাপত্তা যাচাই সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করুন।", "Please wait for security verification."); return; }
-    await api("setup", { email, confirmEmail, code, confirmCode, calculatorPin, confirmCalculatorPin, ...(turnstileToken ? { turnstileToken } : {}) });
+    const registered=await api("setup", { email, confirmEmail, code, confirmCode, calculatorPin, confirmCalculatorPin, ...(turnstileToken ? { turnstileToken } : {}) });
     closeSetupModal();
-    await unlockPanel();
+    await unlockPanel(registered.unlockUntil);
   } catch (err) {
     msg.textContent =
       (err.status === 403 || err.status === 409)
@@ -504,7 +505,7 @@ $("passcode-form").onsubmit = async (e) => {
     const res = await api("calc-unlock", { email, code, fromModal: true, ...(turnstileToken ? { turnstileToken } : {}) });
     if (res.state === "unlocked") {
       closePasscodeModal();
-      await unlockPanel();
+      await unlockPanel(res.unlockUntil);
     } else {
       msg.textContent = t("ভুল কোড।", "Incorrect code.");
     }
@@ -534,7 +535,29 @@ async function refreshTeam(){
 $("team-section").addEventListener("toggle",()=>{if($("team-section").open)refreshTeam()});
 
 /* ====== Panel Visibility (Cover vs Logout) ====== */
-async function unlockPanel() {
+let calcUnlockDeadline=0;
+let calcUnlockTimeout=null;
+function stopCalculatorTimer(){
+ if(calcUnlockTimeout!==null){clearTimeout(calcUnlockTimeout);calcUnlockTimeout=null;}
+}
+function scheduleCalculatorLock(until){
+ stopCalculatorTimer();
+ calcUnlockDeadline=Number(until)||0;
+ const remaining=calcUnlockDeadline-Date.now();
+ if(remaining<=0){coverToCalculator();return false;}
+ calcUnlockTimeout=setTimeout(()=>{
+  if(Date.now()>=calcUnlockDeadline)coverToCalculator();
+  else scheduleCalculatorLock(calcUnlockDeadline);
+ },remaining);
+ return true;
+}
+function checkCalculatorLease(){
+ if(active&&Date.now()>=calcUnlockDeadline){coverToCalculator();return false;}
+ return active;
+}
+async function unlockPanel(until) {
+  // Only the authenticated server can grant a five-minute window.
+  if(!scheduleCalculatorLock(until))return;
   $("calc-shell").hidden = true;
   $("panel").hidden = false;
   document.body.className = "unlocked";
@@ -547,6 +570,8 @@ async function unlockPanel() {
 }
 
 function coverToCalculator() {
+  stopCalculatorTimer();
+  calcUnlockDeadline=0;
   version++;
   active = false;
   $("panel").hidden = true;
@@ -557,6 +582,8 @@ function coverToCalculator() {
 }
 
 function lock() {
+  stopCalculatorTimer();
+  calcUnlockDeadline=0;
   version++;
   active = false;
   ledgerAdmin.lock();
@@ -572,7 +599,12 @@ function lock() {
   calcReset();
 }
 
-$("lock-btn").onclick = coverToCalculator;
+$("lock-btn").onclick = async()=>{
+ const button=$("lock-btn");button.disabled=true;
+ try{await api("calc-lock");coverToCalculator();}
+ catch{message(t("লক করতে সংযোগ প্রয়োজন। আবার চেষ্টা করুন।","A connection is required to lock. Please retry."));}
+ finally{button.disabled=false;}
+};
 
 /* ====== Demo Requests ====== */
 async function loadRequests(cursor) {
@@ -927,9 +959,10 @@ $("change-email-form").onsubmit = async (e) => {
 (async()=>{
  try{
   // The server validates the HttpOnly session cookie; never cache credentials locally.
-  await api("admin-session");
-  // Session stays valid, but every (re)open starts behind the Calculator code lock.
-  coverToCalculator();
+  const session=await api("admin-session");
+  // Keep the same server-issued deadline across refresh; never reset its clock.
+  if(Number(session.unlockUntil)>Date.now())await unlockPanel(session.unlockUntil);
+  else coverToCalculator();
  }catch(e){
   // Offline/network errors must not revoke the stored session or expose admin data.
   if(e?.status!==401&&e?.status!==403)message(t("সংযোগ ফিরলে অ্যাডমিন সেশন পুনরায় যাচাই হবে।","Admin session will be checked when connection returns."));
@@ -1064,7 +1097,10 @@ addEventListener("online", () => {
     syncPendingAlerts();
   } else if ($("panel").hidden) {
     // Restore only a still-valid server session after reconnecting.
-    api("admin-session").then(()=>coverToCalculator()).catch(()=>{});
+    api("admin-session").then(session=>{
+      if(Number(session.unlockUntil)>Date.now())void unlockPanel(session.unlockUntil);
+      else coverToCalculator();
+    }).catch(()=>{});
   }
 });
 addEventListener("offline", () => {
@@ -1080,19 +1116,12 @@ function syncPendingAlerts(){
   if(reg?.active)reg.active.postMessage("sync");
  }).catch(()=>{});
 }
-// Re-lock behind the Calculator whenever the admin leaves, minimizes or switches away.
-// The server session is NOT logged out; the real Calculator code unlocks the panel again.
-function relockForReentry(){if(active)coverToCalculator();}
+// Refresh, tab switching, app minimization and focus changes do not reset the
+// five-minute timer. A late browser wake-up checks the original deadline.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden){relockForReentry();return;}
-  if (active){feed();syncPendingAlerts();}
+  if(!document.hidden&&checkCalculatorLease()){feed();syncPendingAlerts();}
 });
-addEventListener("pagehide", relockForReentry);
-addEventListener("blur", () => {
-  // Ignore focus moving into an in-page frame/dialog while the page itself stays visible.
-  setTimeout(()=>{if(document.hidden||!document.hasFocus())relockForReentry();},150);
-});
-addEventListener("pageshow",()=>{if(active){feed();syncPendingAlerts();}});
+addEventListener("pageshow",()=>{if(checkCalculatorLease()){feed();syncPendingAlerts();}});
 setInterval(() => {
   if (
     active &&

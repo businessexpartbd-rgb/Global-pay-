@@ -112,7 +112,19 @@ const reply = (status, data = {}) =>
 
 const admin = "__Host-gp-console",
   guest = "__Host-gp-demo",
-  life = 365 * 86400; // persistent session renewed on authenticated use
+  life = 365 * 86400, // persistent session renewed on authenticated use
+  CALC_UNLOCK_MS = 5 * 60 * 1000;
+
+// The calculator unlock lease is tied to the HttpOnly authenticated session,
+// never to a shared PIN, browser storage, or an IP address.
+async function ensureCalcLease(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_calc_lease (session_hash TEXT PRIMARY KEY, unlock_until INTEGER NOT NULL DEFAULT 0)").run();
+}
+async function grantCalcLease(db, sessionHash, now) {
+  const unlockUntil = now + CALC_UNLOCK_MS;
+  await db.prepare("INSERT INTO gp_admin_calc_lease(session_hash,unlock_until) VALUES(?,?) ON CONFLICT(session_hash) DO UPDATE SET unlock_until=excluded.unlock_until").bind(sessionHash,unlockUntil).run();
+  return unlockUntil;
+}
 
 export async function POST({ request, cookies, locals }) {
   try {
@@ -188,6 +200,9 @@ export async function POST({ request, cookies, locals }) {
       else await job;
     };
     const a = b.action;
+    // Additive only: existing accounts, sessions, balances and transactions are
+    // not altered when the calculator lease table is created on old D1 installs.
+    if (["calc-unlock","admin-session","calc-lock","setup"].includes(a)) await ensureCalcLease(db);
     // Apply the additive team PIN column safely on existing D1 installations.
     // The SQL migration remains the canonical schema for fresh deployments.
     if (["calc-unlock","setup","owner-change-calculator-code"].includes(a)) {
@@ -293,12 +308,16 @@ export async function POST({ request, cookies, locals }) {
             const account = session.team_admin_id == null
               ? owner
               : await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1", session.team_admin_id).first();
-            if (await matchesCalculatorGate(account, code)) return reply(200, { state: "unlocked" });
+            if (await matchesCalculatorGate(account, code)) {
+              return reply(200, { state: "unlocked", unlockUntil: await grantCalcLease(db,hash,now) });
+            }
           }
         }
-        // A signed-out administrator must be able to enter THEIR new numeric gate
-        // and continue to the separate email/password + Turnstile challenge.
-        // Never unlock a dashboard from a PIN without a valid matching session.
+        // The primary 12345 code opens only the secure sign-in dialog. It must
+        // NEVER unlock a different admin's modified private PIN or bypass auth.
+        if (code === "12345") return reply(200, { state: "passcode" });
+        // A signed-out administrator can also use their own numeric gate to
+        // reach the email/password + Turnstile challenge.
         if (await matchesCalculatorGate(owner, code)) return reply(200, { state: "passcode" });
         const admins = await sql("SELECT salt,gate FROM gp_team_admins WHERE enabled=1").all();
         for (const account of admins.results || []) {
@@ -324,11 +343,12 @@ export async function POST({ request, cookies, locals }) {
           }
         }
         if (!valid) { await log("denied", "admin-login").run(); return reply(401); }
-        const id = random();
-        await sql("INSERT INTO gp_sessions(hash,expires,team_admin_id) VALUES(?,?,?)",await digest(id),now+life*1000,teamId).run();
+        const id = random(), sessionHash=await digest(id);
+        await sql("INSERT INTO gp_sessions(hash,expires,team_admin_id) VALUES(?,?,?)",sessionHash,now+life*1000,teamId).run();
+        const unlockUntil=await grantCalcLease(db,sessionHash,now);
         await log("signin", email).run();
         adminCookie(id);
-        return reply(200,{state:"unlocked"});
+        return reply(200,{state:"unlocked",unlockUntil});
       }
       return reply(200, { state: "none" });
     }
@@ -345,15 +365,15 @@ export async function POST({ request, cookies, locals }) {
         confirmEmail = normalizeEmail(b.confirmEmail),
         code = typeof b.code === "string" ? b.code : "",
         confirmCode = typeof b.confirmCode === "string" ? b.confirmCode : "",
-        calculatorPin = typeof b.calculatorPin === "string" ? b.calculatorPin : "",
-        confirmCalculatorPin = typeof b.confirmCalculatorPin === "string" ? b.confirmCalculatorPin : "";
+        calculatorPin = typeof b.calculatorPin === "string" && b.calculatorPin !== "" ? b.calculatorPin : "12345",
+        confirmCalculatorPin = typeof b.confirmCalculatorPin === "string" && b.confirmCalculatorPin !== "" ? b.confirmCalculatorPin : "12345";
       if (
         !email ||
         email !== confirmEmail ||
         code.length < 6 ||
         code.length > 128 ||
         code !== confirmCode ||
-        !/^[0-9]{6}$/.test(calculatorPin) ||
+        !(/^[0-9]{6}$/.test(calculatorPin) || calculatorPin === "12345") ||
         calculatorPin !== confirmCalculatorPin ||
         calculatorPin === code
       )
@@ -366,9 +386,11 @@ export async function POST({ request, cookies, locals }) {
         const salt=random(),v=await verifier(code,"calc-v2",salt),gate=await digest(salt+calculatorPin),id=random();
         try {
           const inserted=await sql("INSERT INTO gp_team_admins(email,salt,verifier,gate,created) VALUES(?,?,?,?,?)",email,salt,v,gate,now).run();
-          await sql("INSERT INTO gp_sessions(hash,expires,team_admin_id) VALUES(?,?,?)",await digest(id),now+life*1000,inserted.meta.last_row_id).run();
+          const sessionHash=await digest(id);
+          await sql("INSERT INTO gp_sessions(hash,expires,team_admin_id) VALUES(?,?,?)",sessionHash,now+life*1000,inserted.meta.last_row_id).run();
+          const unlockUntil=await grantCalcLease(db,sessionHash,now);
           await log("setup",email).run();
-          adminCookie(id);return reply(200,{ok:true,email});
+          adminCookie(id);return reply(200,{ok:true,email,unlockUntil});
         }catch{return reply(409,{code:"duplicate_or_full"});}
       }
       const salt = random(),
@@ -392,8 +414,9 @@ export async function POST({ request, cookies, locals }) {
         ),
         log("setup"),
       ]);
+      const unlockUntil=await grantCalcLease(db,await digest(id),now);
       adminCookie(id);
-      return reply(200, { ok: true, email });
+      return reply(200, { ok: true, email, unlockUntil });
     }
 
     // Authenticated admin session check
@@ -412,7 +435,14 @@ export async function POST({ request, cookies, locals }) {
       await sql("UPDATE gp_sessions SET expires=? WHERE hash=?",now+life*1000,hash).run();
       adminCookie(sid);
     }
-    if (a === "admin-session") return reply(200,{authenticated:true});
+    if (a === "admin-session") {
+      const lease=await sql("SELECT unlock_until FROM gp_admin_calc_lease WHERE session_hash=?",hash).first();
+      return reply(200,{authenticated:true,unlockUntil:Number(lease?.unlock_until||0)>now?Number(lease.unlock_until):0});
+    }
+    if (a === "calc-lock") {
+      await sql("DELETE FROM gp_admin_calc_lease WHERE session_hash=?",hash).run();
+      return reply(200,{ok:true});
+    }
 
     // Team account management is reserved for the primary owner.
     if (a === "team-list") {

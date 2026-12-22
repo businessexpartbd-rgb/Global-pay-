@@ -17,11 +17,19 @@ async function call(action,data={},cookie='',status=200,origin=base,ip){
  return {...body,codeStatus:r.status,cookie:raw?.split(';')[0]};
 }
 const password="123456";
-const owner=(await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret,calculatorPin:'573921',confirmCalculatorPin:'573921'})).cookie;
-assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'none','New accounts must not inherit a shared PIN');
+const ownerCreated=await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret,calculatorPin:'573921',confirmCalculatorPin:'573921'});
+const owner=ownerCreated.cookie;
+assert(ownerCreated.unlockUntil>Date.now()+4*60*1000);
+assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'passcode','12345 must allow secure login entry, never bypass personal PIN');
+assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'passcode');
+const leaseStart=await call('admin-session',{},owner);
+assert.equal(leaseStart.unlockUntil,ownerCreated.unlockUntil,'Refresh must not renew the five-minute window');
 // Calculator PIN changes must affect both the signed-in cover and the
 // signed-out calculator -> email/password modal. Never unlock without a session.
-assert.equal((await call('calc-unlock',{code:'573921'},owner)).state,'unlocked');
+const leaseAfterPin=await call('calc-unlock',{code:'573921'},owner);
+assert.equal(leaseAfterPin.state,'unlocked');
+assert(leaseAfterPin.unlockUntil>Date.now()+4*60*1000);
+assert.equal((await call('admin-session',{},owner)).unlockUntil,leaseAfterPin.unlockUntil);
 assert.equal((await call('calc-unlock',{code:'573921'},'')).state,'passcode');
 await call('owner-change-calculator-code',{currentCode:'00000',newCode:'906173',confirmCode:'906173'},owner,401);
 await call('owner-change-calculator-code',{currentCode:'573921',newCode:'906174',confirmCode:'906173'},owner,400);
@@ -29,6 +37,7 @@ await call('owner-change-calculator-code',{currentCode:'573921',newCode:'90617',
 assert.equal((await call('owner-change-calculator-code',{currentCode:'573921',newCode:'906173',confirmCode:'906173'},owner)).ok,true);
 assert.equal((await call('calc-unlock',{code:'573921'},owner)).state,'none');
 assert.equal((await call('calc-unlock',{code:'573921'},'')).state,'none');
+assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'passcode');
 assert.equal((await call('calc-unlock',{code:'906173'},owner)).state,'unlocked');
 assert.equal((await call('calc-unlock',{code:'906173'},'')).state,'passcode');
 assert.equal((await call('calc-unlock',{code:'906170'},owner)).state,'none');
@@ -37,7 +46,13 @@ assert.equal(ownerLoginAfterPinChange.state,'unlocked');
 assert.equal((await call('owner-change-calculator-code',{currentCode:'906173',newCode:'817264',confirmCode:'817264'},owner)).ok,true);
 assert.equal((await call('calc-unlock',{code:'906173'},owner)).state,'none');
 assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
-console.log('Calculator PIN change, previous PIN rejection and signed-out re-entry tests passed');
+const beforeManualLock=(await call('admin-session',{},owner)).unlockUntil;
+assert(beforeManualLock>Date.now());
+assert.equal((await call('calc-lock',{},owner)).ok,true);
+assert.equal((await call('admin-session',{},owner)).unlockUntil,0,'Manual lock must revoke the session lease');
+assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
+assert.equal((await call('admin-session',{},owner)).unlockUntil>0,true);
+console.log('Calculator PIN changes, primary login entry, refresh lease and manual lock passed');
 await call('wallet-register',{password},'',410);
 const details={phone:'01700000019',name:'Easy Account',password,confirm:password,accepted:true};
 await call('wallet-easy-signup',{...details,turnstileToken:''},'',400);
@@ -304,7 +319,12 @@ assert.equal((await call('owner-change-calculator-code',{currentCode:'614927',ne
 assert.equal((await call('calc-unlock',{code:'631845'},admin2Login.cookie)).state,'unlocked');
 assert.equal((await call('calc-unlock',{code:'631845'},'')).state,'passcode');
 assert.equal((await call('calc-unlock',{code:'614927'},admin2Login.cookie)).state,'none');
+assert((await call('admin-session',{},owner)).unlockUntil>0,'Owner lease unaffected by another administrator');
+assert.equal((await call('calc-lock',{},admin2Login.cookie)).ok,true);
+assert.equal((await call('admin-session',{},admin2Login.cookie)).unlockUntil,0);
+assert((await call('admin-session',{},owner)).unlockUntil>0,'Team lock may not lock owner');
 assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
+// A new admin may explicitly select the default 12345 and later change to six digits.
 const team=await call('team-list',{},admin2Login.cookie);
 assert.equal(team.capacity,5);
 assert.equal(team.members.length,1);
@@ -320,6 +340,10 @@ const fullTeam=await call('team-list',{},owner);
 assert.equal(fullTeam.members.length,4);
 assert.equal(fullTeam.capacity,5);
 await call('setup',{email:'admin6@example.test',confirmEmail:'admin6@example.test',code:'AdminPass6!',confirmCode:'AdminPass6!',calculatorPin:'469581',confirmCalculatorPin:'469581'},'',409);
+// Existing private PIN stays intact. The default 12345 is available ONLY as
+// an initial code and sign-in entry shortcut; it never bypasses changed PINs.
+assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'passcode');
+assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
 
 // Zero IP lock: many requests from one shared Wi-Fi IP never return 429
 for(let i=0;i<12;i++){

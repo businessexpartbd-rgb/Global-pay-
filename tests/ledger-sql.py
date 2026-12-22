@@ -125,3 +125,13 @@ with sqlite3.connect(':memory:') as old:
     assert old.execute("SELECT count(*) FROM gp_wallet_channel_entries WHERE provider='nagad'").fetchone()[0]==2
     assert old.execute("PRAGMA integrity_check").fetchone()[0]=='ok'
 print('Multi-number migration preserves pre-0025 D1 data and is reentrant')
+
+# Calculator lease is additive, independent of existing financial tables.
+with sqlite3.connect(':memory:') as d:
+    d.executescript((root/'migrations'/'0027_admin_calculator_lease.sql').read_text())
+    d.execute("INSERT INTO gp_admin_calc_lease(session_hash,unlock_until) VALUES('admin-a',300000)")
+    d.execute("INSERT INTO gp_admin_calc_lease(session_hash,unlock_until) VALUES('admin-b',400000)")
+    d.execute("DELETE FROM gp_admin_calc_lease WHERE session_hash='admin-a'")
+    assert d.execute("SELECT unlock_until FROM gp_admin_calc_lease WHERE session_hash='admin-b'").fetchone()[0]==400000
+    assert d.execute("PRAGMA integrity_check").fetchone()[0]=='ok'
+print('Per-session calculator lease schema is additive and independently revocable')

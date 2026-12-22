@@ -44,4 +44,7 @@ assert.ok(control.includes('calculatorPin')&&control.includes('confirmCalculator
 const adminClient=readFileSync(new URL('../src/lib/ledger-admin.js',import.meta.url),'utf8');
 assert.ok(adminClient.includes("ledger-channel-delete',{id:c.id}")&&adminClient.includes("ledger-channel-toggle',{id:c.id"),
  'Multiple numbers must be edited/deleted/toggled by entry ID, not provider.');
+const consoleJs=readFileSync(new URL('../src/lib/console.js',import.meta.url),'utf8');
+assert.ok(consoleJs.includes('scheduleCalculatorLock')&&consoleJs.includes('session.unlockUntil'),'Five-minute deadline must persist across refresh.');
+assert.ok(!consoleJs.includes('addEventListener("pagehide", relockForReentry)'),'Backgrounding must not immediately lock a valid five-minute session.');
 console.log('Architecture guard passed: globalpay-agency serves all four globalpay.agency domains with globalpay_db');
