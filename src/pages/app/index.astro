@@ -135,7 +135,7 @@ const slides=[
 <div class="grid">{homeGrid.map(({id,name,icon},i)=>
 <button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>
 <button id="more" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
-<a class="gp-home-live-support" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'}><Icon name="chat"/><span>{t('লাইভ সাপোর্ট','Live Support')}</span><small>{t('সরাসরি চ্যাট · Gemini ও অ্যাডমিন','Direct chat · Gemini & Admin')}</small><Icon name="right"/></a>
+<a class="gp-home-live-support" style="display: none !important;" hidden href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'}><Icon name="chat"/><span>{t('লাইভ সাপোর্ট','Live Support')}</span><small>{t('সরাসরি চ্যাট · Gemini ও অ্যাডমিন','Direct chat · Gemini & Admin')}</small><Icon name="right"/></a>
 </section>
 <section class="carousel gp-offer-carousel" aria-label={t('অফার ও ঘোষণা','Offers and updates')}>
 <div class="gp-offer-slider" data-offer-slider data-admin-banners={JSON.stringify(uploadedBanners.slice(0,3))}>
