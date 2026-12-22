@@ -3,6 +3,7 @@ import json
 import os
 import struct
 import threading
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -43,7 +44,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
         page = ctx.new_page()
         page.route('**/app/control**', lambda r: r.fulfill(status=401, json={}))
         page.goto(base + path)
-        page.wait_for_function('navigator.serviceWorker.controller !== null', timeout=10000)
+        # Poll from the test runner so the page's CSP can keep blocking string evaluation.
+        deadline = time.monotonic() + 10
+        while not page.evaluate('() => navigator.serviceWorker.controller !== null'):
+            assert time.monotonic() < deadline, 'Service worker did not take control'
+            time.sleep(0.05)
         assert page.evaluate('async () => (await navigator.serviceWorker.ready).scope') == base + '/app/'
         assert page.evaluate('navigator.serviceWorker.controller.scriptURL') == base + '/app-sw.js'
         cdp = ctx.new_cdp_session(page)
