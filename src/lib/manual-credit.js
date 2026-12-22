@@ -4,11 +4,21 @@ export async function ensureNameHistory(sql){
  await sql('CREATE TABLE IF NOT EXISTS gp_wallet_name_history (seq INTEGER PRIMARY KEY AUTOINCREMENT,uid TEXT NOT NULL,old_name TEXT NOT NULL,new_name TEXT NOT NULL,changed INTEGER NOT NULL)').run();
  await sql("CREATE TRIGGER IF NOT EXISTS gp_wallet_name_history_update AFTER UPDATE OF name ON gp_wallet_profiles WHEN OLD.name<>NEW.name BEGIN INSERT INTO gp_wallet_name_history(uid,old_name,new_name,changed) VALUES(NEW.uid,OLD.name,NEW.name,CAST(strftime('%s','now') AS INTEGER)*1000); END").run();
 }
-export async function manualCustomer({b,sql,uid,reply}){
- if(b.action!=='wallet-manual-history')return reply(400);
+export async function manualCustomer({b,sql,uid,reply,now}){
+ const action=b.action;
+ if(action==='wallet-notice-status'||action==='wallet-notice-read'){
+  await sql('CREATE TABLE IF NOT EXISTS gp_wallet_notice_reads (uid TEXT NOT NULL, message_id TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY(uid,message_id))').run();
+  if(action==='wallet-notice-read'){
+   if(!Array.isArray(b.ids)||b.ids.length>50||b.ids.some(id=>typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)))return reply(400);
+   if(b.ids.length)await sql('INSERT OR IGNORE INTO gp_wallet_notice_reads(uid,message_id,seen) SELECT uid,id,? FROM gp_wallet_messages WHERE uid=? AND id IN ('+b.ids.map(()=>'?').join(',')+')',now,uid,...b.ids).run();
+  }
+  const row=await sql('SELECT EXISTS(SELECT 1 FROM (SELECT uid,id FROM gp_wallet_messages WHERE uid=? ORDER BY created DESC,id DESC LIMIT 50) m WHERE NOT EXISTS(SELECT 1 FROM gp_wallet_notice_reads r WHERE r.uid=m.uid AND r.message_id=m.id)) AS unread',uid).first();
+  return reply(200,{unread:!!row?.unread});
+ }
+ if(action!=='wallet-manual-history')return reply(400);
  const [credits,messages]=await Promise.all([
   sql('SELECT id,amount,status,note,created,reviewed FROM gp_manual_credits WHERE uid=? ORDER BY created DESC LIMIT 50',uid).all(),
-  sql('SELECT id,credit_id,message,created FROM gp_wallet_messages WHERE uid=? ORDER BY created DESC LIMIT 50',uid).all()
+  sql('SELECT id,credit_id,message,created FROM gp_wallet_messages WHERE uid=? ORDER BY created DESC,id DESC LIMIT 50',uid).all()
  ]);
  return reply(200,{credits:credits.results,messages:messages.results});
 }
@@ -99,9 +109,13 @@ export async function manualAdmin({b,sql,db,now,reply,hash,limited}){
   if(!/^[0-9a-f-]{36}$/i.test(id)||!['approved','rejected'].includes(decision))return reply(400);
   const requestedMessage=clean(b.message);
   if(requestedMessage.length>500)return reply(400);
-  const result=await sql("UPDATE gp_manual_credits SET status=?,reviewed=?,reviewer=? WHERE id=? AND status='pending' RETURNING uid,amount",decision,now,hash,id).first();
+  const result=await sql("UPDATE gp_manual_credits SET status=?,reviewed=?,reviewer=? WHERE id=? AND status='pending' RETURNING uid,amount,note",decision,now,hash,id).first();
   if(!result)return reply(409,{code:'already_reviewed'});
-  const message=requestedMessage||(decision==='approved'?'আসসালামু আলাইকুম স্যার। ✅ আপনার অনুমোদিত ৳'+(result.amount/100).toFixed(2)+' ক্রেডিট ওয়ালেটে যোগ হয়েছে।':'আসসালামু আলাইকুম স্যার। আপনার ক্রেডিট অনুরোধটি অনুমোদিত হয়নি।');
+  const num='৳'+(result.amount/100).toFixed(2);
+  const approved=/উপহার|gift/i.test(result.note)?'আসসালামু আলাইকুম স্যার। 🎁 আপনি '+num+' উপহার ক্রেডিট পেয়েছেন। আপনার ওয়ালেটে যোগ হয়েছে।':
+    /স্বাগত|welcome/i.test(result.note)?'আসসালামু আলাইকুম স্যার। 🌟 Global Pay-তে স্বাগতম! আপনার অনুমোদিত '+num+' স্বাগত ক্রেডিট ওয়ালেটে যোগ হয়েছে।':
+    'আসসালামু আলাইকুম স্যার। ✅ আপনার অনুমোদিত '+num+' ক্রেডিট ওয়ালেটে যোগ হয়েছে।';
+  const message=requestedMessage||(decision==='approved'?approved:'আসসালামু আলাইকুম স্যার। আপনার ক্রেডিট অনুরোধটি অনুমোদিত হয়নি।');
   await sql('INSERT INTO gp_wallet_messages(id,uid,credit_id,message,created) VALUES(?,?,?,?,?)',uuid(),result.uid,id,message,now).run();
   return reply(200,{ok:true,status:decision});
  }

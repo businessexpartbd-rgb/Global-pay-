@@ -1,3 +1,4 @@
+import {walletNotices} from "./wallet-notices.js";
 // Capture ?ref=<CODE> from the app root URL and persist across navigation to signup.
 try {
   const incomingRef = new URLSearchParams(location.search).get("ref")?.trim().toUpperCase();
@@ -342,7 +343,20 @@ if (billDirectory) {
     if (event.target === billDirectory) billDirectory.close();
   });
 }
+const homeNotices=walletNotices({
+ dialog:$("home-wallet-notices"),list:$("home-wallet-notice-list"),closeButton:$("home-wallet-notice-close"),t,lang:en?"en-BD":"bn-BD",
+ allowed:()=>document.body.dataset.walletMode==="manual",
+ api:async(action,body={})=>{const res=await fetch("/app/control",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-GP":"1"},body:JSON.stringify({action,...body})});if(!res.ok)throw res.status;return res.json()},
+ onUnavailable:()=>{const d=$("home-wallet-notices");if(!d.open)d.showModal();const list=$("home-wallet-notice-list");list.replaceChildren();const p=document.createElement("p");p.textContent=t("আপনার ব্যক্তিগত বার্তা দেখতে লগইন বা ওয়ালেট আনলক করুন।","Sign in or unlock the wallet to view private notices.");const a=document.createElement("a");a.href="/app/wallet/?mode=offers"+(en?"&lang=en":"");a.textContent=t("ওয়ালেট খুলুন","Open wallet");list.append(p,a)}
+});
+window.addEventListener("pageshow",()=>void homeNotices.refreshBadge());
+window.addEventListener("online",()=>void homeNotices.refreshBadge());
+window.addEventListener("pagehide",()=>homeNotices.dismiss(true));
+document.addEventListener("visibilitychange",()=>{if(document.hidden)homeNotices.dismiss(true);else void homeNotices.refreshBadge()});
+setInterval(()=>void homeNotices.refreshBadge(),30000);
+void homeNotices.refreshBadge();
 function openPanel(id) {
+  if(id==="gift"){if(sheet?.open)sheet.close();void homeNotices.open();return;}
   // Homepage "অ্যাড মানি" and "ব্যাংক" tiles open popup modals right over the homepage.
   if ((id === "deposit" || id === "international") && typeof window.gpOpenHomePopup === "function") {
     if (sheet?.open) sheet.close();

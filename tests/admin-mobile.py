@@ -106,7 +106,6 @@ try:
      assert page.locator('#manual-customer-history p').count()==1
      page.locator('#manual-credit-form input[name="amount"]').fill('1000')
      assert '1,900.00' in page.locator('#manual-credit-preview').inner_text() if lang=='en' else '১,৯০০.০০' in page.locator('#manual-credit-preview').inner_text()
-     page.once('dialog',lambda d:d.accept())
      page.locator('#manual-credit-form button[type="submit"]').click()
      page.wait_for_function("document.querySelector('#manual-credit-status').textContent.includes('Credit request recorded') || document.querySelector('#manual-credit-status').textContent.includes('ক্রেডিট অনুরোধ তৈরি')")
      assert len(credit_requests)==1 and credit_requests[0]['amount']==100000 and credit_requests[0]['uid']==uid

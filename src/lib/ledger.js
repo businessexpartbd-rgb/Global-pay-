@@ -89,6 +89,8 @@ export async function customerLedger(c) {
      }
    });
  }
+ // Background notification badge checks never extend the authenticated PIN lease.
+ if(['wallet-notice-status','wallet-notice-read'].includes(a)){if(await limited('wallet-notice:'+uid,30,60000))return reply(429);return manualCustomer({b,sql,uid,reply,now});}
  // Sliding 5-minute inactivity window (throttled write every 15s)
  if(now - Number(user.pin_unlocked_at||0) > 15000){
    await sql('UPDATE gp_wallet_sessions SET pin_unlocked_at=? WHERE hash=? AND uid=?',now,token,uid).run().catch(()=>{});
@@ -149,7 +151,7 @@ export async function customerLedger(c) {
   });
  }
  if(['wallet-support-list','wallet-support-send','wallet-support-ai-reply','wallet-support-close'].includes(a))return customerSupport({b,env,sql,db,uid,now,reply,limited});
- if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply});
+ if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply,now});
  if(a==='wallet-state'){
    await ensureMfsChannelSchema(db);
    const [balance,reserved,orders,incoming,providers,pk]=await db.batch([

@@ -15,19 +15,24 @@ try:
   browser=pw.chromium.launch(executable_path=os.getenv('GP_TEST_CHROME'),headless=True,args=['--no-sandbox'])
   for lang in ('bn','en'):
    ctx=browser.new_context(viewport={'width':320,'height':780},is_mobile=True,has_touch=True)
-   p=ctx.new_page();errors=[];sent=[];display={}
+   p=ctx.new_page();errors=[];sent=[];display={};notice={'unread':True,'locked':False};notice_id='38063bba-e10d-4e2b-8bd2-0e49973cc599'
    p.on('pageerror',lambda e:errors.append(str(e)))
    def api(route):
     b=route.request.post_data_json;a=b['action']
+    if notice['locked'] and a in ('wallet-state','wallet-notice-status','wallet-manual-history'):
+     route.fulfill(status=423,json={'code':'pin_locked','pinIsSixDigit':True,'profile':{'name':'Local account'}});return
     data={
      'wallet-state':{'id':ME,'balance':100000,'reserved':0,'orders':[],'incoming':[],'providers':[{'id':'bkash-1','provider':'bkash','destination':'01700000001','account_type':'agent','enabled':True},{'id':'nagad-1','provider':'nagad','destination':'01700000002','account_type':'personal','enabled':True},{'id':'nagad-v','provider':'nagad','destination':'9856000000000000','account_type':'personal','enabled':True}]},
      'wallet-profile':{'profile':{'name':'Local account','phone':'01700000000','phone_verified':1},'recoveryEmail':None},
      'wallet-customization':{'display':display or None},
      'wallet-banners':{'banners':[{'slot':i,'title':f'Banner {i}','image':RASTER} for i in range(1,11)]},
      'wallet-history':{'rows':[],'total':0,'completed':0,'next':None},
-     'wallet-manual-history':{'credits':[],'messages':[{'message':'Fixture: approved credit record','created':1760000000000}]},
+     'wallet-manual-history':{'credits':[],'messages':[{'id':notice_id,'message':'Fixture: approved gift credit record','created':1760000000000}]},
+     'wallet-notice-status':{'unread':notice['unread']},
      'wallet-recipient':{'recipient':{'id':OTHER,'name':'Verified recipient','phoneVerified':True}},
     }.get(a,{})
+    if a=='wallet-notice-read':
+     assert b['ids']==[notice_id];notice['unread']=False;data={'unread':False}
     if a=='wallet-display-save':
      # Mirror the server: an omitted avatar keeps the previously saved photo.
      display.update(display_name=b['name'],avatar=b['avatar'] if 'avatar' in b else display.get('avatar'))
@@ -58,6 +63,15 @@ try:
      assert rect is not None and rect['x']>=nav_box['x']-1 and rect['x']+rect['width']<=nav_box['x']+nav_box['width']+1,(lang,width,item.inner_text(),'footer overflow')
     assert p.evaluate('document.documentElement.scrollWidth')==width,(lang,width,'home overflow')
    p.set_viewport_size({'width':320,'height':780})
+   offer=home_nav.locator('[data-open="gift"]')
+   offer.locator('[data-wallet-notice-badge]').wait_for(state='visible')
+   offer.click()
+   p.locator('#home-wallet-notice-list').get_by_text('Fixture: approved gift credit record').wait_for()
+   assert p.locator('#home-wallet-notice-list svg').count()==1
+   offer.locator('[data-wallet-notice-badge]').wait_for(state='hidden')
+   p.locator('#home-wallet-notice-close').click()
+   assert p.locator('#home-wallet-notices').is_hidden()
+   notice['unread']=True
    # Signed-in /app/wallet/ without an action now returns to the single unified home (/app/); open the dashboard on a service view.
    p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit')
    p.locator('#wallet-panel').wait_for(state='visible')
@@ -157,14 +171,30 @@ try:
    p.locator('#qr-close').click()
    p.locator('#qr-dialog').wait_for(state='hidden')
    p.locator('[data-view="offers"]').click()
-   p.locator('#manual-wallet-message-open').click()
    p.locator('#manual-wallet-messages').wait_for(state='visible')
-   assert 'Fixture: approved credit record' in p.locator('#manual-wallet-message-list').inner_text()
+   p.locator('#manual-wallet-message-list').get_by_text('Fixture: approved gift credit record').wait_for()
+   assert p.locator('#manual-wallet-message-list svg').count()==1
    p.locator('#manual-wallet-message-close').click()
    assert p.locator('#manual-wallet-messages').is_hidden()
    for width in (320,390,768,1280):
     p.set_viewport_size({'width':width,'height':800})
     assert p.evaluate('document.documentElement.scrollWidth')==width, (lang,width)
+   notice['locked']=True
+   p.goto(BASE+'/test-home-'+lang+'.html')
+   p.locator('.wallet-home-bottom-nav [data-open="gift"]').click()
+   p.locator('#home-wallet-notice-list a[href*="mode=offers"]').wait_for()
+   assert p.locator('#home-wallet-notice-list .gp-notice-card').count()==0
+   p.locator('#home-wallet-notice-close').click()
+   p.goto(BASE+'/test-wallet-'+lang+'.html?mode=offers')
+   p.locator('#pin-lock-overlay').wait_for(state='visible')
+   assert p.locator('.pin-lock-brand').get_attribute('src')=='/images/global-pay-nav.svg'
+   pin=p.locator('#pin-unlock-input')
+   assert pin.get_attribute('type')=='password' and pin.get_attribute('inputmode')=='numeric'
+   p.locator('#pin-lock-overlay [data-pin-boxes-toggle]').click()
+   assert pin.get_attribute('type')=='text'
+   p.locator('#pin-lock-overlay [data-pin-boxes-toggle]').click()
+   assert pin.get_attribute('type')=='password'
+   assert p.locator('#manual-wallet-messages').is_hidden()
    assert not errors,errors
    ctx.close()
    print(lang,'10 banners, provider type, My QR rendering and responsive widths passed')

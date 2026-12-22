@@ -1243,7 +1243,7 @@ $("manual-credit-form").onsubmit=async e=>{
  if(!selected||!manualIsCurrent(r,selected.uid)||!amount||amount<100||amount>10000000){manualStatus.textContent=t("সঠিক গ্রাহক ও টাকার পরিমাণ দিন।","Select a valid customer and amount.");return}
  const btn=f.querySelector('button[type="submit"]');if(btn.disabled)return;
  const payload={uid:selected.uid,amount,note:creditNote()};
- if(!confirm(t("যাচাইয়ের জন্য ক্রেডিট অনুরোধ: ৳","Credit request for review: BDT ")+taka(amount)+" · "+(selected.name||selected.supportCode||selected.uid)))return;
+ // Recording a pending request is not a posting; the existing review confirmation remains.
  const value=JSON.stringify(payload);
  if(value!==pendingCreditValue){pendingCreditValue=value;pendingCreditNonce=secureRequestId();}
  btn.disabled=true;

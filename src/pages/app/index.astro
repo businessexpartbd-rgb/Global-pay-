@@ -5,6 +5,7 @@ import { env } from 'cloudflare:workers'
 import Icon from '../../components/Icon.astro'
 import WalletArt from '../../components/WalletArt.astro'
 import '../../styles/app.css'
+import '../../styles/wallet-notices.css'
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string, english:string)=>en?english:bn
 // The public app home is the stable shell for both signed-in and guest customers.
@@ -52,7 +53,7 @@ const services=[
  ['book','শিক্ষা','Learning','আপনার ৬ সংখ্যার পিন বা ওটিপি কখনো কারও সঙ্গে শেয়ার করবেন না।','Never share your 6-digit PIN or OTP with anyone.'],
  ['building','হোটেল (আপকামিং)','Hotels (Upcoming)','আপকামিং (বেটা): আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','Upcoming (Beta): We are actively working on this update; you will be notified soon.'],
  ['plane','ট্রাভেল (আপকামিং)','Travel (Upcoming)','আপকামিং (বেটা): আমরা প্রক্রিয়াধীন হালনাগাদ করতেছি, আপডেট পাবেন।','Upcoming (Beta): We are actively working on this update; you will be notified soon.'],
- ['gift','অফার','Offers','প্রথম ডিপোজিটে ইনস্ট্যান্ট বোনাস, ৩০-৫০% সাপ্তাহিক অ্যাড মানি বোনাস ও রেফারেলে ১০% ইনস্ট্যান্ট ক্যাশব্যাক।','First deposit Instant Bonus, 30-50% weekly Add Money bonus & 10% referral instant cashback.'],
+ ['gift','অফার','Offers','আপনার ওয়ালেটের যাচাইকৃত বার্তা ও ক্রেডিট আপডেট দেখুন।','View verified wallet messages and credit updates.'],
  ['profile','প্রোফাইল','Profile','আপনার Global Pay ওয়ালেট অ্যাকাউন্টে লগইন বা প্রোফাইল দেখুন।','Sign in or manage your Global Pay wallet profile.']
 ].map(([id,b,e,bb,ee])=>({id,name:t(b,e),detail:t(bb,ee),icon:({send:'walletSend',mobile:'walletMobile',withdraw:'walletCash',payment:'walletBag',deposit:'walletAdd',bill:'walletBill',savings:'walletSavings',bank:'walletLater'} as Record<string,string>)[id]||id}))
 // Home service grid: the first 8 tiles are always visible; the rest appear under "আরও দেখুন".
@@ -159,12 +160,13 @@ const slides=[
   </div>
   <button type="button" id="all" aria-label={t('QR স্ক্যান','QR scan')}><i><Icon name="qr"/></i>{t('QR স্ক্যান','QR scan')}</button>
   <div class="wallet-home-nav-group wallet-home-nav-right">
-    <button type="button" data-open="gift"><Icon name="gift"/>{t('অফার','Offers')}</button>
+    <button type="button" data-open="gift" data-wallet-notice-trigger><Icon name="gift"/><span data-wallet-notice-badge hidden aria-label={t("নতুন বার্তা","New notification")}></span>{t('অফার','Offers')}</button>
     <button type="button" data-kind="profile" data-open="profile"><Icon name="users"/>{t('প্রোফাইল','Profile')}</button>
     <a class="wallet-home-nav-support" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/>{t('সাপোর্ট','Support')}</a>
   </div>
 </nav>
 </div>
+<dialog id="home-wallet-notices" class="gp-notice-dialog" aria-labelledby="home-wallet-notice-title"><header class="gp-notice-head"><strong id="home-wallet-notice-title">{t("অফার ও নোটিফিকেশন","Offers & notifications")}</strong><button type="button" id="home-wallet-notice-close" aria-label={t("বন্ধ করুন","Close")}>×</button></header><div id="home-wallet-notice-list" class="gp-notice-list"></div></dialog>
 <dialog aria-labelledby="title" id="sheet">
 <div class="row"><h2 id="title"></h2><button id="close" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button></div>
 <p id="detail"></p>
