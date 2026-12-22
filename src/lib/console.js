@@ -69,6 +69,8 @@ const secMessage = (text) => {
 async function api(action, data = {}) {
   const r = await fetch("/app/control", {
     method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
     headers: { "Content-Type": "application/json", "X-GP": "1" },
     body: JSON.stringify({ ...data, action }),
   });

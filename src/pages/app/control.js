@@ -308,13 +308,18 @@ export async function POST({ request, cookies, locals }) {
             const account = session.team_admin_id == null
               ? owner
               : await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1", session.team_admin_id).first();
+            // A valid session must NEVER be sent back to email/password sign-in
+            // just because its user entered 12345 or an outdated calculator PIN.
+            // Each admin still needs the PIN of their own account to unlock.
+            if (!account) return reply(401, { code: "account_unavailable" });
             if (await matchesCalculatorGate(account, code)) {
               return reply(200, { state: "unlocked", unlockUntil: await grantCalcLease(db,hash,now) });
             }
+            return reply(200, { state: "none" });
           }
         }
-        // The primary 12345 code opens only the secure sign-in dialog. It must
-        // NEVER unlock a different admin's modified private PIN or bypass auth.
+        // The primary 12345 code reveals sign-in only when there is NO valid
+        // authenticated session. It never grants an authenticated unlock.
         if (code === "12345") return reply(200, { state: "passcode" });
         // A signed-out administrator can also use their own numeric gate to
         // reach the email/password + Turnstile challenge.
