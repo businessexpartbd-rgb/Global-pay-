@@ -1356,6 +1356,7 @@ const supInput=$('wallet-support-input');
 const supSendBtn=$('wallet-support-send');
 let activeSupportTicketId=null;
 let supCountdownTimer=null;
+let supCountdownResolve=null;
 let supBusy=false;
 let supPolling=false;
 let supPendingFirstResponse=false;
@@ -1363,6 +1364,7 @@ const bnDigits=n=>String(n).replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'
 
 function stopSupportCountdown(){
  if(supCountdownTimer){clearInterval(supCountdownTimer);supCountdownTimer=null;}
+ if(supCountdownResolve){const done=supCountdownResolve;supCountdownResolve=null;done();}
  if(supCountdown){supCountdown.classList.remove('is-typing');supCountdown.hidden=true;supCountdown.textContent='';}
 }
 function showSupportTyping(){
@@ -1383,7 +1385,7 @@ function renderSupportMessages(messages, adminActive){
  if(!messages||!messages.length){
   const empty=document.createElement('div');
   empty.className='gp-sup-msg gp-sup-msg-ai';
-  empty.textContent=t('আসসালামু আলাইকুম! Global Pay সাপোর্ট টিকিটে স্বাগতম। আপনার যেকোনো প্রশ্ন বা সমস্যার কথা নিচে লিখুন।','Assalamu Alaikum! Welcome to Global Pay Support Ticket. Write your question or issue below.');
+  empty.textContent=t('Global Pay লাইভ সাপোর্টে স্বাগতম। আপনার প্রশ্ন বা সমস্যাটি লিখুন। প্রথম উত্তরে আপনাকে অভিবাদন জানানো হবে।','Welcome to Global Pay Live Support. Write your question or issue and receive a greeting with the first reply.');
   supThread.append(empty);
   return;
  }
@@ -1484,9 +1486,10 @@ if(supForm){
     if(sec>0){
      updateCd();
      await new Promise(resolve=>{
+      supCountdownResolve=resolve;
       supCountdownTimer=setInterval(()=>{
        sec--;
-       if(sec<=0){clearInterval(supCountdownTimer);supCountdownTimer=null;resolve();}
+       if(sec<=0){clearInterval(supCountdownTimer);supCountdownTimer=null;supCountdownResolve=null;resolve();}
        else updateCd();
       },1000);
      });

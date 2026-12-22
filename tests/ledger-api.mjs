@@ -379,6 +379,18 @@ const reopened=await call('wallet-support-send',{ticketId:nextChat.ticket.id,mes
 assert.notEqual(reopened.ticket.id,nextChat.ticket.id);
 assert.equal(reopened.countdownSeconds,5);
 await call('wallet-support-close',{ticketId:reopened.ticket.id},bb,404);
+const initialGreeting=await call('wallet-support-ai-reply',{ticketId:reopened.ticket.id},aa);
+assert.equal(initialGreeting.skipped,false);
+assert.match(initialGreeting.reply,/^Assalamu Alaikum\. Hello Sir, /);
+const greetingSent=await call('wallet-support-send',{ticketId:reopened.ticket.id,message:'Please provide more details'},aa);
+assert.equal(greetingSent.countdownSeconds,0);
+const nextGreeting=await call('wallet-support-ai-reply',{ticketId:reopened.ticket.id},aa);
+assert.equal(nextGreeting.skipped,false);
+assert.match(nextGreeting.reply,/^Sir, /);
+assert.doesNotMatch(nextGreeting.reply,/Assalamu Alaikum/i);
+await call('wallet-support-close',{ticketId:reopened.ticket.id},aa);
+const freshSupport=await call('wallet-support-list',{},aa);
+assert.equal(freshSupport.activeTicket,null);
 const {applyGreetingRule}=await import('../src/lib/support-chat.js');
 assert.equal(applyGreetingRule('Your request is noted.',true,'Hello'),'Assalamu Alaikum. Hello Sir, Your request is noted.');
 assert.equal(applyGreetingRule('Assalamu Alaikum! Hello Sir, Happy to help.',true,'Hello'),'Assalamu Alaikum. Hello Sir, Happy to help.');

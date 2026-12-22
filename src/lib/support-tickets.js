@@ -50,9 +50,9 @@ export async function customerSupport({ b, env, sql, db, uid, now, reply, limite
       uid,
     ).all();
     const list = tickets.results || [];
-    const activeId = isUuid(b.ticketId) && list.some((t) => t.id === b.ticketId)
+    const activeId = isUuid(b.ticketId) && list.some((t) => t.id === b.ticketId && t.status === "open")
       ? b.ticketId
-      : list[0]?.id || null;
+      : list.find((t) => t.status === "open")?.id || null;
     let messages = [];
     if (activeId) {
       const m = await sql(
