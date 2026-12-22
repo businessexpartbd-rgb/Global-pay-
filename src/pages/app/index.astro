@@ -137,7 +137,10 @@ const slides=[
 <section class="card" id="services" aria-label={t('সেবা','Services')}>
 <div class="grid">{homeGrid.map(({id,name,icon},i)=>
 <button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>
-<button id="more" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
+<button id="more" type="button" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
+<div class="grid wallet-home-service-preview" aria-hidden="true">
+  {homeGrid.slice(8,12).map(({icon})=><span><Icon name={icon}/></span>)}
+</div>
 <a class="gp-home-live-support" style="display: none !important;" hidden href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'}><Icon name="chat"/><span>{t('লাইভ সাপোর্ট','Live Support')}</span><small>{t('সরাসরি চ্যাট · Gemini ও অ্যাডমিন','Direct chat · Gemini & Admin')}</small><Icon name="right"/></a>
 </section>
 <section class="carousel gp-offer-carousel" aria-label={t('অফার ও ঘোষণা','Offers and updates')}>
@@ -289,4 +292,83 @@ dialog.gp-home-terms{z-index:10}
 .gp-home-terms .gp-terms-body p,.gp-home-terms .gp-terms-body li{font-size:13px;line-height:1.55}
 .gp-home-terms .gp-terms-regulatory{padding:10px;border-radius:12px;background:#fdf2f7}
 .gp-home-pop-foot{padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+</style>
+
+<style is:global>
+  #services .wallet-home-service-preview {
+    align-items: start;
+    height: 42px;
+    margin-top: -42px;
+    overflow: hidden;
+    pointer-events: none;
+    color: #965469;
+    mask-image: linear-gradient(#000, transparent);
+  }
+  #services .wallet-home-service-preview span {
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #f4ebef;
+    opacity: .36;
+  }
+  #services .wallet-home-service-preview svg {
+    width: 28px;
+    height: 28px;
+  }
+  #services #more {
+    position: relative;
+    z-index: 1;
+    min-height: 44px;
+    color: #9f124e;
+  }
+  #services #more[aria-expanded="true"] + .wallet-home-service-preview {
+    display: none;
+  }
+  .gp-offer-carousel .gp-offer-slider {
+    position: relative;
+  }
+  .gp-offer-carousel .gp-offer-dots {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    transform: translateX(-50%);
+    min-width: 27%;
+    min-height: clamp(24px, 6vw, 34px);
+    align-items: center;
+    flex-wrap: nowrap;
+    padding-inline: 3px;
+    border-radius: 999px;
+    background: #35212e;
+  }
+  .gp-offer-carousel .gp-offer-dots button {
+    width: clamp(20px, 6vw, 26px);
+    height: 24px;
+    border-radius: 999px;
+  }
+  .gp-offer-carousel .gp-offer-dots button::after {
+    background: #e4d4dd;
+  }
+  .gp-offer-carousel .gp-offer-dots button[aria-pressed="true"]::after {
+    width: 9px;
+    height: 9px;
+    background: #fff;
+  }
+  .gp-offer-carousel .gp-offer-dots button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+  }
+  nav.wallet-home-bottom-nav {
+    background: #fff9fc;
+    border-top: 1px solid #e9d6e1;
+  }
+  @supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+    nav.wallet-home-bottom-nav {
+      background: rgb(255 249 252 / 82%);
+      -webkit-backdrop-filter: blur(12px) saturate(120%);
+      backdrop-filter: blur(12px) saturate(120%);
+    }
+  }
 </style>
