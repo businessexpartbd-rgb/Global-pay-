@@ -29,7 +29,7 @@ try:
           'ledger-queue':{'pending':[row],'all':[row],'channels':[provider],'banks':[],'bankReceipts':[]},
           'ledger-history':{'rows':[row] if b.get('provider','') in ('','nagad') else [],'next':None},
           'ledger-list':{'orders':[row],'providers':[provider],'audit':[],'summary':{}},
-          'ledger-support-list':{'tickets':[]},'requests':{'rows':[]},
+          'ledger-mobile-packs':{'config':[],'channels':[provider],'orders':[]},'ledger-support-list':{'tickets':[]},'requests':{'rows':[]},
           'ledger-manual-list':{'credits':[]},'ledger-manual-users':{'users':[{'uid':uid,'created':1760000000000,'name':'Fixture','phone':'••••0001','email':'f•••@example.test','referral':'ABC123DEF456','support_code':'12345678'}],'next':None},'ledger-user-history':{'rows':[{'id':'fixture-order','uid':uid,'kind':'deposit','amount':5000,'status':'pending','created':1760000000000}],'next':None,'names':[]},'ledger-bill-list':{'categories':[],'billers':[],'orders':[]},
           'team-list':{'members':[],'capacity':5}}.get(a,{})
     if a=='ledger-manual-balance':
@@ -56,6 +56,12 @@ try:
    page.locator('#calc-clear').click()
    for digit in '573921':page.locator('[data-num="'+digit+'"]').click()
    page.locator('#panel').wait_for(state='visible')
+   page.locator('[data-admin-nav="mobile-pack-admin"]').click()
+   page.locator('#mobile-pack-admin-config article').last.wait_for(state='visible')
+   assert page.locator('#mobile-pack-admin-config article').count()==9
+   assert row['destination'] in page.locator('#mobile-pack-admin-config select').first.inner_text()
+   page.locator('#admin-dialog-close').click()
+   assert not page.locator('#mobile-pack-admin').is_visible()
    page.locator('#arb-list .arb-card').first.wait_for(state='visible')
    assert page.locator('#admin-support-section').is_visible()
    assert page.locator('#arb-list img[src="/images/nagad.png"]').count()==1
@@ -64,7 +70,7 @@ try:
     page.set_viewport_size({'width':width,'height':780})
     assert page.evaluate('document.documentElement.scrollWidth')==width,(lang,width,'overflow')
     links=page.locator('.admin-nav-grid a')
-    assert links.count()==15
+    assert links.count()==16
     for link in links.all():
      box=link.bounding_box()
      assert box and box['x']>=0 and box['x']+box['width']<=width+1,(lang,width)
