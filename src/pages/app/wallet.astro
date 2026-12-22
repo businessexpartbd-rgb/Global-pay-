@@ -196,6 +196,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
   </div>
 </div>
 <div id="deposit-box" hidden>
+  <div id="deposit-number-list" class="gp-deposit-number-list" role="group" aria-label={t('চালু পেমেন্ট নম্বরসমূহ','Active recipient numbers')}></div>
   <div class="gp-pay-num-row"><label><span id="payment-number-label">{t('পেমেন্ট নম্বর','Payment number')}</span><input id="payment-number" readonly inputmode="numeric"/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button></div>
   <p class="anti-fake-notice">{t('বেটা মোডে অ্যাড মানি অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, Add Money requests are credited after Admin verification & approval, and you will receive an in-wallet notification.')}</p>
   <label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" placeholder="01XXXXXXXXX"/></label>
@@ -438,4 +439,16 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 .intl-copy-btn{min-height:36px;padding:6px 12px;margin:0;border-radius:8px;font-size:13px;font-weight:600;background:#fff0f6;color:#a3094b;border:1px solid #e2136e;flex:none}
 .intl-copy-btn.is-copied{background:#047857;color:#fff;border-color:#047857}
 @media(max-width:390px){.hist-summary-grid{grid-template-columns:1fr}}
+</style>
+
+<style is:global>
+.gp-deposit-number-list{display:grid;gap:8px;margin:8px 0 14px;min-width:0}
+.gp-deposit-number-row{display:flex;align-items:stretch;gap:6px;min-width:0;border:1px solid #ecc8d9;border-radius:12px;background:#fff7fb;padding:6px}
+.gp-deposit-number-row[aria-current=true]{border:2px solid #b70b59;background:#fff0f6;padding:5px}
+.gp-deposit-number-row .gp-deposit-number-select{display:grid;gap:3px;text-align:left;min-width:0;flex:1;background:transparent;color:#322036;margin:0;padding:6px 8px;border:0;border-radius:8px}
+.gp-deposit-number-select strong{overflow-wrap:anywhere;word-break:break-word;letter-spacing:.015em;font-variant-numeric:tabular-nums;font-size:clamp(13px,3.8vw,16px)}
+.gp-deposit-number-select small{color:#6a485b;font-size:12px}
+.gp-deposit-number-row .gp-deposit-number-copy{flex:0 0 auto;align-self:center;margin:0;min-width:50px;min-height:40px;background:#fff;color:#991047;border:1px solid #e6aac5;font-size:12px;padding:6px 9px}
+.gp-deposit-number-list .gp-deposit-number-select:focus-visible{outline:2px solid #991047}
+@media(max-width:360px){.gp-deposit-number-row{gap:3px;padding:4px}.gp-deposit-number-row .gp-deposit-number-copy{padding:6px;min-width:46px}}
 </style>

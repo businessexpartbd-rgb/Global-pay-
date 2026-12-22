@@ -1,6 +1,6 @@
+-- statement
 -- MFS multi-number support, additive and safe for deployments without 0025 applied.
 -- Preserve legacy providers and all past transactions; never drop their table.
--- statement
 CREATE TABLE IF NOT EXISTS gp_wallet_channel_entries (
  id TEXT PRIMARY KEY,
  provider TEXT NOT NULL CHECK(provider IN ('bkash','nagad','rocket','upay')),

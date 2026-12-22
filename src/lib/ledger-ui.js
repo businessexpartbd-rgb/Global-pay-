@@ -326,13 +326,28 @@ async function loadProfile(){
  $('link-phone').hidden=!!profile;$('passkey-form').hidden=!profile||!supportsPasskey;updateBiometricButtons(Number(data.passkeyCount||0));
  }catch{$('profile-state').textContent=t('অ্যাকাউন্ট যাচাই এখনো প্রস্তুত নয়।','Account verification is not available yet.');$('passkey-form').hidden=true}
 }
+let selectedDepositId='';
 function providerChange(){
  const p=$('provider').value,logo=$('provider-logo');logo.replaceChildren();
  if(logos[p]||icons[p]){const img=document.createElement('img');img.src=logos[p]||icons[p];img.alt=names[p];img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();logo.append(img);}
- const channel=kind==='deposit'?state?.providers.find(x=>x.provider===p):null;
+ const available=kind==='deposit'?(state?.providers||[]).filter(x=>x.provider===p&&x.destination&&x.enabled!==false):[];
+ const channel=available.find(x=>x.id===selectedDepositId)||available[0]||null;
+ selectedDepositId=channel?.id||'';
  $('provider-type').hidden=!channel;
  $('provider-type').textContent=channel?(channel.account_type==='agent'?t('Agent · Cash Out করে পাঠান','Agent · Use Cash Out'):t('Personal · Send Money করে পাঠান','Personal · Use Send Money')):'';
  if(kind==='deposit'){
+  const list=$('deposit-number-list');
+  list.replaceChildren();
+  for(const entry of available){
+   const row=document.createElement('div');row.className='gp-deposit-number-row';row.setAttribute('aria-current',String(entry.id===selectedDepositId));
+   const choose=document.createElement('button');choose.type='button';choose.className='gp-deposit-number-select';choose.setAttribute('aria-pressed',String(entry.id===selectedDepositId));
+   const title=document.createElement('strong');title.textContent=entry.destination;
+   const hint=document.createElement('small');hint.textContent=(entry.provider==='nagad'&&/^[0-9]{16}$/.test(entry.destination)?t('নগদ ভার্চুয়াল নম্বর · ','Nagad virtual number · '):'')+(entry.account_type==='agent'?t('Agent · Cash Out','Agent · Cash Out'):t('Personal · Send Money','Personal · Send Money'));
+   choose.append(title,hint);
+   choose.onclick=()=>{selectedDepositId=entry.id;providerChange();};
+   const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='gp-deposit-number-copy';copyButton.textContent=t('কপি','Copy');copyButton.onclick=()=>void copy(entry.destination,copyButton);
+   row.append(choose,copyButton);list.append(row);
+  }
   const number=channel?.destination||'';
   $('payment-number').value=number;
   const label=$('payment-number-label');
@@ -345,8 +360,8 @@ for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>
  if(!state||busy)return;
  kind=button.dataset.mode;msg('');
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b===button));
- const form=$('order');form.reset();verifiedRecipient=null;$('recipient-preview').textContent='';$('order-receipt').hidden=true;nonce=signature=undefined;$('order-title').textContent=labels[kind];
- const providers=kind==='deposit'?state.providers.map(x=>x.provider):kind==='internal'?['globalpay']:['external','mfssend'].includes(kind)?['bkash','nagad','rocket','upay']:['gp','robi','airtel','banglalink','teletalk'];
+ const form=$('order');form.reset();selectedDepositId='';verifiedRecipient=null;$('recipient-preview').textContent='';$('order-receipt').hidden=true;nonce=signature=undefined;$('order-title').textContent=labels[kind];
+ const providers=kind==='deposit'?[...new Set(state.providers.map(x=>x.provider))]:kind==='internal'?['globalpay']:['external','mfssend'].includes(kind)?['bkash','nagad','rocket','upay']:['gp','robi','airtel','banglalink','teletalk'];
  payoutType=kind==='mfssend'?'personal':'merchant';
  $('provider').replaceChildren(...providers.map(p=>new Option(names[p]+(kind==='deposit'?' · '+(state.providers.find(x=>x.provider===p)?.account_type==='agent'?'Agent':'Personal'):''),p)));
  const mfsPanel=$('mfs-picker-panel');
@@ -1303,7 +1318,7 @@ for(const card of document.querySelectorAll('[data-mfs-pick]')){
   if(!state||kind!=='deposit')return;
   const code=card.dataset.mfsPick;
   for(const c of document.querySelectorAll('[data-mfs-pick]'))c.setAttribute('aria-pressed',String(c===card));
-  const ch=state.providers.find(x=>x.provider===code&&x.destination);
+  const ch=state.providers.find(x=>x.provider===code&&x.destination&&x.enabled!==false);
   const notice=$('mfs-empty-notice');
   const form=$('order');
   const subBtn=form.querySelector('[type=submit]');
