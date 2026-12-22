@@ -3,7 +3,7 @@ import { generateSupportReply, cleanSupportText } from "./support-chat.js";
 
 const uuid = () => crypto.randomUUID();
 const isUuid = (s) => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
-const ADMIN_ACTIVE_WINDOW_MS = 15 * 60 * 1000; // 15 min human admin takeover window
+const ADMIN_ACTIVE_WINDOW_MS = 90 * 1000; // renewable human-chat lease; Gemini resumes if admin disconnects
 
 let tablesEnsured = false;
 async function ensureSupportTables(db) {
@@ -103,11 +103,17 @@ export async function customerSupport({ b, env, sql, db, uid, now, reply, limite
     ]);
 
     const adminActive = ticket.handler === "admin" && Number(ticket.admin_active_until || 0) > now;
+    const userMessageCount = await sql(
+      "SELECT count(*) AS total FROM gp_support_messages WHERE ticket_id=? AND sender='user'",
+      ticketId,
+    ).first();
+    // Countdown only for the first user message in each ticket; subsequent turns type immediately.
+    const firstMessage = Number(userMessageCount?.total || 0) === 1;
     return reply(200, {
       ticket: { ...ticket, updated: now },
       message: { id: msgId, sender: "user", body, created: now },
       adminActive,
-      countdownSeconds: adminActive ? 0 : 5,
+      countdownSeconds: firstMessage && !adminActive ? 5 : 0,
     });
   }
 
@@ -123,6 +129,9 @@ export async function customerSupport({ b, env, sql, db, uid, now, reply, limite
       ticketId,
     ).all();
     const messages = rows.results || [];
+    if (ticket.status === "closed") {
+      return reply(200, { skipped: true, reason: "closed", messages });
+    }
 
     // If an admin is actively handling this ticket, pause Gemini auto-reply.
     if (ticket.handler === "admin" && Number(ticket.admin_active_until || 0) > now) {
@@ -155,11 +164,26 @@ export async function customerSupport({ b, env, sql, db, uid, now, reply, limite
 
     const aiMsgId = uuid();
     const aiTime = Date.now();
-    await db.batch([
-      sql("INSERT INTO gp_support_messages(id, ticket_id, sender, body, created) VALUES(?,?,?,?,?)", aiMsgId, ticketId, "ai", aiText, aiTime),
-      sql("UPDATE gp_support_tickets SET updated=? WHERE id=?", aiTime, ticketId),
-    ]);
-
+    // Gemini may take several seconds; recheck the handler and last message atomically
+    // so a newly active admin or another AI call cannot produce a competing reply.
+    const saved = await sql(`
+      INSERT INTO gp_support_messages(id,ticket_id,sender,body,created)
+      SELECT ?,?,'ai',?,? WHERE EXISTS (
+        SELECT 1 FROM gp_support_tickets
+        WHERE id=? AND status='open' AND (handler='ai' OR admin_active_until<=?)
+      ) AND (
+        SELECT sender FROM gp_support_messages
+        WHERE ticket_id=? ORDER BY created DESC,rowid DESC LIMIT 1
+      )='user'
+    `, aiMsgId, ticketId, aiText, aiTime, ticketId, aiTime, ticketId).run();
+    if (Number(saved.meta?.changes || 0) !== 1) {
+      const latest = await sql(
+        "SELECT id,sender,body,created FROM gp_support_messages WHERE ticket_id=? ORDER BY created ASC,rowid ASC LIMIT 100",
+        ticketId,
+      ).all();
+      return reply(200, { skipped: true, reason: "admin_active_or_replied", messages: latest.results || [] });
+    }
+    await sql("UPDATE gp_support_tickets SET updated=? WHERE id=?", aiTime, ticketId).run();
     const updatedMsgs = [...messages, { id: aiMsgId, sender: "ai", body: aiText, created: aiTime }];
     return reply(200, { skipped: false, reply: aiText, source, messages: updatedMsgs });
   }
@@ -179,7 +203,7 @@ export async function adminSupport({ b, sql, db, now, reply, hash, limited }) {
         (SELECT sender FROM gp_support_messages m WHERE m.ticket_id=t.id ORDER BY m.created DESC LIMIT 1) AS last_sender,
         (SELECT count(*) FROM gp_support_messages m WHERE m.ticket_id=t.id) AS message_count
       FROM gp_support_tickets t
-      ORDER BY t.updated DESC LIMIT 60
+      ORDER BY CASE WHEN t.status='open' THEN 0 ELSE 1 END, t.updated DESC LIMIT 60
     `).all();
     return reply(200, { tickets: rows.results || [] });
   }
@@ -200,6 +224,7 @@ export async function adminSupport({ b, sql, db, now, reply, hash, limited }) {
     if (!body) return reply(400, { code: "empty_message" });
     const ticket = await sql("SELECT * FROM gp_support_tickets WHERE id=?", b.ticketId).first();
     if (!ticket) return reply(404);
+    if (ticket.status !== "open") return reply(409, { code: "ticket_closed" });
     const msgId = uuid();
     const activeUntil = now + ADMIN_ACTIVE_WINDOW_MS;
     await db.batch([
@@ -215,7 +240,17 @@ export async function adminSupport({ b, sql, db, now, reply, hash, limited }) {
 
   if (a === "ledger-support-handoff") {
     if (!isUuid(b.ticketId)) return reply(400);
-    const mode = b.mode === "close" ? "close" : b.mode === "reopen" ? "reopen" : "ai";
+    const mode = ["close","reopen","admin","heartbeat","ai"].includes(b.mode) ? b.mode : "ai";
+    if (mode === "admin") {
+      const activeUntil = now + ADMIN_ACTIVE_WINDOW_MS;
+      const record = await sql("UPDATE gp_support_tickets SET status='open',handler='admin',admin_active_until=?,updated=? WHERE id=? RETURNING id",activeUntil,now,b.ticketId).first();
+      return reply(record?200:404,{ok:!!record,mode,adminActiveUntil:activeUntil});
+    }
+    if (mode === "heartbeat") {
+      const activeUntil = now + ADMIN_ACTIVE_WINDOW_MS;
+      const record = await sql("UPDATE gp_support_tickets SET admin_active_until=? WHERE id=? AND status='open' AND handler='admin' AND admin_active_until>? RETURNING id",activeUntil,b.ticketId,now).first();
+      return reply(record?200:409,{ok:!!record,mode,adminActiveUntil:record?activeUntil:0});
+    }
     if (mode === "close") {
       await sql("UPDATE gp_support_tickets SET status='closed', handler='ai', admin_active_until=0, updated=? WHERE id=?", now, b.ticketId).run();
     } else if (mode === "reopen") {

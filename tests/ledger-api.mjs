@@ -350,6 +350,32 @@ const virtualDeposit=await call('wallet-order',{...deposit,provider:'nagad',dest
 assert.equal(virtualDeposit.status,'pending');
 await call('wallet-order',{kind:'external',provider:'nagad',destination:nagadVirtualFixture,amount:100,nonce:randomUUID(),pin:password},aa,400);
 console.log('Nagad virtual-number admin -> Wallet -> pending deposit and payout validation passed');
+// Per-ticket support: five-second introduction once, admin takeover/renewal, Gemini handoff, new chat reset.
+const firstSupport=await call('wallet-support-send',{message:'Can you help with my deposit?'},aa);
+assert.equal(firstSupport.countdownSeconds,5);
+const ticketId=firstSupport.ticket.id;
+assert.equal((await call('wallet-support-send',{ticketId,message:'I have the reference'},aa)).countdownSeconds,0);
+const supportAdmin=await call('ledger-support-handoff',{ticketId,mode:'admin'},owner);
+assert.equal(supportAdmin.ok,true);
+const duringAdmin=await call('wallet-support-ai-reply',{ticketId},aa);
+assert.equal(duringAdmin.skipped,true);
+assert.equal(duringAdmin.reason,'admin_active');
+await call('ledger-support-reply',{ticketId,message:'Checking your request now.'},owner);
+assert.equal((await call('ledger-support-handoff',{ticketId,mode:'heartbeat'},owner)).ok,true);
+assert.equal((await call('wallet-support-send',{ticketId,message:'Thanks!'},aa)).countdownSeconds,0);
+assert.equal((await call('wallet-support-ai-reply',{ticketId},aa)).reason,'admin_active');
+await call('ledger-support-handoff',{ticketId,mode:'ai'},owner);
+const geminiReturn=await call('wallet-support-ai-reply',{ticketId},aa);
+assert.equal(geminiReturn.skipped,false);
+assert.equal(geminiReturn.messages.at(-1).sender,'ai');
+const replyReplay=await call('wallet-support-ai-reply',{ticketId},aa);
+assert.equal(replyReplay.skipped,true);
+await call('ledger-support-handoff',{ticketId,mode:'close'},owner);
+const nextChat=await call('wallet-support-send',{ticketId,message:'New separate request'},aa);
+assert.notEqual(nextChat.ticket.id,ticketId);
+assert.equal(nextChat.countdownSeconds,5);
+console.log('Support ticket first-countdown, admin takeover, exclusive Gemini and resume tests passed');
+
 await call('wallet-revoke',{},bb);await call('wallet-state',{},bb,401);
 await call('revoke',{},owner);await call('ledger-list',{},owner,401);
 console.log('Local Worker API authorization, origin, concurrent approvals/transfers, reserves/refunds, manual settlement and revocation passed');

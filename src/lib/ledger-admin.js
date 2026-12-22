@@ -494,7 +494,7 @@ export function createLedgerAdmin({api,t,isActive}){
   head.append(el('span',row.kind==='external'&&row.flow==='send'?t('টাকা পাঠান (সেন্ড মানি)','Send Money'):(kindName[row.kind]||row.kind)),amt);card.append(head);
   card.append(arbRow(t('ব্যবহারকারী','User'),(row.user_name||t('নাম নেই','No name'))+' · '+(row.user_phone||'')));
   card.append(arbRow(t('মাধ্যম','Method'),providerNames[row.provider]||row.provider));
-  if(row.kind==='deposit'){card.append(arbRow(t('প্রেরক নম্বর','Sender number'),row.sender));card.append(arbRow(t('ট্রানজেকশন আইডি','Transaction ID'),row.trx));}
+  if(row.kind==='deposit'){card.append(arbRow(t('প্রেরক নম্বর','Sender number'),row.sender));card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));card.append(arbRow(t('ট্রানজেকশন আইডি','Transaction ID'),row.trx));}
   else{card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));if(row.payout_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.payout_type==='merchant'?t('মার্চেন্ট','Merchant'):row.payout_type==='agent'?t('এজেন্ট','Agent'):t('পার্সোনাল','Personal')));if(row.kind==='external')card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee||0)));else if(row.fee)card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee)));}
   {const line=arbRow(t('স্ট্যাটাস','Status'),'');const badge=line.querySelector('b');badge.textContent=arbStatusLabel(row);badge.className='arb-badge '+row.status;card.append(line);}
   card.append(arbRow(t('সময়','Time'),arbWhen(row.created)));
@@ -534,7 +534,7 @@ export function createLedgerAdmin({api,t,isActive}){
   const d=arb.data;
   const deps=d.pending.filter(o=>o.kind==='deposit').map(o=>({at:o.created,node:()=>arbOrderCard(o,true)}))
    .concat(d.bankReceipts.filter(r=>r.status==='pending').map(r=>({at:r.created,node:()=>arbBankCard(r,true)}))).sort((a,b)=>b.at-a.at);
-  const wds=d.pending.filter(o=>['external','recharge'].includes(o.kind));
+  const wds=d.pending.filter(o=>o.kind==='external');
   $('arb-count-deposits').textContent=String(deps.length);$('arb-count-withdrawals').textContent=String(wds.length);
   const empty=s=>host.append(el('p',s));
   if(arb.tab==='deposits'){if(!deps.length)empty(t('কোনো অপেক্ষমাণ ডিপোজিট নেই।','No pending deposits.'));for(const x of deps)host.append(x.node());}
@@ -582,6 +582,8 @@ export function createLedgerAdmin({api,t,isActive}){
 
  // === Admin Support Tickets (Live Takeover + Gemini AI Handoff) ===
  let activeAdminTicketId=null;
+ let adminChatClaimed=false;
+ let adminChatRefreshing=false;
  async function loadSupportTickets(){
   if(!isActive())return;
   const list=$('admin-support-list'),st=$('admin-support-status');
@@ -595,7 +597,7 @@ export function createLedgerAdmin({api,t,isActive}){
     const card=el('article','');card.className='channel-row';
     const isAdmin=tk.handler==='admin'&&Number(tk.admin_active_until||0)>Date.now();
     card.append(
-     el('strong',(tk.user_name||'Wallet User')+(tk.user_phone?' · '+tk.user_phone:'')+' ['+(isAdmin?'Admin Active':'Gemini AI')+']'),
+     el('strong',(tk.user_name||'Wallet User')+(tk.user_phone?' · '+tk.user_phone:'')+' ['+(isAdmin?t('অ্যাডমিন লাইভ','Admin Live'):t('Gemini সাপোর্ট','Gemini Support'))+']'),
      el('small',(tk.last_message||tk.subject||'')+' · '+tk.status)
     );
     const openBtn=el('button',t('চ্যাট খুলুন','Open chat'));openBtn.type='button';
@@ -613,6 +615,11 @@ export function createLedgerAdmin({api,t,isActive}){
    const data=await api('ledger-support-thread',{ticketId});
    box.hidden=false;
    if(title)title.textContent=(data.ticket.user_name||'User')+(data.ticket.user_phone?' · '+data.ticket.user_phone:'')+' ('+data.ticket.status+')';
+   const active=data.ticket.handler==='admin'&&Number(data.ticket.admin_active_until||0)>Date.now()&&data.ticket.status==='open';
+   adminChatClaimed=active;
+   if($('admin-support-takeover'))$('admin-support-takeover').hidden=active||data.ticket.status!=='open';
+   if($('admin-support-handoff-ai'))$('admin-support-handoff-ai').hidden=!active;
+   if($('admin-support-reply-form'))$('admin-support-reply-form').hidden=data.ticket.status!=='open';
    msgs.replaceChildren();
    for(const m of data.messages||[]){
     const p=el('p',(m.sender==='user'?'[গ্রাহক] ':m.sender==='admin'?'[অ্যাডমিন] ':'[Gemini AI] ')+m.body);
@@ -623,6 +630,29 @@ export function createLedgerAdmin({api,t,isActive}){
   }catch{}
  }
  if($('admin-support-refresh'))$('admin-support-refresh').onclick=()=>void loadSupportTickets();
+ if($('admin-support-takeover'))$('admin-support-takeover').onclick=async()=>{
+  if(!activeAdminTicketId||!isActive())return;
+  const button=$('admin-support-takeover');button.disabled=true;
+  try{
+   await api('ledger-support-handoff',{ticketId:activeAdminTicketId,mode:'admin'});
+   adminChatClaimed=true;
+   if($('admin-support-status'))$('admin-support-status').textContent=t('লাইভ চ্যাট চালু। এখন এই টিকিটে Gemini উত্তর দেবে না।','Live chat active. Gemini is paused for this ticket.');
+   await openAdminTicket(activeAdminTicketId);
+  }catch{if($('admin-support-status'))$('admin-support-status').textContent=t('লাইভ চ্যাট চালু হয়নি।','Could not start live chat.')}
+  finally{button.disabled=false}
+ };
+ setInterval(async()=>{
+  if(!isActive()||document.hidden||adminChatRefreshing)return;
+  adminChatRefreshing=true;
+  try{
+   if(activeAdminTicketId&&adminChatClaimed){
+    await api('ledger-support-handoff',{ticketId:activeAdminTicketId,mode:'heartbeat'});
+    await openAdminTicket(activeAdminTicketId);
+   }
+   await loadSupportTickets();
+  }catch{adminChatClaimed=false}
+  finally{adminChatRefreshing=false}
+ },12000);
  if($('admin-support-reply-form')){
   $('admin-support-reply-form').onsubmit=async e=>{
    e.preventDefault();
@@ -632,7 +662,8 @@ export function createLedgerAdmin({api,t,isActive}){
    try{
     await api('ledger-support-reply',{ticketId:activeAdminTicketId,message:text});
     inp.value='';
-    if($('admin-support-status'))$('admin-support-status').textContent=t('রিপ্লাই পাঠানো হয়েছে (Gemini AI ১৫ মিনিট বিরতিতে)।','Reply sent (Gemini AI paused for 15m).');
+    adminChatClaimed=true;
+    if($('admin-support-status'))$('admin-support-status').textContent=t('অ্যাডমিন লাইভ চ্যাট চালু আছে। Gemini এই টিকিটে বিরতিতে।','Admin live chat active. Gemini is paused for this ticket.');
     await openAdminTicket(activeAdminTicketId);
     void loadSupportTickets();
    }catch{if($('admin-support-status'))$('admin-support-status').textContent=t('রিপ্লাই পাঠানো যায়নি।','Reply failed.');}
@@ -640,16 +671,25 @@ export function createLedgerAdmin({api,t,isActive}){
  }
  if($('admin-support-handoff-ai'))$('admin-support-handoff-ai').onclick=async()=>{
   if(!activeAdminTicketId||!isActive())return;
-  await api('ledger-support-handoff',{ticketId:activeAdminTicketId,mode:'ai'}).catch(()=>{});
-  if($('admin-support-status'))$('admin-support-status').textContent=t('এই টিকিটে Gemini AI পুনরায় চালু হয়েছে।','Gemini AI resumed for this ticket.');
-  void loadSupportTickets();
+  try{
+   await api('ledger-support-handoff',{ticketId:activeAdminTicketId,mode:'ai'});
+   adminChatClaimed=false;
+   if($('admin-support-status'))$('admin-support-status').textContent=t('এই টিকিটে Gemini AI পুনরায় চালু হয়েছে।','Gemini AI resumed for this ticket.');
+   await openAdminTicket(activeAdminTicketId);
+   void loadSupportTickets();
+  }catch{if($('admin-support-status'))$('admin-support-status').textContent=t('হ্যান্ডঅফ ব্যর্থ; আবার চেষ্টা করুন।','Handoff failed. Try again.')}
+
  };
  if($('admin-support-close-ticket'))$('admin-support-close-ticket').onclick=async()=>{
   if(!activeAdminTicketId||!isActive())return;
-  await api('ledger-support-handoff',{ticketId:activeAdminTicketId,mode:'close'}).catch(()=>{});
-  $('admin-support-thread-box').hidden=true;
-  activeAdminTicketId=null;
-  void loadSupportTickets();
+  try{
+   await api('ledger-support-handoff',{ticketId:activeAdminTicketId,mode:'close'});
+   $('admin-support-thread-box').hidden=true;
+   activeAdminTicketId=null;adminChatClaimed=false;
+   if($('admin-support-status'))$('admin-support-status').textContent=t('টিকিট বন্ধ। পরবর্তী নতুন চ্যাটে Gemini সক্রিয় থাকবে।','Ticket closed. Gemini is ready for the next new chat.');
+   void loadSupportTickets();
+  }catch{if($('admin-support-status'))$('admin-support-status').textContent=t('টিকিট বন্ধ হয়নি।','Could not close ticket.')}
+
  };
 
  return {load,lock,loadArb,applyAdminFocus};

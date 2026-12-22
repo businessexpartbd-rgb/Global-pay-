@@ -143,6 +143,32 @@ Astro.response.headers.set(
     </div>
 
     <div id="admin-summary-strip" class="admin-summary-strip" aria-live="polite"></div>
+    <section id="admin-support-section">
+      <div class="arb-head">
+        <h2>{t('সাপোর্ট টিকিট (লাইভ অ্যাডমিন ও Gemini AI)', 'Support Tickets (Live Admin & Gemini AI)')}</h2>
+        <button type="button" id="admin-support-refresh">{t('রিফ্রেশ', 'Refresh')}</button>
+      </div>
+      <p class="small">{t('অ্যাডমিন লাইভ চ্যাট চালু থাকলে শুধু সেই টিকিটে Gemini বিরতিতে থাকবে। অ্যাডমিন চ্যাট শেষ করলে বা সংযোগ বিচ্ছিন্ন হলে Gemini আবার উত্তর দেবে। নতুন চ্যাটে প্রথমবার ৫ সেকেন্ড কাউন্টডাউন হবে।', 'While Admin handles a ticket, Gemini pauses for that ticket only. Gemini resumes after handoff or disconnection. Only the first message in a new chat has a 5-second countdown.')}</p>
+      <p id="admin-support-status" role="status"></p>
+      <div id="admin-support-list" class="admin-support-list"></div>
+      <div id="admin-support-thread-box" class="admin-support-thread-box" hidden>
+        <div class="arb-head">
+          <strong id="admin-support-thread-title"></strong>
+          <div class="admin-card-actions">
+            <button type="button" id="admin-support-takeover">{t('লাইভ চ্যাট শুরু','Start live chat')}</button>
+            <button type="button" id="admin-support-handoff-ai">{t('Gemini AI চালু করুন', 'Resume Gemini AI')}</button>
+            <button type="button" id="admin-support-close-ticket">{t('টিকিট বন্ধ', 'Close ticket')}</button>
+          </div>
+        </div>
+        <div id="admin-support-messages" class="admin-support-messages"></div>
+        <form id="admin-support-reply-form" method="post">
+          <input name="message" maxlength="1500" required autocomplete="off" placeholder={t('গ্রাহককে সরাসরি উত্তর লিখুন…', 'Write direct reply to customer…')}/>
+          <button type="submit">{t('রিপ্লাই পাঠান', 'Send reply')}</button>
+        </form>
+      </div>
+    </section>
+
+
     <!-- Top review board: pending deposits/withdrawals, all transactions, numbers & banks (D1 globalpay_db) -->
     <section id="admin-review-board" class="arb">
       <div class="arb-head"><h2>{t('অপেক্ষমাণ অনুরোধ ও লেনদেন','Pending requests & transactions')}</h2><button type="button" id="arb-refresh">{t('রিফ্রেশ','Refresh')}</button></div>
@@ -159,6 +185,7 @@ Astro.response.headers.set(
     <nav class="admin-quicknav" aria-label={t('অ্যাডমিন সেকশন নেভিগেশন','Admin section navigation')}>
       <div class="admin-quicknav-head"><strong>{t('কন্ট্রোল সেন্টার','Control center')}</strong><span>{t('ওয়ালেটের সেকশন অনুযায়ী সাজানো','Organized by wallet features')}</span></div>
       <div class="admin-nav-grid">
+        <a href="#admin-support-section" data-admin-nav="admin-support-section"><span aria-hidden="true">💬</span><strong>{t('লাইভ সাপোর্ট','Live Support')}</strong><small>{t('গ্রাহক চ্যাট ও Gemini','Customer chats & Gemini')}</small></a>
         <a href="#ledger-admin" data-admin-nav="ledger-admin"><span aria-hidden="true">💳</span><strong>{t('অ্যাড মানি ও নম্বর','Add Money & numbers')}</strong><small>{t('বিকাশ · নগদ · রকেট','bKash · Nagad · Rocket')}</small></a>
         <a href="#international-bank-admin" data-admin-nav="international-bank-admin"><span aria-hidden="true">🌍</span><strong>{t('আন্তর্জাতিক ব্যাংক','International banks')}</strong><small>{t('৬ দেশ · রেট · লেনদেন','6 countries · rates · transfers')}</small></a>
         <a href="#manual-credit-admin" data-admin-nav="manual-credit-admin"><span aria-hidden="true">🪙</span><strong>{t('ওয়ালেট ক্রেডিট','Wallet credits')}</strong><small>{t('পেন্ডিং · অনুমোদন · বার্তা','Pending · approval · messages')}</small></a>
@@ -238,6 +265,8 @@ Astro.response.headers.set(
     <!-- Wallet Settlement & Channels & Banks & Banners (preserved 100%) -->
     <section id="ledger-admin">
       <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
+      <h3>{t('অ্যাড মানির নম্বর ব্যবস্থাপনা','Add Money recipient number settings')}</h3>
+      <p class="small">{t('নগদের ১১ সংখ্যার নম্বর ও ১৬ সংখ্যার Virtual Number—দুটোই গ্রহণযোগ্য। নম্বরটি Save করলে গ্রাহকের Add Money-তে Copy Button-সহ দেখাবে; Deposit যাচাই ছাড়া ব্যালেন্স যোগ হবে না।','Nagad accepts standard 11-digit numbers and 16-digit Virtual Numbers. Saved numbers appear in Wallet Add Money with Copy; deposit credit requires verification.')}</p>
        <p class="small">{t('অ্যাড মানিতে যে নম্বর দেখাতে চান, সেটি সঠিক মাধ্যম ও অ্যাকাউন্টের ধরনসহ সংরক্ষণ করুন। চালু থাকলেই গ্রাহক দেখতে পাবেন।','Save the recipient number with the correct provider and account type. Only enabled numbers appear in customer Add Money.')}</p>
       <p id="ledger-status" role="status"></p>
       <div id="ledger-live-summary" class="admin-live-summary" aria-live="polite"></div>
@@ -384,30 +413,6 @@ Astro.response.headers.set(
       <details><summary>{t('অডিট লগ', 'Audit log')}</summary><div id="ledger-audit"></div></details>
     </section>
 
-    <section id="admin-support-section">
-      <div class="arb-head">
-        <h2>{t('সাপোর্ট টিকিট (লাইভ অ্যাডমিন ও Gemini AI)', 'Support Tickets (Live Admin & Gemini AI)')}</h2>
-        <button type="button" id="admin-support-refresh">{t('রিফ্রেশ', 'Refresh')}</button>
-      </div>
-      <p class="small">{t('অ্যাডমিন রিপ্লাই দিলে ১৫ মিনিট Gemini AI বিরতিতে থাকবে। অ্যাডমিন না থাকলে ৫ সেকেন্ড পর Gemini AI নিজে থেকেই উত্তর দেবে।', 'Replying pauses Gemini AI for 15 min on that ticket. When Admin is away, Gemini AI auto-replies after 5s.')}</p>
-      <p id="admin-support-status" role="status"></p>
-      <div id="admin-support-list" class="admin-support-list"></div>
-      <div id="admin-support-thread-box" class="admin-support-thread-box" hidden>
-        <div class="arb-head">
-          <strong id="admin-support-thread-title"></strong>
-          <div class="admin-card-actions">
-            <button type="button" id="admin-support-handoff-ai">{t('Gemini AI চালু করুন', 'Resume Gemini AI')}</button>
-            <button type="button" id="admin-support-close-ticket">{t('টিকিট বন্ধ', 'Close ticket')}</button>
-          </div>
-        </div>
-        <div id="admin-support-messages" class="admin-support-messages"></div>
-        <form id="admin-support-reply-form" method="post">
-          <input name="message" maxlength="1500" required autocomplete="off" placeholder={t('গ্রাহককে সরাসরি উত্তর লিখুন…', 'Write direct reply to customer…')}/>
-          <button type="submit">{t('রিপ্লাই পাঠান', 'Send reply')}</button>
-        </form>
-      </div>
-    </section>
-
     <section hidden>
       <h2>{t('অতিরিক্ত অনুরোধ', 'Additional requests')}</h2>
       <label><input type="checkbox" id="waiting" checked/> {t('শুধু অপেক্ষমাণ', 'Pending only')}</label>
@@ -519,8 +524,9 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 </style>
 <style is:global>
 #panel .hero[hidden]{display:none}
-.admin-summary-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch}
-.admin-summary-strip .sum-card{flex:0 0 auto;min-width:118px;background:#fff;border:1px solid #f0d3e1;border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.admin-summary-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 0 8px;min-width:0}
+@media(min-width:680px){.admin-summary-strip{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.admin-summary-strip .sum-card{min-width:0;background:#fff;border:1px solid #f0d3e1;border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .admin-summary-strip .sum-card small{color:#6b4a5c;font-size:12px}
 .admin-summary-strip .sum-card strong{color:#42152e;font-size:16px}
 #top-unread{background:#c20e5e;color:#fff;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700}
@@ -533,7 +539,7 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 .arb-toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;background:#0f7a3d;color:#fff;border-radius:14px;padding:14px 16px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.2);text-align:center}
 .arb-toast.bad{background:#b3261e}
 body.arb-settings-open #admin-review-board .arb-list{display:none}
-body:not(.arb-settings-open) #panel > main > :is(nav.admin-quicknav,details,section):not(#admin-review-board):not(#live-notifs){display:none}
+body:not(.arb-settings-open) #panel > main > :is(nav.admin-quicknav,details,section):not(#admin-review-board):not(#live-notifs):not(#admin-support-section){display:none}
 body:not(.arb-settings-open) #panel > main > div:not(.admin-topbar):not(.admin-summary-strip):not(.hero){display:none}
 </style>
 <style is:global>
@@ -985,3 +991,23 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 </style>
 
 <style is:global>.password-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}.password-actions button,#setup-toggle-confirm,#passcode-toggle{font-size:12px;padding:8px 10px;min-height:36px}.modal-card label{overflow-wrap:anywhere}</style>
+
+<style is:global>
+/* Prominent support inbox and legible responsive admin review cards. */
+#panel #admin-support-section{border:1.5px solid #e4b6cf;background:#fff;color:#342034;scroll-margin-top:12px;overflow:hidden}
+#admin-support-list{display:grid;gap:9px;min-width:0}
+#admin-support-list .channel-row{background:#fff7fb;border:1px solid #eac9db;border-radius:12px;padding:10px;color:#352438;overflow-wrap:anywhere}
+#admin-support-list .channel-row strong{display:block;color:#571135;font-size:13px}
+#admin-support-list .channel-row small{color:#685565;font-size:12px}
+#admin-support-list button,#admin-support-thread-box button{min-height:40px;max-width:100%}
+#admin-support-thread-box{min-width:0;max-width:100%;margin-top:12px;border:1px solid #edcfe0;border-radius:14px;padding:12px;background:#fff}
+#admin-support-messages{max-height:360px;overflow-y:auto;overflow-wrap:anywhere}
+#admin-support-takeover{background:#a80c51;color:#fff}
+#admin-support-handoff-ai{background:#fff0f7;border:1px solid #de9dbc;color:#810a42}
+#admin-support-close-ticket{background:#fff;color:#8f1046;border:1px solid #e4b6cf}
+#ledger-admin #ledger-channel-form{border:1px solid #edd2df;background:#fff9fc;border-radius:14px;padding:14px;min-width:0}
+#ledger-admin #ledger-channel-form input[name=destination]{font-variant-numeric:tabular-nums;letter-spacing:.035em}
+#ledger-admin .channel-row{overflow-wrap:anywhere}
+.admin-summary-strip .sum-card strong{overflow-wrap:anywhere}
+@media(max-width:390px){#admin-support-section .arb-head{align-items:flex-start;flex-wrap:wrap}#admin-support-section .admin-card-actions{flex-wrap:wrap}}
+</style>

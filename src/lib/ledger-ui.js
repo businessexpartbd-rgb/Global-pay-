@@ -175,6 +175,7 @@ async function refresh(){
  if(['home','history','profile','offers','payment','recharge','send'].includes(initialMode)){switchView(initialMode);initialMode=null}
  if(initialMode==='qr'){initialMode=null;setTimeout(()=>$('open-qr').click(),0)}
  if(initialMode==='international'){initialMode=null;setTimeout(()=>$('open-international-transfer')?.click(),0)}
+ if(initialMode==='support'){initialMode=null;setTimeout(()=>$('open-wallet-support')?.click(),0)}
  if(initialMode){const selected=[...document.querySelectorAll('[data-mode]')].find(b=>b.dataset.mode===initialMode);initialMode=null;setTimeout(()=>selected?.click(),0);}
  }catch(e){if(rev!==revision)return;document.body.classList.remove('wallet-booting');if(e.code==='pin_locked')return;if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
 }
@@ -1356,11 +1357,19 @@ const supSendBtn=$('wallet-support-send');
 let activeSupportTicketId=null;
 let supCountdownTimer=null;
 let supBusy=false;
+let supPolling=false;
+let supPendingFirstResponse=false;
 const bnDigits=n=>String(n).replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]);
 
 function stopSupportCountdown(){
  if(supCountdownTimer){clearInterval(supCountdownTimer);supCountdownTimer=null;}
- if(supCountdown){supCountdown.hidden=true;supCountdown.textContent='';}
+ if(supCountdown){supCountdown.classList.remove('is-typing');supCountdown.hidden=true;supCountdown.textContent='';}
+}
+function showSupportTyping(){
+ if(!supCountdown)return;
+ supCountdown.classList.add('is-typing');
+ supCountdown.hidden=false;
+ supCountdown.textContent=t('সাপোর্ট প্রতিনিধি লিখছেন','Support agent is typing');
 }
 
 function renderSupportMessages(messages, adminActive){
@@ -1395,9 +1404,28 @@ async function loadSupportTicket(){
   const res=await api('wallet-support-list',{ticketId:activeSupportTicketId||undefined});
   activeSupportTicketId=res.activeTicket?.id||null;
   renderSupportMessages(res.messages||[],!!res.adminActive);
+  return res;
  }catch{
-  renderSupportMessages([],false);
+  if(!supBusy)renderSupportMessages([],false);
+  return null;
  }
+}
+async function pollSupportTicket(){
+ if(supPolling||supBusy||!supDialog?.open||!activeSupportTicketId||document.hidden)return;
+ supPolling=true;
+ try{
+  const res=await loadSupportTicket();
+  const messages=res?.messages||[];
+  const last=messages[messages.length-1];
+  // Resume Gemini for unanswered user messages after an admin has handed back the ticket.
+  if(last?.sender==='user'&&!res.adminActive&&res.activeTicket?.status==='open'&&!supPendingFirstResponse){
+   showSupportTyping();
+   const aiRes=await api('wallet-support-ai-reply',{ticketId:activeSupportTicketId});
+   stopSupportCountdown();
+   if(Array.isArray(aiRes.messages))renderSupportMessages(aiRes.messages,aiRes.reason==='admin_active');
+  }
+ }catch{stopSupportCountdown()}
+ finally{supPolling=false}
 }
 
 if($('open-wallet-support')){
@@ -1409,9 +1437,12 @@ if($('open-wallet-support')){
   setTimeout(()=>supInput?.focus(),50);
  };
 }
+if($('open-wallet-support-tile'))$('open-wallet-support-tile').onclick=()=>$('open-wallet-support')?.click();
 if($('wallet-support-close')){
  $('wallet-support-close').onclick=()=>{stopSupportCountdown();supDialog?.close();};
 }
+supDialog?.addEventListener('close',stopSupportCountdown);
+setInterval(()=>{void pollSupportTicket()},4000);
 if(supForm){
  supForm.onsubmit=async e=>{
   e.preventDefault();
@@ -1427,24 +1458,25 @@ if(supForm){
    supInput.value='';
    await loadSupportTicket();
    if(!sent.adminActive&&activeSupportTicketId){
-    let sec=Number(sent.countdownSeconds||5);
+    let sec=Number(sent.countdownSeconds||0);
+    supPendingFirstResponse=sec>0;
     const updateCd=()=>{
      if(!supCountdown)return;
      supCountdown.hidden=false;
      supCountdown.textContent=t('অ্যাডমিন সংযুক্ত হচ্ছেন... '+bnDigits(sec)+' সেকেন্ড','Connecting support... '+sec+'s');
     };
-    updateCd();
-    await new Promise(resolve=>{
-     supCountdownTimer=setInterval(()=>{
-      sec--;
-      if(sec<=0){clearInterval(supCountdownTimer);supCountdownTimer=null;resolve();}
-      else updateCd();
-     },1000);
-    });
-    if(supCountdown){
-     supCountdown.hidden=false;
-     supCountdown.textContent=t('সাপোর্ট প্রতিনিধি লিখছেন…','Support agent is typing…');
+    if(sec>0){
+     updateCd();
+     await new Promise(resolve=>{
+      supCountdownTimer=setInterval(()=>{
+       sec--;
+       if(sec<=0){clearInterval(supCountdownTimer);supCountdownTimer=null;resolve();}
+       else updateCd();
+      },1000);
+     });
     }
+    supPendingFirstResponse=false;
+    showSupportTyping();
     const aiRes=await api('wallet-support-ai-reply',{ticketId:activeSupportTicketId});
     stopSupportCountdown();
     if(Array.isArray(aiRes.messages)){
@@ -1458,6 +1490,7 @@ if(supForm){
     supCountdown.textContent=t('মেসেজ পাঠানো যায়নি। আবার চেষ্টা করুন।','Could not send message. Please try again.');
    }
   }finally{
+   supPendingFirstResponse=false;
    supBusy=false;
    if(supSendBtn)supSendBtn.disabled=false;
    supInput?.focus();

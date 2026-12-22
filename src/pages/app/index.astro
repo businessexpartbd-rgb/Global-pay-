@@ -106,6 +106,7 @@ const slides=[
 <div class="brand"><a class="home-customer-avatar-link" href={en?'/app/wallet/?mode=profile&lang=en':'/app/wallet/?mode=profile'} aria-label={t('আমার প্রোফাইল ও ছবি','My profile & photo')}><img id="home-customer-avatar" class={homeCustomerAvatar?undefined:"is-placeholder"} src={homeCustomerAvatar||"/images/customer-avatar.svg"} alt="" width="48" height="48"/></a>
 <div class="wallet-home-person"><h1 id="home-customer-name" title={t('অ্যাকাউন্টের নাম','Account name')}>{homeCustomerName||t('অতিথি','Guest')}</h1>
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
+<a class="home-support-launch" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/></a>
 <a class="home-search-launch" href={en?'/app/search/?lang=en':'/app/search/'} aria-label={t('সার্চ','Search')}><Icon name="search"/></a>
 <button class="wallet-company-menu" id="wallet-menu-open" aria-label={t('গ্লোবাল পে মেনু খুলুন','Open Global Pay menu')} aria-controls="wallet-side-menu" aria-expanded="false"><img src="/images/global-pay-nav.svg" loading="eager" fetchpriority="high" decoding="sync" alt="Global Pay"/><span class="wallet-menu-bars" aria-hidden="true"><b></b><b></b><b></b></span></button>
 </header>
@@ -121,6 +122,7 @@ const slides=[
  <a href="/app/wallet/?mode=external"><Icon name="walletCash"/>{t('ক্যাশ আউট','Cash out')}</a>
  <a href="/app/wallet/?mode=payment"><Icon name="walletBag"/>{t('পেমেন্ট','Payment')}</a>
  <a href="/app/banks/"><Icon name="walletAdd"/>{t('বিদেশি ব্যাংক থেকে টাকা পাঠান','International bank transfer')}</a>
+ <a href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'}><Icon name="chat"/>{t('লাইভ সাপোর্ট ও চ্যাট','Live Support & Chat')}</a>
  <a href="/app/search/"><Icon name="search"/>{t('সব সেবা খুঁজুন','Search all services')}</a>
  <a href="/app/wallet/?mode=profile"><Icon name="shield"/>{t('অ্যাকাউন্ট ও নিরাপত্তা','Account & security')}</a>
  <a href="/app/wallet/?mode=profile"><Icon name="info"/>{t('সহায়তা ও সেটিংস','Help & settings')}</a>
@@ -133,6 +135,7 @@ const slides=[
 <div class="grid">{homeGrid.map(({id,name,icon},i)=>
 <button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>
 <button id="more" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
+<a class="gp-home-live-support" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'}><Icon name="chat"/><span>{t('লাইভ সাপোর্ট','Live Support')}</span><small>{t('সরাসরি চ্যাট · Gemini ও অ্যাডমিন','Direct chat · Gemini & Admin')}</small><Icon name="right"/></a>
 </section>
 <section class="carousel gp-offer-carousel" aria-label={t('অফার ও ঘোষণা','Offers and updates')}>
 <div class="gp-offer-slider" data-offer-slider data-admin-banners={JSON.stringify(uploadedBanners.slice(0,3))}>

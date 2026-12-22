@@ -821,3 +821,12 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 .gp-offer-popup-dismiss{display:block;width:100%;margin-top:8px;background:transparent;border:0;color:#7a5c70;font-size:14px;padding:10px;cursor:pointer}
 @media(min-width:600px){.gp-offer-popup[open]{align-items:center}.gp-offer-sheet{border-radius:22px}.gp-offer-popup-img{border-radius:22px 22px 0 0}}
 @media(prefers-reduced-motion:reduce){.gp-offer-sheet{animation:none}}
+
+/* Live support entry is independent of the fixed wallet-home 4×2 service grid. */
+.home-support-launch{display:grid;place-items:center;flex:none;min-width:38px;min-height:38px;color:#fff;background:#ffffff27;border:1px solid #ffffff66;border-radius:50%;text-decoration:none}
+.home-support-launch svg{width:21px;height:21px}
+.gp-home-live-support{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;padding:10px 12px;border:1px solid #e8b6cf;border-radius:13px;background:#fff5fa;color:#8f0f4c;text-decoration:none;font-size:13px;font-weight:700;min-width:0}
+.gp-home-live-support svg{width:20px;height:20px;flex:none}
+.gp-home-live-support small{font-size:11px;color:#704458;font-weight:500;overflow-wrap:anywhere;min-width:0}
+.gp-home-live-support svg:last-child{margin-left:auto}
+@media(max-width:390px){.gp-home-live-support{gap:6px;padding:10px 8px}.gp-home-live-support small{font-size:10px}}
