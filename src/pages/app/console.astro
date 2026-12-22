@@ -32,7 +32,8 @@ Astro.response.headers.set(
 <body class="locked" data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 
 <!-- Full-screen 3D Professional Calculator Cover -->
-<div id="calc-shell" aria-label="Calculator">
+<div id="admin-loading" role="status">{t('লোড হচ্ছে…','Loading…')}</div>
+<div id="calc-shell" aria-label="Calculator" hidden>
   <div class="calc-chassis">
     <div class="calc-display" role="region" aria-live="polite">
       <div id="calc-expr" class="calc-expr">&nbsp;</div>
@@ -1213,3 +1214,5 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 @media(max-height:480px){#calc-shell{align-items:flex-start}.calc-chassis{height:auto;min-height:380px}.calc-display{min-height:76px}.calc-grid{grid-template-rows:repeat(5,40px)}}
 @media(prefers-reduced-motion:reduce){#calc-grid .k{transition:none}}
 </style>
+
+<style is:global>#admin-loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b101a;color:#f8fafc}#admin-loading[hidden]{display:none}</style>

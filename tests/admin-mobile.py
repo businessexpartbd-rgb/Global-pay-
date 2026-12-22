@@ -34,12 +34,13 @@ try:
           'team-list':{'members':[],'capacity':5}}.get(a,{})
     if a=='calc-lock':data={'ok':True}
     if a=='calc-unlock':data={'state':'unlocked','unlockUntil':int(time.time()*1000)+120000} if b.get('code')=='573921' else {'state':'none'}
-    if a=='calc-keepalive':data={'unlockUntil':int(time.time()*1000)+120000}
+    if a in ('calc-keepalive','calc-reload'):data={'unlockUntil':int(time.time()*1000)+120000}
     route.fulfill(status=200,json=data)
    page.route('**/app/control',api)
    page.route('https://challenges.cloudflare.com/**',lambda r:r.abort())
-   page.clock.install()
    page.goto(base+'/test-admin-'+lang+'.html')
+   page.locator('#calc-shell').wait_for(state='visible')
+   for digit in '573921':page.locator('[data-num="'+digit+'"]').click()
    page.locator('#panel').wait_for(state='visible')
    page.locator('#arb-list .arb-card').first.wait_for(state='visible')
    assert page.locator('#admin-support-section').is_visible()
@@ -84,6 +85,9 @@ try:
     assert page.locator('#admin-section-dialog').is_hidden(),target
    page.locator('#admin-clear-cache').click()
    page.wait_for_function("document.querySelector('#status').textContent.includes('Cache cleared') || document.querySelector('#status').textContent.includes('ক্যাশ পরিষ্কার হয়েছে')")
+   page.reload()
+   page.locator('#panel').wait_for(state='visible')
+   assert page.locator('#calc-shell').is_hidden()
    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
    page.locator('#calc-shell').wait_for(state='visible')
    assert page.locator('#panel').is_hidden()

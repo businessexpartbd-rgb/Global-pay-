@@ -120,6 +120,9 @@ const admin = "__Host-gp-console",
 async function ensureCalcLease(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_calc_lease (session_hash TEXT PRIMARY KEY, unlock_until INTEGER NOT NULL DEFAULT 0)").run();
 }
+async function ensureCalcReload(db){
+  await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_calc_reload (session_hash TEXT PRIMARY KEY, nonce_hash TEXT NOT NULL, old_until INTEGER NOT NULL, expires INTEGER NOT NULL)").run();
+}
 async function ensureAdminContacts(db){
   await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_contacts (account_id TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL)").run();
 }
@@ -128,7 +131,11 @@ async function ensureAdminInvites(db) {
 }
 async function grantCalcLease(db, sessionHash, now) {
   const unlockUntil = now + CALC_UNLOCK_MS;
-  await db.prepare("INSERT INTO gp_admin_calc_lease(session_hash,unlock_until) VALUES(?,?) ON CONFLICT(session_hash) DO UPDATE SET unlock_until=excluded.unlock_until").bind(sessionHash,unlockUntil).run();
+  await ensureCalcReload(db);
+  await db.batch([
+    db.prepare("DELETE FROM gp_admin_calc_reload WHERE session_hash=?").bind(sessionHash),
+    db.prepare("INSERT INTO gp_admin_calc_lease(session_hash,unlock_until) VALUES(?,?) ON CONFLICT(session_hash) DO UPDATE SET unlock_until=excluded.unlock_until").bind(sessionHash,unlockUntil),
+  ]);
   return unlockUntil;
 }
 
@@ -208,7 +215,7 @@ export async function POST({ request, cookies, locals }) {
     const a = b.action;
     // Additive only: existing accounts, sessions, balances and transactions are
     // not altered when the calculator lease table is created on old D1 installs.
-    if (["calc-unlock","admin-session","calc-lock","calc-keepalive","setup"].includes(a)) await ensureCalcLease(db);
+    if (["calc-unlock","admin-session","calc-lock","calc-reload","calc-keepalive","setup"].includes(a)) await ensureCalcLease(db);
     // Apply the additive team PIN column safely on existing D1 installations.
     // The SQL migration remains the canonical schema for fresh deployments.
     if (["calc-unlock","setup","owner-change-calculator-code"].includes(a)) {
@@ -492,8 +499,36 @@ export async function POST({ request, cookies, locals }) {
       return reply(200, { unlockUntil: renewed.unlock_until });
     }
     if (a === "calc-lock") {
-      await sql("DELETE FROM gp_admin_calc_lease WHERE session_hash=?",hash).run();
+      await ensureCalcReload(db);
+      const nonce=typeof b.reloadNonce==="string"?b.reloadNonce:"",old=Number(b.unlockUntil);
+      if(/^[0-9a-f-]{36}$/i.test(nonce)&&Number.isSafeInteger(old)&&old>now){
+        // A same-tab reload gets a brief, single-use handoff. An explicit lock
+        // does not. Compare the old lease to avoid a late exit locking a new one.
+        await db.batch([
+          sql("INSERT INTO gp_admin_calc_reload(session_hash,nonce_hash,old_until,expires) SELECT session_hash,?,?,? FROM gp_admin_calc_lease WHERE session_hash=? AND unlock_until=? AND unlock_until>? ON CONFLICT(session_hash) DO UPDATE SET nonce_hash=excluded.nonce_hash,old_until=excluded.old_until,expires=excluded.expires",await digest(nonce),old,now+20000,hash,old,now),
+          sql("DELETE FROM gp_admin_calc_lease WHERE session_hash=? AND unlock_until=?",hash,old),
+        ]);
+      }else{
+        await db.batch([sql("DELETE FROM gp_admin_calc_reload WHERE session_hash=?",hash),sql("DELETE FROM gp_admin_calc_lease WHERE session_hash=?",hash)]);
+      }
       return reply(200,{ok:true});
+    }
+    if(a==="calc-reload"){
+      await ensureCalcReload(db);
+      const nonce=typeof b.reloadNonce==="string"?b.reloadNonce:"",old=Number(b.unlockUntil);
+      if(!/^[0-9a-f-]{36}$/i.test(nonce)||!Number.isSafeInteger(old))return reply(400);
+      const proof=await digest(nonce),until=now+CALC_UNLOCK_MS;
+      // If the exit request is still in transit, renew only the exact live
+      // lease. A late exit carries the old timestamp and cannot revoke it.
+      const live=await sql("UPDATE gp_admin_calc_lease SET unlock_until=? WHERE session_hash=? AND unlock_until=? AND unlock_until>? RETURNING unlock_until",until,hash,old,now).first();
+      if(live)return reply(200,{unlockUntil:live.unlock_until});
+      // A completed exit can be resumed only with its unexpired, one-use proof.
+      // The INSERT and proof deletion are atomic; a different session cannot use it.
+      const [grant]=await db.batch([
+        sql("INSERT INTO gp_admin_calc_lease(session_hash,unlock_until) SELECT session_hash,? FROM gp_admin_calc_reload WHERE session_hash=? AND nonce_hash=? AND old_until=? AND expires>? ON CONFLICT(session_hash) DO NOTHING",until,hash,proof,old,now),
+        sql("DELETE FROM gp_admin_calc_reload WHERE session_hash=? AND nonce_hash=? AND old_until=?",hash,proof,old),
+      ]);
+      return grant.meta.changes===1?reply(200,{unlockUntil:until}):reply(423,{code:"calculator_locked"});
     }
 
     // A calculator cover is also enforced by the server. Background push

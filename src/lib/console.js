@@ -572,7 +572,27 @@ $("admin-invite-form").onsubmit=async e=>{
 };
 
 /* ====== Panel Visibility (Cover vs Logout) ====== */
-const exitLockKey="gp-admin-exit-lock";
+const exitLockKey="gp-admin-exit-lock",reloadProofKey="gp-admin-reload-proof";
+function secureRequestId(){
+ if(typeof crypto.randomUUID==="function")return crypto.randomUUID();
+ // Android WebViews predating randomUUID can still use secure Web Crypto.
+ const b=crypto.getRandomValues(new Uint8Array(16));
+ b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+ const h=Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
+ return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+}
+function saveReloadProof(value){try{sessionStorage.setItem(reloadProofKey,JSON.stringify(value));}catch{}}
+function consumeReloadProof(){
+ try{
+  const raw=sessionStorage.getItem(reloadProofKey);sessionStorage.removeItem(reloadProofKey);
+  const nav=performance.getEntriesByType?.("navigation")?.[0];
+  const reload=nav?.type==="reload"||(!nav&&performance.navigation?.type===1);
+  if(!reload||!raw)return null;
+  const proof=JSON.parse(raw);return Date.now()-proof.created<20000?proof:null;
+ }catch{return null}
+}
+function hideLoading(){const loading=$("admin-loading");if(loading)loading.hidden=true;}
+
 function isExitLocked(){try{return sessionStorage.getItem(exitLockKey)==="1"}catch{return false}}
 function setExitLocked(on){try{if(on)sessionStorage.setItem(exitLockKey,"1");else sessionStorage.removeItem(exitLockKey)}catch{}}
 let calcUnlockDeadline=0;
@@ -585,6 +605,7 @@ function scheduleCalculatorLock(until){
  calcUnlockDeadline=Number(until)||0;
  const remaining=calcUnlockDeadline-Date.now();
  if(remaining<=0){coverToCalculator();return false;}
+ saveReloadProof({nonce:secureRequestId(),unlockUntil:calcUnlockDeadline,created:Date.now()});
  calcUnlockTimeout=setTimeout(()=>{
   if(Date.now()>=calcUnlockDeadline)coverToCalculator();
   else scheduleCalculatorLock(calcUnlockDeadline);
@@ -596,6 +617,7 @@ function checkCalculatorLease(){
  return active;
 }
 async function unlockPanel(until) {
+  hideLoading();
   // Only the authenticated server can grant or renew the short lease.
   if(!scheduleCalculatorLock(until))return;
   setExitLocked(false);
@@ -616,6 +638,7 @@ async function unlockPanel(until) {
 }
 
 function coverToCalculator() {
+  hideLoading();
   uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
   closeAdminPopup();
@@ -631,6 +654,7 @@ function coverToCalculator() {
 }
 
 function lock() {
+  hideLoading();
   authenticatedSession=false;
   uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
@@ -654,7 +678,7 @@ function lock() {
 
 $("lock-btn").onclick = async()=>{
  const button=$("lock-btn");button.disabled=true;
- try{await api("calc-lock");coverToCalculator();}
+ try{try{sessionStorage.removeItem(reloadProofKey)}catch{}await api("calc-lock");coverToCalculator();}
  catch{message(t("লক করতে সংযোগ প্রয়োজন। আবার চেষ্টা করুন।","A connection is required to lock. Please retry."));}
  finally{button.disabled=false;}
 };
@@ -1010,16 +1034,25 @@ $("change-email-form").onsubmit = async (e) => {
 // Never clear a valid session merely because the app was minimized or closed.
 (async()=>{
  try{
-  // The server validates the HttpOnly session cookie; never cache credentials locally.
+  // A normal launch still needs a saved valid session plus a private PIN.
+  // A same-tab reload may exchange only its short-lived, single-use exit proof.
+  const proof=consumeReloadProof();
   const session=await api("admin-session");
   authenticatedSession=!!session.authenticated;
-  // Keep the same server-issued deadline across refresh; never reset its clock.
-  if(!isExitLocked()&&Number(session.unlockUntil)>Date.now())await unlockPanel(session.unlockUntil);
-  else coverToCalculator();
+  if(proof&&authenticatedSession){
+   try{
+    const restored=await api("calc-reload",{reloadNonce:proof.nonce,unlockUntil:proof.unlockUntil});
+    await unlockPanel(restored.unlockUntil);
+    return;
+   }catch{}
+  }
+  // New launches always present the personal PIN cover, even if an earlier
+  // page failed to deliver its exit request.
+  coverToCalculator();
  }catch(e){
   // Offline/network errors must not revoke the stored session or expose admin data.
-  if(e?.status===401){authenticatedSession=false;openPasscodeModal();}
-  else if(e?.status!==403)message(t("সংযোগ ফিরলে অ্যাডমিন সেশন পুনরায় যাচাই হবে।","Admin session will be checked when connection returns."));
+  if(e?.status===401){coverToCalculator();authenticatedSession=false;openPasscodeModal();}
+  else{coverToCalculator();if(e?.status!==403)message(t("সংযোগ ফিরলে অ্যাডমিন সেশন পুনরায় যাচাই হবে।","Admin session will be checked when connection returns."));}
  }
 })();
 
@@ -1118,7 +1151,7 @@ $("manual-credit-form").onsubmit=async e=>{
  const btn=f.querySelector('button[type="submit"]');if(btn.disabled)return;
  const payload={uid:f.elements.uid.value.trim(),amount,note:f.elements.note.value};
  const value=JSON.stringify(payload);
- if(value!==pendingCreditValue){pendingCreditValue=value;pendingCreditNonce=crypto.randomUUID();}
+ if(value!==pendingCreditValue){pendingCreditValue=value;pendingCreditNonce=secureRequestId();}
  btn.disabled=true;
  try{await api("ledger-manual-create",{...payload,nonce:pendingCreditNonce});pendingCreditNonce=pendingCreditValue=null;f.reset();manualStatus.textContent=t("পেন্ডিং ক্রেডিট তৈরি হয়েছে।","Pending credit created.");await refreshManual()}catch{manualStatus.textContent=t("ফল নিশ্চিত নয়। পুনরায় চেষ্টা করলে একই অনুরোধ যাচাই হবে।","Outcome unconfirmed. A retry checks the same request.")}finally{btn.disabled=false;}
 };
@@ -1258,10 +1291,12 @@ function relockForReentry(){
  // Fetch keepalive preserves same-origin credentials and the anti-CSRF header.
  // Lock the screen locally even if the browser cannot deliver the request;
  // the server lease expires without an active foreground heartbeat.
+ const reloadNonce=secureRequestId(),old=calcUnlockDeadline;
+ saveReloadProof({nonce:reloadNonce,unlockUntil:old,created:Date.now()});
  void fetch("/app/control",{
   method:"POST",credentials:"same-origin",cache:"no-store",keepalive:true,
   headers:{"Content-Type":"application/json","X-GP":"1"},
-  body:JSON.stringify({action:"calc-lock"})
+  body:JSON.stringify({action:"calc-lock",reloadNonce,unlockUntil:old})
  }).catch(()=>{});
  coverToCalculator();
 }
