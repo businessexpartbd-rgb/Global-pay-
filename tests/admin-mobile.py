@@ -68,7 +68,11 @@ try:
     for link in links.all():
      box=link.bounding_box()
      assert box and box['x']>=0 and box['x']+box['width']<=width+1,(lang,width)
-    if width<=390:assert links.nth(0).bounding_box()['y']==links.nth(1).bounding_box()['y'] and links.nth(2).bounding_box()['y']>links.nth(0).bounding_box()['y']
+    if width<=390:
+     # Layout coordinates exclude the intentional 1px hover/focus transform.
+     # Snapshot all three in one browser evaluation to avoid font/reflow races.
+     positions=links.evaluate_all("els=>els.slice(0,3).map(e=>({top:e.offsetTop,left:e.offsetLeft}))")
+     assert positions[0]['top']==positions[1]['top'] and positions[1]['left']>positions[0]['left'] and positions[2]['top']>positions[0]['top'],(lang,width,positions)
    page.locator('[data-arb-tab="all"]').click()
    page.locator('#arb-list img[src="/images/nagad.png"]').wait_for()
    page.locator('#arb-provider').select_option('bkash')
