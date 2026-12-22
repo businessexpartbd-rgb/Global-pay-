@@ -106,9 +106,16 @@ try:
    for width,height in ((320,568),(360,640),(390,844),(844,390),(768,1024)):
     page.set_viewport_size({'width':width,'height':height})
     assert page.locator('#calc-grid button').count()==25
+    shell=page.locator('#calc-shell').bounding_box()
+    chassis=page.locator('.calc-chassis').bounding_box()
+    assert shell and chassis and abs(chassis['y']-shell['y'])<=1,(width,height,chassis,shell)
+    assert abs(chassis['height']-shell['height'])<=1,(width,height,chassis,shell)
+    if width<=800:assert abs(chassis['width']-width)<=1,(width,height,chassis)
+    assert page.locator('#calc-grid .k').first.evaluate("el=>getComputedStyle(el).boxShadow")!='none'
+    assert page.locator('#calc-grid .k').first.evaluate("el=>getComputedStyle(el).backgroundImage").startswith('linear-gradient')
     for key in page.locator('#calc-grid button').all():
      box=key.bounding_box()
-     assert box and box['x']>=0 and box['x']+box['width']<=width+1 and box['width']>=36,(width,height,box)
+     assert box and box['x']>=0 and box['x']+box['width']<=width+1 and box['width']>=36 and box['y']>=0 and box['y']+box['height']<=height-1,(width,height,box)
    page.set_viewport_size({'width':360,'height':780})
    if os.getenv('GP_CALC_SHOT') and lang=='bn':page.screenshot(path=os.getenv('GP_CALC_SHOT'))
    for digit in '573921':page.locator('[data-num="'+digit+'"]').click()
