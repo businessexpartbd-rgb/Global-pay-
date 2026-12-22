@@ -67,15 +67,17 @@ const secMessage = (text) => {
   if (el) el.textContent = text;
 };
 
-async function api(action, data = {}) {
+async function api(action, data = {}, timeoutMs=0) {
   const requestVersion = version;
+  const controller=timeoutMs?new AbortController():null;const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
   const r = await fetch("/app/control", {
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-GP": "1" },
     body: JSON.stringify({ ...data, action }),
-  });
+    ...(controller?{signal:controller.signal}:{}),
+  }).finally(()=>{if(timer!==null)clearTimeout(timer)});
   if (!r.ok) {
     let payload = {};
     try {
@@ -123,6 +125,7 @@ function node(tag, text, className) {
 /* ====== 3D Professional Working Calculator ====== */
 const calcExprEl = $("calc-expr");
 const calcValEl = $("calc-val");
+let calcStack=[];
 let calcCur = "0",
   calcStored = null,
   calcOp = null,
@@ -152,6 +155,7 @@ function calcReset() {
   clearTimeout(calcAutoTimer);
   calcCur = "0";
   calcStored = null;
+  calcStack=[];
   calcOp = null;
   calcFresh = false;
   calcEvaluated = false;
@@ -187,7 +191,7 @@ function inputDigit(d) {
   renderCalc();
   // The primary calculator shortcut only opens the existing server-validated
   // login gate. A saved session still requires the account's own PIN.
-  if (!active && !calcOp && calcStored === null && !calcChecking) {
+  if (!active && !calcOp && calcStored === null && !calcStack.length && !calcChecking) {
     if (/^[0-9]{6}$/.test(calcCur)) void handleEquals();
     else if (calcCur === "12345" && !authenticatedSession) {
       // A brief grace period permits personal six-digit PINs beginning with 12345.
@@ -227,6 +231,7 @@ async function handleEquals() {
     return;
   }
   // Secret code check when user enters a raw number (min 5 digits) with no operator and presses =
+  if (calcStack.length){while(calcStack.length&&calcCur!=="Error")handleAction("close");}
   if (calcOp === null && calcStored === null && !calcEvaluated) {
     const candidate = calcCur;
     if (/^[0-9]{5,18}$/.test(candidate) && !calcChecking) {
@@ -272,6 +277,26 @@ async function handleEquals() {
 }
 
 function handleAction(act) {
+  clearTimeout(calcAutoTimer);
+  if(act==="open"){
+    if(calcStack.length>=12||(!calcOp&&!calcFresh&&calcCur!=="0"))return;
+    calcStack.push({stored:calcStored,op:calcOp});
+    calcCur="0";calcStored=null;calcOp=null;calcFresh=false;calcEvaluated=false;
+    renderCalc("(");return;
+  }
+  if(act==="close"){
+    if(!calcStack.length)return;
+    let inner=calcOp&&calcStored!==null?compute(calcStored,parseFloat(calcCur),calcOp):calcCur;
+    const frame=calcStack.pop();calcStored=frame.stored;calcOp=frame.op;calcCur=inner;calcFresh=false;calcEvaluated=true;
+    renderCalc(")");return;
+  }
+  if(["sin","cos","tan","log","sqrt"].includes(act)){
+    const n=Number(calcCur),deg=n*Math.PI/180;
+    const value=act==="sin"?Math.sin(deg):act==="cos"?Math.cos(deg):act==="tan"?Math.tan(deg):act==="log"?Math.log10(n):Math.sqrt(n);
+    const previous=calcCur;
+    calcCur=Number.isFinite(value)?String(Number(value.toPrecision(12))):"Error";calcFresh=false;calcEvaluated=true;
+    renderCalc(act.toUpperCase()+"("+previous+")");return;
+  }
   if (act === "ac") {
     calcReset();
   } else if (act === "bksp") {
@@ -296,6 +321,7 @@ function handleAction(act) {
   }
 }
 
+$("calc-clear").onclick=()=>handleAction("ac");
 $("calc-grid").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
@@ -1037,11 +1063,11 @@ $("change-email-form").onsubmit = async (e) => {
   // A normal launch still needs a saved valid session plus a private PIN.
   // A same-tab reload may exchange only its short-lived, single-use exit proof.
   const proof=consumeReloadProof();
-  const session=await api("admin-session");
+  const session=await api("admin-session",{},10000);
   authenticatedSession=!!session.authenticated;
   if(proof&&authenticatedSession){
    try{
-    const restored=await api("calc-reload",{reloadNonce:proof.nonce,unlockUntil:proof.unlockUntil});
+    const restored=await api("calc-reload",{reloadNonce:proof.nonce,unlockUntil:proof.unlockUntil},10000);
     await unlockPanel(restored.unlockUntil);
     return;
    }catch{}
@@ -1074,6 +1100,23 @@ async function refreshManual(){
 }
 // Read-only paginated UID list. A selected ID fills the existing balance
 // verification form; it does not create credits or post a ledger operation.
+async function copyUserText(value){
+ if(!value)return;
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);return true}}catch{}
+ const input=document.createElement("textarea");input.value=value;input.style.cssText="position:fixed;opacity:0;top:0;left:0";
+ const container=$("admin-section-dialog")?.open?$("admin-section-dialog"):document.body;
+ container.append(input);input.select();
+ let copied=false;try{copied=document.execCommand("copy")}catch{}finally{input.remove();}
+ return copied;
+}
+function copyCode(value,label){
+ const wrap=node("div",undefined,"code-copy"),code=node("code",value||"—");
+ wrap.append(code);
+ if(value){const b=node("button",t("কপি","Copy"));b.type="button";b.setAttribute("aria-label",label);
+  b.onclick=async()=>{const ok=await copyUserText(value);$("user-directory-status").textContent=ok?t("কপি হয়েছে।","Copied."):t("কপি হয়নি; কোডটি নির্বাচন করে কপি করুন।","Clipboard unavailable; select the code to copy.");};
+  wrap.append(b);
+ }return wrap;
+}
 let uidPage=[""],uidNext=null,uidRevision=0;
 async function refreshUserDirectory(reset=false){
  if(!active)return;
@@ -1085,14 +1128,19 @@ async function refreshUserDirectory(reset=false){
   if(!active||r!==uidRevision)return;
   host.replaceChildren();
   for(const u of data.users||[]){
-   const row=node("tr"),id=node("td"),contact=node("td"),ref=node("td",u.referral||"—"),action=node("td");
-   id.append(node("strong",u.name||"—"),node("p",u.uid));
+   const row=node("tr"),id=node("td"),contact=node("td"),ref=node("td"),action=node("td");
+   id.append(node("strong",u.name||"—"),copyCode(u.support_code,t("ইউজার কোড কপি","Copy user code")),copyCode(u.uid,t("ইউজার আইডি কপি","Copy wallet ID")));
    contact.append(node("p",u.phone||"—"),node("p",u.email||"—"));
-   const verify=node("button",t("ক্রেডিট যাচাই","Review credit")),historyBtn=node("button",t("হিস্ট্রি","History"));
-   verify.type=historyBtn.type="button";
+   ref.append(copyCode(u.referral,t("রেফারেল কোড কপি","Copy referral code")));
+   const verify=node("button",t("ক্রেডিট যাচাই","Review credit")),historyBtn=node("button",t("হিস্ট্রি","History")),balanceBtn=node("button",t("ব্যালেন্স","Balance"));
+   verify.type=historyBtn.type=balanceBtn.type="button";
+   balanceBtn.onclick=async()=>{
+    try{const data=await api("ledger-manual-balance",{uid:u.uid});if(active&&$("user-directory-admin").isConnected) $("user-directory-status").textContent=(data.name||u.uid)+" · "+taka(data.balance);}
+    catch{$("user-directory-status").textContent=t("ব্যালেন্স পাওয়া যায়নি।","Balance unavailable.")}
+   };
    verify.onclick=()=>{openAdminPopup("manual-credit-admin",t("ওয়ালেট ক্রেডিট","Wallet credits"));const form=$("manual-balance-check-form");form.elements.uid.value=u.uid;form.elements.uid.focus();};
    historyBtn.onclick=()=>{$("user-history-uid").value=u.uid;$("user-history-filter").value="";openAdminPopup("user-history-admin",t("লেনদেন হিস্ট্রি","Transaction history"));};
-   action.append(historyBtn,verify);row.append(id,contact,ref,action);host.append(row);
+   action.append(historyBtn,balanceBtn,verify);row.append(id,contact,ref,action);host.append(row);
   }
   uidNext=data.next||null;
   $("user-directory-prev").disabled=uidPage.length===1;
@@ -1132,7 +1180,7 @@ $("user-history-next").onclick=()=>{if(historyNext){historyPage.push(historyNext
 $("credit-note-template").onchange=e=>{
  const v=e.currentTarget.value,note=$("manual-credit-form").elements.note;
  if(v==="adjustment")note.value=t("ব্যালেন্স সমন্বয়ের অনুরোধ যাচাইাধীন।","Balance adjustment request is under review.");
- if(v==="welcome")note.value=t("স্বাগত ক্রেডিটের অনুরোধ যাচাইাধীন।","Welcome credit request is under review.");
+ if(v==="welcome")note.value=t("আসসালামু আলাইকুম স্যার। আপনার স্বাগত ক্রেডিটের অনুরোধ যাচাইাধীন।","Assalamu alaikum. Your welcome credit request is under review.");
 };
 $("manual-balance-check-form").onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget,output=$("manual-balance-result"),uid=f.elements.uid.value.trim();

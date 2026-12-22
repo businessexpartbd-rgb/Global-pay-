@@ -25,6 +25,7 @@ try:
      'wallet-customization':{'display':display or None},
      'wallet-banners':{'banners':[{'slot':i,'title':f'Banner {i}','image':RASTER} for i in range(1,11)]},
      'wallet-history':{'rows':[],'total':0,'completed':0,'next':None},
+     'wallet-manual-history':{'credits':[],'messages':[{'message':'Fixture: approved credit record','created':1760000000000}]},
      'wallet-recipient':{'recipient':{'id':OTHER,'name':'Verified recipient','phoneVerified':True}},
     }.get(a,{})
     if a=='wallet-display-save':
@@ -155,6 +156,12 @@ try:
    assert p.locator('#qr-mine-panel').is_visible() and not sent
    p.locator('#qr-close').click()
    p.locator('#qr-dialog').wait_for(state='hidden')
+   p.locator('[data-view="offers"]').click()
+   p.locator('#manual-wallet-message-open').click()
+   p.locator('#manual-wallet-messages').wait_for(state='visible')
+   assert 'Fixture: approved credit record' in p.locator('#manual-wallet-message-list').inner_text()
+   p.locator('#manual-wallet-message-close').click()
+   assert p.locator('#manual-wallet-messages').is_hidden()
    for width in (320,390,768,1280):
     p.set_viewport_size({'width':width,'height':800})
     assert p.evaluate('document.documentElement.scrollWidth')==width, (lang,width)

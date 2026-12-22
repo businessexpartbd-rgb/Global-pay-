@@ -32,37 +32,39 @@ Astro.response.headers.set(
 <body class="locked" data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 
 <!-- Full-screen 3D Professional Calculator Cover -->
-<div id="admin-loading" role="status">{t('লোড হচ্ছে…','Loading…')}</div>
+<div id="admin-loading" aria-hidden="true"></div>
 <div id="calc-shell" aria-label="Calculator" hidden>
   <div class="calc-chassis">
     <div class="calc-display" role="region" aria-live="polite">
+      <div class="calc-toolbar"><small>DEG</small><button type="button" id="calc-clear" aria-label="All clear">AC</button></div>
       <div id="calc-expr" class="calc-expr">&nbsp;</div>
       <div id="calc-val" class="calc-val">0</div>
     </div>
     <div class="calc-grid" id="calc-grid">
-      <button type="button" class="k k-fn k-ac" data-act="ac">AC</button>
-      <button type="button" class="k k-fn" data-act="bksp" aria-label="Backspace">⌫</button>
+      <button type="button" class="k k-fn" data-act="sin">SIN</button>
+      <button type="button" class="k k-fn" data-act="cos">COS</button>
+      <button type="button" class="k k-fn" data-act="tan">TAN</button>
+      <button type="button" class="k k-fn" data-act="log">LOG</button>
+      <button type="button" class="k k-fn" data-act="open">(</button>
+      <button type="button" class="k k-fn" data-act="close">)</button>
+      <button type="button" class="k k-fn" data-act="sqrt">√</button>
       <button type="button" class="k k-fn" data-act="pct">%</button>
-      <button type="button" class="k k-op" data-op="/">÷</button>
-
-      <button type="button" class="k" data-num="7">7</button>
-      <button type="button" class="k" data-num="8">8</button>
-      <button type="button" class="k" data-num="9">9</button>
-      <button type="button" class="k k-op" data-op="*">×</button>
-
-      <button type="button" class="k" data-num="4">4</button>
-      <button type="button" class="k" data-num="5">5</button>
-      <button type="button" class="k" data-num="6">6</button>
-      <button type="button" class="k k-op" data-op="-">−</button>
-
       <button type="button" class="k" data-num="1">1</button>
       <button type="button" class="k" data-num="2">2</button>
       <button type="button" class="k" data-num="3">3</button>
-      <button type="button" class="k k-op" data-op="+">+</button>
-
-      <button type="button" class="k k-fn" data-act="sign">±</button>
+      <button type="button" class="k k-op" data-op="*">×</button>
+      <button type="button" class="k" data-num="4">4</button>
+      <button type="button" class="k" data-num="5">5</button>
+      <button type="button" class="k" data-num="6">6</button>
+      <button type="button" class="k k-op" data-op="/">÷</button>
+      <button type="button" class="k" data-num="7">7</button>
+      <button type="button" class="k" data-num="8">8</button>
+      <button type="button" class="k" data-num="9">9</button>
+      <button type="button" class="k k-op" data-op="-">−</button>
       <button type="button" class="k" data-num="0">0</button>
       <button type="button" class="k" data-num=".">.</button>
+      <button type="button" class="k k-delete" data-act="bksp" aria-label="Backspace">⌫</button>
+      <button type="button" class="k k-op" data-op="+">+</button>
       <button type="button" class="k k-eq" data-act="eq">=</button>
     </div>
   </div>
@@ -272,7 +274,7 @@ Astro.response.headers.set(
         <h3>{t('ইউজার ID তালিকা','User ID directory')}</h3>
         <form id="user-directory-search"><label>{t('আইডি খুঁজুন','Search by ID')}<input type="search" id="user-directory-query" autocomplete="off" maxlength="36"/></label><button type="submit">{t('খুঁজুন','Search')}</button></form>
         <p id="user-directory-status" role="status"></p>
-        <div class="user-directory-table"><table><thead><tr><th scope="col">{t('ইউজার ID ও নাম','User ID and name')}</th><th scope="col">{t('মোবাইল / ইমেইল','Mobile / email')}</th><th scope="col">{t('রেফারেল','Referral')}</th><th scope="col">{t('যাচাই','Verify')}</th></tr></thead><tbody id="user-directory-rows"></tbody></table></div>
+        <div class="user-directory-table"><table><thead><tr><th scope="col">{t('ইউজার কোড / নাম','User code / name')}</th><th scope="col">{t('মোবাইল / ইমেইল','Mobile / email')}</th><th scope="col">{t('রেফারেল কোড','Referral code')}</th><th scope="col">{t('যাচাই','Verify')}</th></tr></thead><tbody id="user-directory-rows"></tbody></table></div>
         <div class="user-directory-pagination"><button type="button" id="user-directory-prev" disabled>{t('আগের পেজ','Previous')}</button><button type="button" id="user-directory-next" disabled>{t('পরের পেজ','Next')}</button></div>
       </div>
     </section>
@@ -1216,3 +1218,27 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 </style>
 
 <style is:global>#admin-loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b101a;color:#f8fafc}#admin-loading[hidden]{display:none}</style>
+
+<style is:global>
+/* Reference-matched graphite scientific calculator. */
+#calc-shell{background:#e7e8eb;display:flex;align-items:center;justify-content:center}
+#calc-shell[hidden]{display:none}
+.calc-chassis{background:#454648;border:1px solid #3a3b3d;border-radius:25px;max-width:410px;height:min(100%,720px);padding:18px;gap:16px;box-shadow:0 18px 36px #2224}
+.calc-display{position:relative;flex:0 0 25%;min-height:108px;border:none;border-radius:16px;background:#f7f7f7;box-shadow:inset 0 1px 4px #0001;padding:14px;justify-content:flex-end;color:#2e3033}
+.calc-toolbar{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#626468}
+.calc-toolbar small{font-size:10px;letter-spacing:.08em;font-weight:700}
+#calc-clear{border:0;border-radius:8px;background:#e5e5e7;color:#404246;min-width:40px;min-height:27px;font-weight:700;font-size:12px}
+.calc-expr{color:#686b70;font-size:15px}
+.calc-val{color:#2d3034;font-size:clamp(35px,9vw,50px);font-weight:650;text-shadow:none}
+.calc-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:.70fr .70fr repeat(4,1fr) .8fr;gap:10px}
+#calc-grid .k{background:#12c6a3;color:#fff;border:0;border-radius:17px;box-shadow:0 2px 0 #0002;font-size:clamp(20px,5vw,27px)}
+#calc-grid .k-fn{background:#56575a;color:#f4f4f4;border-radius:18px;font-size:clamp(14px,3.6vw,18px)}
+#calc-grid .k-op{background:#56575a;color:#fff;border-radius:18px}
+#calc-grid .k-delete{background:#f7aa30;color:#fff}
+#calc-grid .k-eq{grid-column:1/-1;background:#6443ef;color:white;border-radius:14px;font-size:30px}
+#calc-grid .k:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#admin-loading{background:#fff6fa}
+.code-copy{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:5px 0}.code-copy code{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.code-copy button{min-height:32px!important;width:auto!important;padding:4px 8px!important}
+@media(max-width:480px){.calc-chassis{padding:12px;gap:11px}.calc-grid{gap:8px}}
+@media(max-height:500px){.calc-chassis{min-height:470px;height:auto}.calc-grid{grid-template-rows:30px 30px repeat(4,40px) 38px}}
+</style>

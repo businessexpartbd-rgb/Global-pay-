@@ -116,6 +116,7 @@ function showPinLock(info={}){
  for(const inp of $('pin-upgrade-fields').querySelectorAll('input')){inp.required=needsUpgrade;inp.disabled=!needsUpgrade}
  $('pin-lock-error').textContent='';
  $('pin-unlock-form').reset();
+ closeWalletNotice();
  $('auth').hidden=true;$('wallet-panel').hidden=true;
  document.body.classList.remove('wallet-booting','wallet-signed-out');
  overlay.hidden=false;
@@ -475,6 +476,7 @@ function renderIdentity(){
  }
 }
 function clearDashboard(){
+ closeWalletNotice();
  closeQR();verifiedRecipient=null;$('order-receipt').hidden=true;$('receipt-text').textContent='';$('order').reset();
  concealBalance();document.body.classList.remove('wallet-signed-in');delete document.body.dataset.walletTheme;
  custom=identity=null;renderIdentity();banners=[];renderBanner();$('profile-edit-form').reset();historyRev++;historyCursor=null;historyLoading=false;$('history-count').textContent='';$('completed-count').textContent='—';
@@ -766,14 +768,24 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)scanner.sto
 window.addEventListener('pagehide',()=>{concealBalance();scanner.stop()});
 refresh();
 
+function closeWalletNotice(){const d=$('manual-wallet-messages');if(d?.open)d.close();$('manual-wallet-message-list')?.replaceChildren();if($('manual-wallet-message-count'))$('manual-wallet-message-count').textContent='';}
 async function loadManualMessages(){
- const panel=$('manual-wallet-messages'),list=$('manual-wallet-message-list');if(!panel||!list)return;
- try{const data=await api('wallet-manual-history');list.replaceChildren();
-  for(const r of data.credits){const p=document.createElement('p');p.textContent=(r.status==='pending'?t('যাচাইয়ের অপেক্ষায়','Pending'):r.status==='approved'?t('ক্রেডিট অনুমোদিত','Credit approved'):t('ক্রেডিট বাতিল','Credit rejected'))+' · ৳'+(r.amount/100).toFixed(2)+' · '+r.note;list.append(p)}
-  for(const m of data.messages){const p=document.createElement('p');p.textContent=m.message;list.append(p)}
-  panel.hidden=!list.childElementCount;
+ const panel=$('manual-wallet-messages'),list=$('manual-wallet-message-list'),uid=state?.id;
+ if(!panel||!list||!uid||pinLocked)return;
+ try{const data=await api('wallet-manual-history');if(state?.id!==uid||pinLocked)return;list.replaceChildren();
+  for(const r of data.credits||[]){const p=document.createElement('p');p.textContent=(r.status==='pending'?t('যাচাইয়ের অপেক্ষায়','Pending'):r.status==='approved'?t('ক্রেডিট অনুমোদিত','Credit approved'):t('ক্রেডিট বাতিল','Credit rejected'))+' · ৳'+(r.amount/100).toFixed(2)+' · '+r.note;list.append(p)}
+  for(const m of data.messages||[]){const p=document.createElement('p');p.textContent=m.message;list.append(p)}
+  const count=list.childElementCount; $('manual-wallet-message-count').textContent=count?String(count):"";
+  if(!count){const p=document.createElement('p');p.textContent=t('এখনো কোনো নোটিফিকেশন নেই।','No notifications yet.');list.append(p)}
  }catch{/* Do not interrupt wallet operation if optional notices are unavailable. */}
 }
+$('manual-wallet-message-open')?.addEventListener('click',()=>{
+ if(!state||pinLocked)return;
+ const panel=$('manual-wallet-messages');if(!panel.open)panel.showModal();void loadManualMessages();
+});
+$('manual-wallet-message-close')?.addEventListener('click',()=> $('manual-wallet-messages')?.close());
+window.addEventListener('pagehide',()=>{const d=$('manual-wallet-messages');if(d?.open)d.close();$('manual-wallet-message-list')?.replaceChildren();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){const d=$('manual-wallet-messages');if(d?.open)d.close();}});
 
 const billSection=$('bill-pay-section'),billStatus=$('bill-pay-status');
 let billCatalog=null,billNonce=null;

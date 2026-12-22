@@ -122,12 +122,16 @@ await call('ledger-manual-users',{query:'%'},owner,400);
 const directory=await call('ledger-manual-users',{},owner);
 assert(directory.users.some(row=>row.uid===a.id));
 assert(directory.users.some(row=>row.uid===b.id));
-assert(directory.users.every(row=>Object.keys(row).sort().join(',')==='created,email,name,phone,referral,uid'));
+assert(directory.users.every(row=>Object.keys(row).sort().join(',')==='created,email,name,phone,referral,support_code,uid'));
 const exact=await call('ledger-manual-users',{query:a.id},owner);
 assert.deepEqual(exact.users.map(row=>row.uid),[a.id]);
 assert.equal(exact.next,null);
 assert.equal(exact.users[0].phone,'••••0011');
 assert.equal(exact.users[0].name,'Test One');
+assert.match(exact.users[0].support_code,/^[0-9]{8}$/);
+assert.notEqual(directory.users.find(x=>x.uid===a.id).support_code,directory.users.find(x=>x.uid===b.id).support_code);
+const bySupport=await call('ledger-manual-users',{query:exact.users[0].support_code},owner);
+assert(bySupport.users.some(x=>x.uid===a.id&&x.support_code===exact.users[0].support_code));
 await call('ledger-user-history',{uid:a.id},aa,401);
 
 const homeURL=base+'/app/?lang=en';

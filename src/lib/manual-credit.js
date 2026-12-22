@@ -12,16 +12,30 @@ export async function manualCustomer({b,sql,uid,reply}){
  ]);
  return reply(200,{credits:credits.results,messages:messages.results});
 }
-export async function manualAdmin({b,sql,now,reply,hash,limited}){
+export async function manualAdmin({b,sql,db,now,reply,hash,limited}){
  if(await limited('manual-credit:'+hash,30,60000))return reply(429);
  const a=b.action;
  // Read-only directory from canonical records. Contact values are masked
  // in this shared administrative view; no passwords, OTPs or balance mutations.
  if(a==='ledger-manual-users'){
+  // Support codes are separate from login credentials and referral links.
+  await sql("CREATE TABLE IF NOT EXISTS gp_wallet_support_codes (uid TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE CHECK(length(code)=8), created INTEGER NOT NULL)").run();
   const query=clean(b.query).toLowerCase(),after=clean(b.after).toLowerCase();
   if(!/^[a-f0-9-]{0,36}$/.test(query)|| (after&&!/^[a-f0-9-]{36}$/.test(after)))return reply(400);
-  const rows=(await sql(`SELECT u.id AS uid,u.created,coalesce(d.display_name,p.name,'') AS name,CASE WHEN p.phone IS NULL THEN '' ELSE '••••'||substr(p.phone,-4) END AS phone,CASE WHEN e.email IS NULL THEN '' ELSE substr(e.email,1,1)||'•••'||substr(e.email,instr(e.email,'@')) END AS email,coalesce(r.code,'') AS referral FROM gp_wallet_users u LEFT JOIN gp_wallet_profiles p ON p.uid=u.id LEFT JOIN gp_wallet_display d ON d.uid=u.id LEFT JOIN gp_wallet_recovery_emails e ON e.uid=u.id LEFT JOIN gp_wallet_referrals r ON r.uid=u.id WHERE u.id>? AND u.id LIKE ? ORDER BY u.id ASC LIMIT 51`,after,query+'%').all()).results||[];
+  const rows=(await sql(`SELECT u.id AS uid,u.created,coalesce(d.display_name,p.name,'') AS name,CASE WHEN p.phone IS NULL THEN '' ELSE '••••'||substr(p.phone,-4) END AS phone,CASE WHEN e.email IS NULL THEN '' ELSE substr(e.email,1,1)||'•••'||substr(e.email,instr(e.email,'@')) END AS email,coalesce(r.code,'') AS referral,coalesce(sc.code,'') AS support_code FROM gp_wallet_users u LEFT JOIN gp_wallet_profiles p ON p.uid=u.id LEFT JOIN gp_wallet_display d ON d.uid=u.id LEFT JOIN gp_wallet_recovery_emails e ON e.uid=u.id LEFT JOIN gp_wallet_referrals r ON r.uid=u.id LEFT JOIN gp_wallet_support_codes sc ON sc.uid=u.id WHERE u.id>? AND (u.id LIKE ? OR sc.code=?) ORDER BY u.id ASC LIMIT 51`,after,query+'%',query).all()).results||[];
   const users=rows.slice(0,50);
+  // Assign a stable numeric code only to real wallet records, never by
+  // truncating a UUID or a referral code. Unique DB constraints handle races.
+  for(let attempt=0;attempt<8&&users.some(u=>!u.support_code);attempt++){
+   const missing=users.filter(u=>!u.support_code);
+   await db.batch(missing.map(u=>{
+    const code=String(10000000+(crypto.getRandomValues(new Uint32Array(1))[0]%90000000));
+    return sql("INSERT OR IGNORE INTO gp_wallet_support_codes(uid,code,created) VALUES(?,?,?)",u.uid,code,now);
+   }));
+   const assigned=await sql("SELECT uid,code FROM gp_wallet_support_codes WHERE uid IN ("+missing.map(()=>"?").join(",")+")",...missing.map(u=>u.uid)).all();
+   const map=new Map((assigned.results||[]).map(r=>[r.uid,r.code]));
+   for(const u of missing)u.support_code=map.get(u.uid)||"";
+  }
   return reply(200,{users,next:rows.length>50?users.at(-1).uid:null});
  }
  if(a==='ledger-user-history'){
@@ -76,7 +90,7 @@ export async function manualAdmin({b,sql,now,reply,hash,limited}){
  if(a==='ledger-manual-review'){
   const id=clean(b.id),decision=b.decision;
   if(!/^[0-9a-f-]{36}$/i.test(id)||!['approved','rejected'].includes(decision))return reply(400);
-  const message=clean(b.message)|| (decision==='approved'?'অ্যাডমিন ক্রেডিট আপনার ওয়ালেটে যোগ হয়েছে।':'অ্যাডমিন ক্রেডিট অনুরোধটি বাতিল হয়েছে।');
+  const message=clean(b.message)|| (decision==='approved'?'আসসালামু আলাইকুম। আপনার অনুমোদিত ক্রেডিটটি ওয়ালেটে যোগ হয়েছে।':'আসসালামু আলাইকুম। আপনার ক্রেডিট অনুরোধটি বাতিল হয়েছে।');
   if(message.length>500)return reply(400);
   const result=await sql("UPDATE gp_manual_credits SET status=?,reviewed=?,reviewer=? WHERE id=? AND status='pending' RETURNING uid,amount",decision,now,hash,id).first();
   if(!result)return reply(409,{code:'already_reviewed'});
