@@ -120,6 +120,9 @@ const admin = "__Host-gp-console",
 async function ensureCalcLease(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_calc_lease (session_hash TEXT PRIMARY KEY, unlock_until INTEGER NOT NULL DEFAULT 0)").run();
 }
+async function ensureAdminContacts(db){
+  await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_contacts (account_id TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL)").run();
+}
 async function ensureAdminInvites(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_invites (digest TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)").run();
 }
@@ -388,6 +391,10 @@ export async function POST({ request, cookies, locals }) {
         confirmCode = typeof b.confirmCode === "string" ? b.confirmCode : "",
         calculatorPin = typeof b.calculatorPin === "string" ? b.calculatorPin : "",
         confirmCalculatorPin = typeof b.confirmCalculatorPin === "string" ? b.confirmCalculatorPin : "";
+      const phoneInput=typeof b.phone==="string"?b.phone.trim():"";
+      const phone=phoneInput.replace(/^\+?880/,"0");
+      if (!/^01[3-9]\d{8}$/.test(phone))return reply(400,{code:"invalid_admin_contact"});
+      await ensureAdminContacts(db);
       if (
         !email ||
         email !== confirmEmail ||
@@ -411,6 +418,7 @@ export async function POST({ request, cookies, locals }) {
         const salt=random(),v=await verifier(code,"calc-v2",salt),gate=await digest(salt+calculatorPin),id=random();
         try {
           const inserted=await sql("INSERT INTO gp_team_admins(email,salt,verifier,gate,created) VALUES(?,?,?,?,?)",email,salt,v,gate,now).run();
+          await sql("INSERT INTO gp_admin_contacts(account_id,phone,created) VALUES(?,?,?)","team:"+inserted.meta.last_row_id,phone,now).run();
           const sessionHash=await digest(id);
           await sql("INSERT INTO gp_sessions(hash,expires,team_admin_id) VALUES(?,?,?)",sessionHash,now+life*1000,inserted.meta.last_row_id).run();
           const unlockUntil=await grantCalcLease(db,sessionHash,now);
@@ -431,6 +439,7 @@ export async function POST({ request, cookies, locals }) {
           v,
           gate,
         ),
+        sql("INSERT INTO gp_admin_contacts(account_id,phone,created) VALUES(?,?,?)","owner",phone,now),
         sql("DELETE FROM gp_limits WHERE expires<?", now),
         sql("DELETE FROM gp_sessions WHERE expires<?", now),
         sql(
@@ -463,6 +472,9 @@ export async function POST({ request, cookies, locals }) {
       adminCookie(sid);
     }
     if (a === "admin-session") {
+      // Reissue the same persistent cookie on each authenticated app launch.
+      // Never replace the session or extend the calculator unlock lease here.
+      adminCookie(sid);
       const lease=await sql("SELECT unlock_until FROM gp_admin_calc_lease WHERE session_hash=?",hash).first();
       return reply(200,{authenticated:true,unlockUntil:Number(lease?.unlock_until||0)>now?Number(lease.unlock_until):0});
     }

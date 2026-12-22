@@ -246,7 +246,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
  const a=b.action;
  if(['ledger-support-list','ledger-support-thread','ledger-support-reply','ledger-support-handoff'].includes(a))return adminSupport({b,sql,db,now,reply,hash,limited});
  if(['ledger-bill-list','ledger-bill-biller','ledger-bill-review'].includes(a))return billAdmin({b,sql,now,reply,hash,limited});
- if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message','ledger-manual-balance','ledger-manual-users'].includes(a))return manualAdmin({b,sql,now,reply,hash,limited});
+ if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message','ledger-manual-balance','ledger-manual-users','ledger-user-history'].includes(a))return manualAdmin({b,sql,now,reply,hash,limited});
  if(['ledger-bank-rates','ledger-bank-rate-save','ledger-bank-receipts','ledger-bank-review'].includes(a))return adminBank({b,sql,now,reply,hash,limited});
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
  if(['ledger-queue','ledger-list','ledger-channel','ledger-channel-delete','ledger-channel-toggle'].includes(a))

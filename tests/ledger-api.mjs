@@ -7,6 +7,7 @@ const secret=process.env.LOCAL_TEST_TOKEN;
 assert(secret && secret.length>=32);
 async function call(action,data={},cookie='',status=200,origin=base,ip){
  if(['wallet-login','wallet-phone-login','wallet-easy-signup','wallet-signup','wallet-recover-reset','wallet-order','wallet-bill-submit','wallet-bank-submit'].includes(action)&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|'+action+'|'+randomUUID()};
+ if(action==='setup'&&!Object.hasOwn(data,'phone'))data={...data,phone:'01700000099'};
  if(action==='setup'&&!Object.hasOwn(data,'token'))data={...data,token:secret};
  if(action==='setup'&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|admin-setup|'+randomUUID()};
  if(action==='calc-unlock'&&data.fromModal&&!Object.hasOwn(data,'turnstileToken'))data={...data,turnstileToken:'local-test|admin-login|'+randomUUID()};
@@ -107,10 +108,13 @@ await call('ledger-manual-users',{query:'%'},owner,400);
 const directory=await call('ledger-manual-users',{},owner);
 assert(directory.users.some(row=>row.uid===a.id));
 assert(directory.users.some(row=>row.uid===b.id));
-assert(directory.users.every(row=>Object.keys(row).sort().join(',')==='created,uid'));
+assert(directory.users.every(row=>Object.keys(row).sort().join(',')==='created,email,name,phone,referral,uid'));
 const exact=await call('ledger-manual-users',{query:a.id},owner);
 assert.deepEqual(exact.users.map(row=>row.uid),[a.id]);
 assert.equal(exact.next,null);
+assert.equal(exact.users[0].phone,'••••0011');
+assert.equal(exact.users[0].name,'Test One');
+await call('ledger-user-history',{uid:a.id},aa,401);
 
 const homeURL=base+'/app/?lang=en';
 const home=await (globalThis.__ledgerTestFetch||fetch)(homeURL,{headers:{Cookie:aa},redirect:'manual'});
@@ -127,6 +131,7 @@ assert.deepEqual((await call('wallet-customization',{},aa)).display,{display_nam
 assert.equal((await call('wallet-customization',{},bb)).display,null);
 // Since 9b141b8 a display-name save also updates gp_wallet_profiles.name so SSR and profile reads match.
 assert.equal((await call('wallet-profile',{},aa)).profile.name,'Display One');
+assert((await call('ledger-user-history',{uid:a.id},owner)).names.some(x=>x.old_name==='Test One'&&x.new_name==='Display One'));
 await call('wallet-display-save',{name:'New Display'},aa);
 assert.equal((await call('wallet-customization',{},aa)).display.avatar,raster);
 await call('wallet-display-save',{name:'New Display',avatar:null},aa);
@@ -410,7 +415,11 @@ console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin 
  const pinA=password;
  const cUser=await signup('01700000013','Test Three'),cc=cUser.cookie;
  // Fund via Admin Panel manual credit (balance given from Admin panel)
- const mc=await call('ledger-manual-create',{uid:cUser.id,amount:1000000,note:'Payout test funding'},owner);
+ const manualNonce=randomUUID();
+ const mc=await call('ledger-manual-create',{uid:cUser.id,amount:1000000,note:'Payout test funding',nonce:manualNonce},owner);
+ assert.equal((await call('ledger-manual-create',{uid:cUser.id,amount:1000000,note:'Payout test funding',nonce:manualNonce},owner)).id,mc.id);
+ await call('ledger-manual-create',{uid:cUser.id,amount:1000001,note:'Payout test funding',nonce:manualNonce},owner,409);
+ assert((await call('ledger-user-history',{uid:cUser.id,status:'pending'},owner)).rows.some(r=>r.id===mc.id));
  await call('ledger-manual-review',{id:mc.id,decision:'approved'},owner);
  const balOf=async c=>(await call('wallet-state',{},c)).balance;
  const startA=await balOf(cc);

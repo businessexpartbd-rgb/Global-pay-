@@ -30,7 +30,7 @@ try:
           'ledger-history':{'rows':[row] if b.get('provider','') in ('','nagad') else [],'next':None},
           'ledger-list':{'orders':[row],'providers':[provider],'audit':[],'summary':{}},
           'ledger-support-list':{'tickets':[]},'requests':{'rows':[]},
-          'ledger-manual-list':{'credits':[]},'ledger-manual-users':{'users':[{'uid':uid,'created':1760000000000}],'next':None},'ledger-bill-list':{'categories':[],'billers':[],'orders':[]},
+          'ledger-manual-list':{'credits':[]},'ledger-manual-users':{'users':[{'uid':uid,'created':1760000000000,'name':'Fixture','phone':'••••0001','email':'f•••@example.test','referral':'ABC123DEF456'}],'next':None},'ledger-user-history':{'rows':[{'id':'fixture-order','uid':uid,'kind':'deposit','amount':5000,'status':'pending','created':1760000000000}],'next':None,'names':[]},'ledger-bill-list':{'categories':[],'billers':[],'orders':[]},
           'team-list':{'members':[],'capacity':5}}.get(a,{})
     if a=='calc-lock':data={'ok':True}
     if a=='calc-unlock':data={'state':'unlocked','unlockUntil':int(time.time()*1000)+120000} if b.get('code')=='573921' else {'state':'none'}
@@ -49,7 +49,7 @@ try:
     page.set_viewport_size({'width':width,'height':780})
     assert page.evaluate('document.documentElement.scrollWidth')==width,(lang,width,'overflow')
     links=page.locator('.admin-nav-grid a')
-    assert links.count()==11
+    assert links.count()==15
     for link in links.all():
      box=link.bounding_box()
      assert box and box['x']>=0 and box['x']+box['width']<=width+1,(lang,width)
@@ -70,11 +70,16 @@ try:
     assert page.locator('#admin-section-dialog').is_visible(),target
     assert page.locator('#admin-dialog-content #'+target).count()==1,target
     assert page.locator('#admin-dialog-content > :is(section,details)').is_visible(),target
-    if target=='manual-credit-admin':
+    if target=='user-directory-admin':
      page.locator('#user-directory-rows button').first.wait_for()
      assert uid in page.locator('#user-directory-rows').inner_text()
      page.locator('#user-directory-rows button').first.click()
-     assert page.locator('#manual-balance-check-form input[name="uid"]').input_value()==uid
+     page.locator('#user-history-rows tr').first.wait_for()
+     assert page.locator('#user-history-uid').input_value()==uid
+    if target=='ledger-admin':
+     assert page.locator('#admin-dialog-content #ledger-orders').count()==0
+    if target=='user-history-admin':
+     page.locator('#user-history-rows tr').first.wait_for()
     page.locator('#admin-dialog-close').click()
     assert page.locator('#admin-section-dialog').is_hidden(),target
    page.locator('#admin-clear-cache').click()
@@ -82,18 +87,21 @@ try:
    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
    page.locator('#calc-shell').wait_for(state='visible')
    assert page.locator('#panel').is_hidden()
+   for width,height in ((320,568),(360,640),(390,844),(844,390),(768,1024)):
+    page.set_viewport_size({'width':width,'height':height})
+    assert page.locator('#calc-grid button').count()==20
+    for key in page.locator('#calc-grid button').all():
+     box=key.bounding_box()
+     assert box and box['x']>=0 and box['x']+box['width']<=width+1 and box['width']>=36,(width,height,box)
+   page.set_viewport_size({'width':360,'height':780})
    for digit in '573921':page.locator('[data-num="'+digit+'"]').click()
    page.locator('#panel').wait_for(state='visible')
    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
    page.locator('#calc-shell').wait_for(state='visible')
    for digit in '12345':page.locator('[data-num="'+digit+'"]').click()
-   page.locator('#passcode-modal').wait_for(state='visible')
+   assert page.locator('#passcode-modal').is_hidden()
    assert page.locator('#panel').is_hidden()
-   page.locator('#open-signup').click()
-   page.locator('#setup-modal').wait_for(state='visible')
-   assert page.locator('#setup-form input[name="token"]').is_visible()
-   page.locator('#setup-login').click()
-   page.locator('#passcode-modal').wait_for(state='visible')
+   assert page.locator('#switch-admin').count()==0
    assert not errors,errors
    ctx.close()
    authenticated=False
@@ -105,6 +113,8 @@ try:
    first.locator('#passcode-modal').wait_for(state='visible')
    first.locator('#open-signup').click()
    first.locator('#setup-modal').wait_for(state='visible')
+   assert first.locator('#setup-form input[name="phone"]').is_visible()
+   assert first.locator('#setup-form input[name="token"]').is_visible()
    assert first.locator('#panel').is_hidden()
    fresh.close()
   browser.close()

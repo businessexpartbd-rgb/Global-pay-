@@ -64,7 +64,6 @@ Astro.response.headers.set(
       <button type="button" class="k" data-num=".">.</button>
       <button type="button" class="k k-eq" data-act="eq">=</button>
     </div>
-    <button id="switch-admin" class="btn-ghost" type="button">{t('অন্য অ্যাডমিন / সাইন-ইন','Switch administrator / Sign in')}</button>
   </div>
 </div>
 
@@ -73,6 +72,7 @@ Astro.response.headers.set(
   <form id="setup-form" class="modal-card" method="post" novalidate>
     <h2>{t('অ্যাডমিন সাইন-আপ', 'Admin Sign Up')}</h2>
     <p class="modal-sub">{t('নিজস্ব ইমেইল ও পাসওয়ার্ড দিয়ে নিবন্ধন করুন। সর্বোচ্চ পাঁচজন।', 'Register with your own email and password. Maximum five accounts.')}</p>
+    <label>{t('মোবাইল নম্বর (যোগাযোগ)','Mobile number (contact)')}<input type="tel" name="phone" inputmode="tel" autocomplete="tel" maxlength="16" required/></label>
     <label>{t('ইমেইল', 'Email')}
       <input type="email" name="email" autocomplete="email" required maxlength="254" placeholder="name@example.com"/>
     </label>
@@ -202,6 +202,9 @@ Astro.response.headers.set(
         <a href="#admin-support-section" data-admin-nav="admin-support-section"><span aria-hidden="true">💬</span><strong>{t('লাইভ সাপোর্ট','Live Support')}</strong></a>
         <a href="#ledger-admin" data-admin-nav="ledger-admin"><span aria-hidden="true">💳</span><strong>{t('অ্যাড মানি ও নম্বর','Add Money & numbers')}</strong></a>
         <a href="#international-bank-admin" data-admin-nav="international-bank-admin"><span aria-hidden="true">🌍</span><strong>{t('আন্তর্জাতিক ব্যাংক','International banks')}</strong></a>
+        <a href="#user-directory-admin" data-admin-nav="user-directory-admin"><span aria-hidden="true">👤</span><strong>{t('ইউজার তালিকা','Users')}</strong></a>
+        <a href="#user-history-admin" data-admin-nav="user-history-admin"><span aria-hidden="true">📄</span><strong>{t('লেনদেন হিস্ট্রি','Transactions')}</strong></a>
+        <a href="#admin-review-board" data-admin-nav="admin-review-board"><span aria-hidden="true">📋</span><strong>{t('লেনদেন যাচাই','Review transactions')}</strong></a>
         <a href="#manual-credit-admin" data-admin-nav="manual-credit-admin"><span aria-hidden="true">🪙</span><strong>{t('ওয়ালেট ক্রেডিট','Wallet credits')}</strong></a>
         <a href="#bill-pay-admin" data-admin-nav="bill-pay-admin"><span aria-hidden="true">🧾</span><strong>{t('বিল পে','Bill Pay')}</strong></a>
         <a href="#banner-admin" data-admin-nav="banner-admin"><span aria-hidden="true">🖼️</span><strong>{t('ওয়ালেট ব্যানার','Wallet banners')}</strong></a>
@@ -209,6 +212,7 @@ Astro.response.headers.set(
         <a href="#queue" data-admin-nav="queue"><span aria-hidden="true">📋</span><strong>{t('অনুরোধ','Requests')}</strong></a>
         <a href="#rows" data-admin-nav="rows"><span aria-hidden="true">📊</span><strong>{t('ইভেন্ট লগ','Event log')}</strong></a>
         <a href="#team-section" data-admin-nav="team-section"><span aria-hidden="true">👥</span><strong>{t('অ্যাডমিন টিম','Admin team')}</strong></a>
+        <a href="#ledger-detail-history" data-admin-nav="ledger-detail-history"><span aria-hidden="true">🔎</span><strong>{t('অডিট ও লেনদেন বিস্তারিত','Audit and details')}</strong></a>
         <a href="#owner-security" data-admin-nav="owner-security"><span aria-hidden="true">🔐</span><strong>{t('নিরাপত্তা','Security')}</strong></a>
       </div>
       <p class="admin-nav-status" id="admin-nav-status" role="status" aria-live="polite"></p>
@@ -262,16 +266,30 @@ Astro.response.headers.set(
 
     <div id="stats"></div>
 
-    <section id="manual-credit-admin">
-      <h2>{t('ম্যানুয়াল ওয়ালেট ক্রেডিট ও গ্রাহক বার্তা','Manual wallet credits and customer messages')}</h2>
-      <p>{t('ক্রেডিট প্রথমে Pending থাকবে। যাচাই করে অনুমোদন দিলে গ্রাহকের ব্যবহারযোগ্য ব্যালেন্সে যোগ হবে।','Credits start pending; approving posts spendable wallet balance.')}</p>
+    <section id="user-directory-admin"><h2>{t('ইউজার তালিকা','Users')}</h2>
       <div class="user-directory">
         <h3>{t('ইউজার ID তালিকা','User ID directory')}</h3>
         <form id="user-directory-search"><label>{t('আইডি খুঁজুন','Search by ID')}<input type="search" id="user-directory-query" autocomplete="off" maxlength="36"/></label><button type="submit">{t('খুঁজুন','Search')}</button></form>
         <p id="user-directory-status" role="status"></p>
-        <div class="user-directory-table"><table><thead><tr><th scope="col">{t('ইউজার ID','User ID')}</th><th scope="col">{t('যাচাই','Verify')}</th></tr></thead><tbody id="user-directory-rows"></tbody></table></div>
+        <div class="user-directory-table"><table><thead><tr><th scope="col">{t('ইউজার ID ও নাম','User ID and name')}</th><th scope="col">{t('মোবাইল / ইমেইল','Mobile / email')}</th><th scope="col">{t('রেফারেল','Referral')}</th><th scope="col">{t('যাচাই','Verify')}</th></tr></thead><tbody id="user-directory-rows"></tbody></table></div>
         <div class="user-directory-pagination"><button type="button" id="user-directory-prev" disabled>{t('আগের পেজ','Previous')}</button><button type="button" id="user-directory-next" disabled>{t('পরের পেজ','Next')}</button></div>
       </div>
+    </section>
+    <section id="user-history-admin">
+      <h2>{t('লেনদেন হিস্ট্রি','Transaction history')}</h2>
+      <form id="user-history-search">
+       <label>{t('ইউজার ID (ঐচ্ছিক)','User ID (optional)')}<input id="user-history-uid" maxlength="36" autocomplete="off"/></label>
+       <label>{t('স্ট্যাটাস','Status')}<select id="user-history-filter"><option value="">{t('সব','All')}</option><option value="pending">{t('অপেক্ষমাণ','Pending')}</option><option value="processing">{t('যাচাই চলছে','Processing')}</option><option value="completed">{t('সম্পন্ন','Completed')}</option><option value="rejected">{t('বাতিল','Rejected')}</option><option value="refunded">{t('ফেরত','Refunded')}</option></select></label>
+       <button type="submit">{t('হিস্ট্রি দেখুন','View history')}</button>
+      </form>
+      <p id="user-history-status" role="status"></p>
+      <div class="user-directory-table history-table"><table><thead><tr><th>{t('আইডি / সময়','ID / time')}</th><th>{t('ধরন','Type')}</th><th>{t('টাকা','Amount')}</th><th>{t('স্ট্যাটাস','Status')}</th></tr></thead><tbody id="user-history-rows"></tbody></table></div>
+      <div class="user-directory-pagination"><button type="button" id="user-history-prev" disabled>{t('আগের পেজ','Previous')}</button><button type="button" id="user-history-next" disabled>{t('পরের পেজ','Next')}</button></div>
+      <h3>{t('নাম পরিবর্তনের রেকর্ড (নতুন পরিবর্তন থেকে)','Name changes (recorded from this update)')}</h3><div id="user-history-names"></div>
+    </section>
+    <section id="manual-credit-admin">
+      <h2>{t('ম্যানুয়াল ওয়ালেট ক্রেডিট ও গ্রাহক বার্তা','Manual wallet credits and customer messages')}</h2>
+      <p>{t('ক্রেডিট প্রথমে Pending থাকবে। যাচাই করে অনুমোদন দিলে গ্রাহকের ব্যবহারযোগ্য ব্যালেন্সে যোগ হবে।','Credits start pending; approving posts spendable wallet balance.')}</p>
       <form id="manual-balance-check-form">
          <label>{t('গ্রাহকের ওয়ালেট আইডি দিয়ে বর্তমান ব্যালেন্স যাচাই','Check current balance by customer wallet ID')}<input name="uid" maxlength="36" required autocomplete="off"/></label>
          <button type="submit">{t('লাইভ লেজার ব্যালেন্স যাচাই','Check ledger balance')}</button>
@@ -281,6 +299,7 @@ Astro.response.headers.set(
        <form id="manual-credit-form">
         <label>{t('গ্রাহকের ওয়ালেট আইডি','Customer wallet ID')}<input name="uid" required maxlength="36"/></label>
         <label>{t('অতিরিক্ত ক্রেডিট (টাকা)','Credit amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" required/></label>
+        <label>{t('ক্রেডিটের কারণ','Credit reason')}<select id="credit-note-template"><option value="">{t('নিজে লিখুন','Write manually')}</option><option value="adjustment">{t('ব্যালেন্স সমন্বয়','Balance adjustment')}</option><option value="welcome">{t('স্বাগত ক্রেডিট','Welcome credit')}</option></select></label>
         <label>{t('গ্রাহককে কারণ বা বার্তা','Customer-facing reason')}<textarea name="note" required maxlength="500"></textarea></label>
         <button type="submit">{t('পেন্ডিং ক্রেডিট তৈরি','Create pending credit')}</button>
       </form>
@@ -345,6 +364,7 @@ Astro.response.headers.set(
       <p class="small">{t('একই মাধ্যমে ২–৩টি বা আরও নম্বর যোগ করুন: মাধ্যম → নম্বর → Personal/Agent → On/Off → সংরক্ষণ। প্রতিটি নম্বর Edit বা Delete আলাদাভাবে করুন।','Add 2–3 or more numbers per provider: Provider → Number → Personal/Agent → On/Off → Save. Edit or delete each number independently.')}</p>
       <div id="ledger-channels"></div>
 
+    </section>
       <details id="international-bank-admin">
         <summary>{t('ব্যাংক অ্যাকাউন্ট · বাংলাদেশ ও আন্তর্জাতিক (৭ দেশ)', 'Bank accounts · Bangladesh & International (7 countries)')}</summary>
         <p>{t('বাংলাদেশ, মালয়েশিয়া, সৌদি আরব, সংযুক্ত আরব আমিরাত, ওমান, কাতার ও কুয়েত। সেভিংস/কারেন্ট অ্যাকাউন্ট, রাউটিং নম্বর, টাকা পাঠানোর নিয়মাবলি এবং অটো/কাস্টম ব্যাংক লোগো যোগ করুন—সর্বনিম্ন কোনো সীমা ছাড়াই লাইভ কাজ করবে।', 'Bangladesh, Malaysia, Saudi Arabia, UAE, Oman, Qatar and Kuwait. Add Savings/Current accounts, routing number, transfer rules, and auto or custom bank logos — limit-free and live in Wallet.')}</p>
@@ -459,6 +479,7 @@ Astro.response.headers.set(
         <div id="banner-admin-list"></div>
       </details>
 
+    <section id="ledger-detail-history"><h2>{t('লেনদেন ও অডিট','Transaction details and audit')}</h2>
       <button id="ledger-refresh">{t('হালনাগাদ', 'Refresh')}</button>
       <button id="ledger-older" hidden>{t('আগের অনুরোধ', 'Older orders')}</button>
       <div id="ledger-orders"></div>
@@ -1156,4 +1177,39 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 #admin-invite-result{overflow-wrap:anywhere;user-select:text}
 #user-directory-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 @media(max-width:480px){#admin-section-dialog{width:calc(100% - 16px);padding:9px}.admin-dialog-header{padding:6px 1px}.user-directory{padding:8px}.user-directory-table td{font-size:12px}.user-directory-table th:last-child,.user-directory-table td:last-child{width:70px}}
+</style>
+
+<style is:global>
+.user-directory-table table{table-layout:auto;min-width:540px}
+.user-directory-table th,.user-directory-table td{overflow-wrap:anywhere;vertical-align:top}
+.user-directory-table td:last-child{min-width:84px}
+.user-directory-table td button{min-height:38px;margin-bottom:5px}
+.history-table table{min-width:490px}
+#user-history-search{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:8px}
+#user-history-names p{margin:6px 0;overflow-wrap:anywhere}
+#admin-dialog-content #admin-review-board{display:block!important}
+@media(max-width:480px){#user-history-search{grid-template-columns:1fr 1fr}#user-history-search button{grid-column:1/-1} .user-directory-table{overflow-x:auto}}
+</style>
+
+<style is:global>
+/* Compact, high-contrast professional calculator. No account data on cover. */
+#calc-shell{box-sizing:border-box; width:100%; height:100vh; height:100dvh; min-height:0;
+ padding:12px; padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ background:#0b101a; overflow:auto}
+.calc-chassis{box-sizing:border-box;width:min(100%,420px);height:min(100%,680px);min-height:0;gap:14px;padding:18px;
+ border-radius:26px;background:#161e2b;border:1px solid #2b3545;box-shadow:0 16px 44px #0005}
+.calc-display{box-sizing:border-box;flex:0 0 25%;min-height:92px;padding:16px;border-radius:18px;background:#0b1420;border:1px solid #354254;box-shadow:none}
+.calc-expr{color:#a8b4c5;font-size:15px;font-weight:500}
+.calc-val{color:#f8fafc;font-size:clamp(36px,9vw,52px);font-weight:650;text-shadow:none}
+.calc-grid{min-height:0;gap:9px;grid-template-rows:repeat(5,minmax(36px,1fr))}
+#calc-grid .k{border-radius:15px;border:1px solid #445063;background:#253142;color:#f3f6fc;box-shadow:none;font-size:clamp(20px,5.2vw,28px);font-weight:600;min-width:0;min-height:36px}
+#calc-grid .k-fn{background:#344255;color:#f5f7fa}
+#calc-grid .k-ac{background:#433240;color:#ffb7bb}
+#calc-grid .k-op{background:#244653;color:#a3f0e8;border-color:#34616b}
+#calc-grid .k-eq{background:#83dfd0;color:#10252d;border-color:#83dfd0}
+#calc-grid .k:active,#calc-grid .k.pressed{transform:scale(.96);filter:brightness(1.12);box-shadow:none}
+#calc-grid .k:focus-visible{outline:2px solid #b9fff2;outline-offset:2px}
+@media(max-width:480px){.calc-chassis{padding:12px;gap:10px;border-radius:22px}.calc-grid{gap:8px}}
+@media(max-height:480px){#calc-shell{align-items:flex-start}.calc-chassis{height:auto;min-height:380px}.calc-display{min-height:76px}.calc-grid{grid-template-rows:repeat(5,40px)}}
+@media(prefers-reduced-motion:reduce){#calc-grid .k{transition:none}}
 </style>

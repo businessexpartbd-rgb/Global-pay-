@@ -1,5 +1,9 @@
 const uuid=()=>crypto.randomUUID();
 const clean=s=>typeof s==='string'?s.trim():'';
+export async function ensureNameHistory(sql){
+ await sql('CREATE TABLE IF NOT EXISTS gp_wallet_name_history (seq INTEGER PRIMARY KEY AUTOINCREMENT,uid TEXT NOT NULL,old_name TEXT NOT NULL,new_name TEXT NOT NULL,changed INTEGER NOT NULL)').run();
+ await sql("CREATE TRIGGER IF NOT EXISTS gp_wallet_name_history_update AFTER UPDATE OF name ON gp_wallet_profiles WHEN OLD.name<>NEW.name BEGIN INSERT INTO gp_wallet_name_history(uid,old_name,new_name,changed) VALUES(NEW.uid,OLD.name,NEW.name,CAST(strftime('%s','now') AS INTEGER)*1000); END").run();
+}
 export async function manualCustomer({b,sql,uid,reply}){
  if(b.action!=='wallet-manual-history')return reply(400);
  const [credits,messages]=await Promise.all([
@@ -11,14 +15,34 @@ export async function manualCustomer({b,sql,uid,reply}){
 export async function manualAdmin({b,sql,now,reply,hash,limited}){
  if(await limited('manual-credit:'+hash,30,60000))return reply(429);
  const a=b.action;
- // Read-only, bounded directory from the canonical wallet users table. No
- // password hashes, phone numbers, contact details or balance mutations.
+ // Read-only directory from canonical records. Contact values are masked
+ // in this shared administrative view; no passwords, OTPs or balance mutations.
  if(a==='ledger-manual-users'){
   const query=clean(b.query).toLowerCase(),after=clean(b.after).toLowerCase();
   if(!/^[a-f0-9-]{0,36}$/.test(query)|| (after&&!/^[a-f0-9-]{36}$/.test(after)))return reply(400);
-  const rows=(await sql('SELECT id AS uid,created FROM gp_wallet_users WHERE id>? AND id LIKE ? ORDER BY id ASC LIMIT 51',after,query+'%').all()).results||[];
+  const rows=(await sql(`SELECT u.id AS uid,u.created,coalesce(d.display_name,p.name,'') AS name,CASE WHEN p.phone IS NULL THEN '' ELSE '••••'||substr(p.phone,-4) END AS phone,CASE WHEN e.email IS NULL THEN '' ELSE substr(e.email,1,1)||'•••'||substr(e.email,instr(e.email,'@')) END AS email,coalesce(r.code,'') AS referral FROM gp_wallet_users u LEFT JOIN gp_wallet_profiles p ON p.uid=u.id LEFT JOIN gp_wallet_display d ON d.uid=u.id LEFT JOIN gp_wallet_recovery_emails e ON e.uid=u.id LEFT JOIN gp_wallet_referrals r ON r.uid=u.id WHERE u.id>? AND u.id LIKE ? ORDER BY u.id ASC LIMIT 51`,after,query+'%').all()).results||[];
   const users=rows.slice(0,50);
   return reply(200,{users,next:rows.length>50?users.at(-1).uid:null});
+ }
+ if(a==='ledger-user-history'){
+  const uid=clean(b.uid),status=clean(b.status),cursor=b.cursor;
+  if(uid&&!/^[0-9a-f-]{36}$/i.test(uid))return reply(400);
+  if(!['','pending','processing','completed','rejected','refunded'].includes(status))return reply(400);
+  if(cursor&&(!Number.isSafeInteger(cursor.created)||typeof cursor.key!=='string'||cursor.key.length>100))return reply(400);
+  const created=cursor?.created??Number.MAX_SAFE_INTEGER,key=cursor?.key??'~';
+  const rows=(await sql(`WITH history AS (
+    SELECT 'wallet:'||id AS key,id,uid,kind,status,amount,created FROM gp_wallet_order_state WHERE (?='' OR uid=? OR (kind='internal' AND destination=?))
+    UNION ALL SELECT 'bank:'||id,id,uid,'bank',CASE status WHEN 'approved' THEN 'processing' WHEN 'settled' THEN 'completed' ELSE status END,bdt_paisa,created FROM gp_bank_receipts WHERE (?='' OR uid=?)
+    UNION ALL SELECT 'bill:'||id,id,uid,'bill',status,amount,created FROM gp_bill_orders WHERE (?='' OR uid=?)
+    UNION ALL SELECT 'credit:'||id,id,uid,'credit',CASE status WHEN 'approved' THEN 'completed' ELSE status END,amount,created FROM gp_manual_credits WHERE (?='' OR uid=?)
+  ) SELECT * FROM history WHERE (?='' OR status=?) AND (created<? OR (created=? AND key<?)) ORDER BY created DESC,key DESC LIMIT 51`,uid,uid,uid,uid,uid,uid,uid,uid,uid,status,status,created,created,key).all()).results||[];
+  const page=rows.slice(0,50),last=page.at(-1);
+  let names=[];
+  if(uid){
+   await ensureNameHistory(sql);
+   names=(await sql('SELECT old_name,new_name,changed FROM gp_wallet_name_history WHERE uid=? ORDER BY seq DESC LIMIT 50',uid).all()).results||[];
+  }
+  return reply(200,{rows:page,next:rows.length>50?{created:last.created,key:last.key}:null,names});
  }
  if(a==='ledger-manual-list'){
   const [credits,messages]=await Promise.all([
@@ -38,8 +62,14 @@ export async function manualAdmin({b,sql,now,reply,hash,limited}){
   if(!/^[0-9a-f-]{36}$/i.test(uid)||!Number.isSafeInteger(amount)||amount<100||amount>10000000||note.length<1||note.length>500)return reply(400);
   const user=await sql('SELECT id FROM gp_wallet_users WHERE id=?',uid).first();
   if(!user)return reply(404,{code:'customer_not_found'});
-  const id=uuid();
-  await sql('INSERT INTO gp_manual_credits(id,uid,amount,note,created) VALUES(?,?,?,?,?)',id,uid,amount,note,now).run();
+  const id=b.nonce===undefined?uuid():clean(b.nonce);
+  if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400);
+  const inserted=await sql('INSERT INTO gp_manual_credits(id,uid,amount,note,created) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING RETURNING id',id,uid,amount,note,now).first();
+  if(!inserted){
+   const old=await sql('SELECT uid,amount,note,status FROM gp_manual_credits WHERE id=?',id).first();
+   return old&&old.uid===uid&&old.amount===amount&&old.note===note?reply(200,{id,status:old.status}):reply(409,{code:'conflict'});
+  }
+  // A duplicate request must not send another message or post a credit.
   await sql('INSERT INTO gp_wallet_messages(id,uid,credit_id,message,created) VALUES(?,?,?,?,?)',uuid(),uid,id,note,now).run();
   return reply(200,{id,status:'pending'});
  }
