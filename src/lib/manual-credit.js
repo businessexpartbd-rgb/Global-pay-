@@ -11,6 +11,15 @@ export async function manualCustomer({b,sql,uid,reply}){
 export async function manualAdmin({b,sql,now,reply,hash,limited}){
  if(await limited('manual-credit:'+hash,30,60000))return reply(429);
  const a=b.action;
+ // Read-only, bounded directory from the canonical wallet users table. No
+ // password hashes, phone numbers, contact details or balance mutations.
+ if(a==='ledger-manual-users'){
+  const query=clean(b.query).toLowerCase(),after=clean(b.after).toLowerCase();
+  if(!/^[a-f0-9-]{0,36}$/.test(query)|| (after&&!/^[a-f0-9-]{36}$/.test(after)))return reply(400);
+  const rows=(await sql('SELECT id AS uid,created FROM gp_wallet_users WHERE id>? AND id LIKE ? ORDER BY id ASC LIMIT 51',after,query+'%').all()).results||[];
+  const users=rows.slice(0,50);
+  return reply(200,{users,next:rows.length>50?users.at(-1).uid:null});
+ }
  if(a==='ledger-manual-list'){
   const [credits,messages]=await Promise.all([
    sql('SELECT c.*,p.name AS customer_name,p.phone AS customer_phone FROM gp_manual_credits c LEFT JOIN gp_wallet_profiles p ON p.uid=c.uid ORDER BY c.created DESC LIMIT 100').all(),

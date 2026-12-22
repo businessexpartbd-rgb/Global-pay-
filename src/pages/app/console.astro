@@ -64,6 +64,7 @@ Astro.response.headers.set(
       <button type="button" class="k" data-num=".">.</button>
       <button type="button" class="k k-eq" data-act="eq">=</button>
     </div>
+    <button id="switch-admin" class="btn-ghost" type="button">{t('অন্য অ্যাডমিন / সাইন-ইন','Switch administrator / Sign in')}</button>
   </div>
 </div>
 
@@ -86,7 +87,7 @@ Astro.response.headers.set(
       <input type="password" name="confirmCode" autocomplete="new-password" required minlength="6" maxlength="128"/>
       <button type="button" id="setup-toggle-confirm" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button>
     </label>
-    <label>{t('অনুমোদিত নিবন্ধন কোড','Authorized enrollment code')}
+    <label>{t('অনুমোদিত আমন্ত্রণ কোড','Authorized invitation code')}
       <input type="password" name="token" autocomplete="off" required maxlength="256"/>
     </label>
     <div class="admin-personal-pin">
@@ -99,6 +100,7 @@ Astro.response.headers.set(
     <p id="setup-msg" class="modal-msg" role="status"></p>
     <div class="modal-actions">
       <button type="submit" id="setup-submit" class="btn-primary">{t('সাইন-আপ সম্পন্ন করুন', 'Complete sign up')}</button>
+      <button type="button" id="setup-login" class="btn-ghost">{t('আগের অ্যাকাউন্টে লগইন','Sign in to existing account')}</button>
       <button type="button" id="setup-cancel" class="btn-ghost">{t('বাতিল', 'Cancel')}</button>
     </div>
   </form>
@@ -127,7 +129,7 @@ Astro.response.headers.set(
 <!-- Admin Dashboard (Hidden until unlocked with secret code) -->
 <div id="panel" hidden>
   <dialog id="admin-section-dialog" aria-labelledby="admin-dialog-title">
-    <header class="admin-dialog-header"><strong id="admin-dialog-title"></strong><button type="button" id="admin-dialog-close" class="btn-chip">{t('বন্ধ করুন','Close')}</button></header>
+    <header class="admin-dialog-header"><strong id="admin-dialog-title"></strong><button type="button" id="admin-dialog-close" class="btn-chip" aria-label={t('বন্ধ করুন','Close')}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div id="admin-dialog-content"></div>
   </dialog>
   <main class="admin-main">
@@ -238,6 +240,11 @@ Astro.response.headers.set(
       <summary>{t('অ্যাডমিন অ্যাকাউন্ট (সর্বোচ্চ ৫ জন)','Administrator accounts (maximum 5)')}</summary>
       <p>{t('সর্বোচ্চ পাঁচজন নিজের ইমেইল, সিক্রেট কোড ও ৬ সংখ্যার Calculator PIN ব্যবহার করবেন। একজনের PIN বদলালে অন্যদের PIN বদলাবে না।','Up to five administrators each have their own email, secret code and 6-digit Calculator PIN. Changing one PIN does not affect the other accounts.')}</p>
       <p id="team-msg" role="status"></p><div id="team-list"></div>
+      <form id="admin-invite-form" hidden>
+        <label>{t('নতুন অ্যাডমিনের ইমেইল','New administrator email')}<input type="email" name="email" required maxlength="254" autocomplete="off"/></label>
+        <button type="submit">{t('একবার ব্যবহারযোগ্য কোড তৈরি','Generate one-time invite')}</button>
+        <p id="admin-invite-result" role="status" class="gp-sensitive"></p>
+      </form>
     </details>
 
     <!-- Live Notifications Feed (Registrations & All Transactions) -->
@@ -258,6 +265,13 @@ Astro.response.headers.set(
     <section id="manual-credit-admin">
       <h2>{t('ম্যানুয়াল ওয়ালেট ক্রেডিট ও গ্রাহক বার্তা','Manual wallet credits and customer messages')}</h2>
       <p>{t('ক্রেডিট প্রথমে Pending থাকবে। যাচাই করে অনুমোদন দিলে গ্রাহকের ব্যবহারযোগ্য ব্যালেন্সে যোগ হবে।','Credits start pending; approving posts spendable wallet balance.')}</p>
+      <div class="user-directory">
+        <h3>{t('ইউজার ID তালিকা','User ID directory')}</h3>
+        <form id="user-directory-search"><label>{t('আইডি খুঁজুন','Search by ID')}<input type="search" id="user-directory-query" autocomplete="off" maxlength="36"/></label><button type="submit">{t('খুঁজুন','Search')}</button></form>
+        <p id="user-directory-status" role="status"></p>
+        <div class="user-directory-table"><table><thead><tr><th scope="col">{t('ইউজার ID','User ID')}</th><th scope="col">{t('যাচাই','Verify')}</th></tr></thead><tbody id="user-directory-rows"></tbody></table></div>
+        <div class="user-directory-pagination"><button type="button" id="user-directory-prev" disabled>{t('আগের পেজ','Previous')}</button><button type="button" id="user-directory-next" disabled>{t('পরের পেজ','Next')}</button></div>
+      </div>
       <form id="manual-balance-check-form">
          <label>{t('গ্রাহকের ওয়ালেট আইডি দিয়ে বর্তমান ব্যালেন্স যাচাই','Check current balance by customer wallet ID')}<input name="uid" maxlength="36" required autocomplete="off"/></label>
          <button type="submit">{t('লাইভ লেজার ব্যালেন্স যাচাই','Check ledger balance')}</button>
@@ -1126,4 +1140,20 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 #admin-section-dialog::backdrop{background:rgba(17,12,26,.55)}
 .admin-dialog-header{display:flex;position:sticky;top:0;align-items:center;justify-content:space-between;gap:12px;padding:8px;background:#fff6fa;z-index:2}
 #admin-dialog-content>section,#admin-dialog-content>details{display:block!important;min-width:0;max-width:100%;margin:0}
+</style>
+
+<style is:global>
+#admin-dialog-close{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:50%;padding:0;background:#fff;color:#821248}
+#switch-admin{margin:10px auto 0;display:block;min-height:40px}
+#admin-section-dialog{width:min(94vw,860px);max-height:calc(100dvh - 32px);overscroll-behavior:contain}
+.user-directory{padding:12px;border:1px solid #efd6e3;border-radius:14px;background:#fff;margin-bottom:14px}
+.user-directory-table{max-width:100%;overflow:auto}
+.user-directory-table table{width:100%;border-collapse:collapse;table-layout:fixed}
+.user-directory-table th,.user-directory-table td{padding:8px 5px;text-align:left;border-bottom:1px solid #efdee7;overflow-wrap:anywhere;font-size:13px}
+.user-directory-table th:last-child,.user-directory-table td:last-child{width:90px}
+.user-directory-table td button{min-height:40px;width:100%}
+.user-directory-pagination{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+#admin-invite-result{overflow-wrap:anywhere;user-select:text}
+#user-directory-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+@media(max-width:480px){#admin-section-dialog{width:calc(100% - 16px);padding:9px}.admin-dialog-header{padding:6px 1px}.user-directory{padding:8px}.user-directory-table td{font-size:12px}.user-directory-table th:last-child,.user-directory-table td:last-child{width:70px}}
 </style>

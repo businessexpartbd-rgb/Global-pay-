@@ -101,6 +101,17 @@ if(globalThis.__ledgerTestFetch){const {passkeyTest}=await import('./passkey-cry
 await call('wallet-passkey-login-options',{},'',403); // HTTP origin cannot create a passkey
 
 const aa=a.cookie,bb=b.cookie;
+await call('ledger-manual-users',{},'',401);
+await call('ledger-manual-users',{},aa,401);
+await call('ledger-manual-users',{query:'%'},owner,400);
+const directory=await call('ledger-manual-users',{},owner);
+assert(directory.users.some(row=>row.uid===a.id));
+assert(directory.users.some(row=>row.uid===b.id));
+assert(directory.users.every(row=>Object.keys(row).sort().join(',')==='created,uid'));
+const exact=await call('ledger-manual-users',{query:a.id},owner);
+assert.deepEqual(exact.users.map(row=>row.uid),[a.id]);
+assert.equal(exact.next,null);
+
 const homeURL=base+'/app/?lang=en';
 const home=await (globalThis.__ledgerTestFetch||fetch)(homeURL,{headers:{Cookie:aa},redirect:'manual'});
 // Since 386f93e signed-in customers keep the primary app home (no redirect to /app/wallet/).
@@ -330,7 +341,13 @@ await call('wallet-pin-unlock',{pin:'654321'},aa);
 // Admin Turnstile enforcement on admin-setup / admin-login & 5-admin equal priority
 await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927',turnstileToken:''},'',400);
 // New admins must select personal six-digit PINs.
-const admin2=await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927'},'');
+await call('team-invite',{email:'admin2@example.test'},aa,401);
+const invitation=await call('team-invite',{email:'admin2@example.test'},owner);
+assert(invitation.token.length>=32);
+await call('setup',{email:'other@example.test',confirmEmail:'other@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927',token:invitation.token},'',403);
+const admin2=await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927',token:invitation.token},'');
+await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927',token:invitation.token},'',403);
+
 assert.equal(admin2.ok,true);
 await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true,turnstileToken:''},'',400);
 const admin2Login=await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true},'');
@@ -355,6 +372,10 @@ await call('team-list',{},admin2Login.cookie,423);
 await call('calc-unlock',{code:'631845'},admin2Login.cookie);
 const team=await call('team-list',{},admin2Login.cookie);
 assert.equal(team.capacity,5);
+assert.equal(team.primary,"owner@example.test");
+assert.equal(team.canInvite,false);
+await call("team-invite",{email:"other@example.test"},admin2Login.cookie,403);
+assert((await call("ledger-manual-users",{},admin2Login.cookie)).users.some(row=>row.uid===a.id));
 assert.equal(team.members.length,1);
 // Fill all five permitted administrator seats. Each has a separate private PIN.
 for(const [index,pin] of [[3,'872416'],[4,'745918'],[5,'296481']]){

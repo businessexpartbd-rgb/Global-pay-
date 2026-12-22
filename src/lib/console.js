@@ -127,7 +127,7 @@ let calcCur = "0",
   calcOp = null,
   calcFresh = false,
   calcEvaluated = false,
-  calcChecking = false;
+  calcChecking = false, calcAutoTimer = null;
 
 const opSymbol = { "+": "+", "-": "−", "*": "×", "/": "÷" };
 
@@ -148,6 +148,7 @@ function renderCalc(exprText) {
 }
 
 function calcReset() {
+  clearTimeout(calcAutoTimer);
   calcCur = "0";
   calcStored = null;
   calcOp = null;
@@ -170,6 +171,7 @@ function compute(a, b, op) {
 }
 
 function inputDigit(d) {
+  clearTimeout(calcAutoTimer);
   if (calcCur === "Error") calcReset();
   if (calcFresh || calcEvaluated) {
     calcCur = d === "." ? "0." : d;
@@ -184,11 +186,17 @@ function inputDigit(d) {
   renderCalc();
   // The primary calculator shortcut only opens the existing server-validated
   // login gate. A saved session still requires the account's own PIN.
-  if (calcCur === "12345" && calcOp === null && calcStored === null && !calcChecking && !active)
-    void handleEquals();
+  if (!active && !calcOp && calcStored === null && !calcChecking) {
+    if (/^[0-9]{6}$/.test(calcCur)) void handleEquals();
+    else if (calcCur === "12345") {
+      // A brief grace period permits personal six-digit PINs beginning with 12345.
+      calcAutoTimer=setTimeout(()=>{if(calcCur==="12345"&&!active&&!calcOp)void handleEquals();},650);
+    }
+  }
 }
 
 function inputOp(nextOp) {
+  clearTimeout(calcAutoTimer);
   if (calcCur === "Error") calcReset();
   const val = parseFloat(calcCur);
   if (calcOp && calcStored !== null && !calcFresh) {
@@ -212,6 +220,7 @@ function inputOp(nextOp) {
 }
 
 async function handleEquals() {
+  clearTimeout(calcAutoTimer);
   if (calcCur === "Error") {
     calcReset();
     return;
@@ -229,7 +238,7 @@ async function handleEquals() {
           openSetupModal();
           return;
         }
-        if (res.state === "passcode") {
+        if (res.state === "passcode" || (candidate==="12345"&&res.state==="none")) {
           calcReset();
           openPasscodeModal();
           return;
@@ -437,6 +446,8 @@ $('setup-copy-code').addEventListener('click',()=>{const f=$('setup-form').eleme
 $("setup-cancel").onclick = closeSetupModal;
 $("passcode-cancel").onclick = closePasscodeModal;
 $("open-signup").onclick = ()=>{closePasscodeModal();openSetupModal();};
+$("switch-admin").onclick = ()=>{calcReset();openPasscodeModal();};
+$("setup-login").onclick = ()=>{closeSetupModal();openPasscodeModal();};
 
 $("setup-form").onsubmit = async (e) => {
   e.preventDefault();
@@ -476,7 +487,7 @@ $("setup-form").onsubmit = async (e) => {
   $("setup-submit").disabled = true;
   try {
     const turnstileToken = adminCaptchas.get("setup-form")?.token || "";
-    if (adminSitekey && !turnstileToken) { msg.textContent = t("নিরাপত্তা যাচাই সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করুন।", "Please wait for security verification."); return; }
+    if (!adminSitekey || !turnstileToken) { msg.textContent = t("নিবন্ধনের আগে মানব যাচাই প্রয়োজন।", "Human verification is required before enrollment."); return; }
     const registered=await api("setup", { email, confirmEmail, code, confirmCode, calculatorPin, confirmCalculatorPin, token: f.elements.token.value, ...(turnstileToken ? { turnstileToken } : {}) });
     closeSetupModal();
     await unlockPanel(registered.unlockUntil);
@@ -536,13 +547,27 @@ async function refreshTeam(){
  try{
   const data=await api("team-list");
   list.replaceChildren();
+  $("admin-invite-form").hidden=!data.canInvite;
   list.append(node("p",t("স্বতন্ত্র অ্যাডমিন: ","Independent admins: ")+(data.members.length+1)+" / 5"));
   list.append(node("p",t("প্রত্যেকে নিজের PIN ও সিক্রেট কোড শুধু নিজের অ্যাকাউন্ট থেকে পরিবর্তন করবেন।","Each admin changes their own PIN and secret code within their account.")));
+  if(data.primary)list.append(node("div",data.primary+" · "+t("প্রথম অ্যাডমিন","Primary admin"),"team-row"));
   for(const member of data.members)list.append(node("div",member.email,"team-row"));
   msg.textContent=t("প্রত্যেকে নিজস্ব অ্যাকাউন্ট পরিচালনা করেন।","Each administrator manages their own account.");
  }catch{msg.textContent=t("তালিকা পাওয়া যায়নি।","Could not load accounts.");}
 }
 $("team-section").addEventListener("toggle",()=>{if($("team-section").open)refreshTeam()});
+$("admin-invite-form").onsubmit=async e=>{
+ e.preventDefault();
+ if(!active)return;
+ const f=e.currentTarget,btn=f.querySelector("button[type=submit]"),output=$("admin-invite-result");
+ btn.disabled=true;output.textContent="";
+ try{
+  const data=await api("team-invite",{email:f.elements.email.value.trim()});
+  if(!active)return;
+  output.textContent=t("৩০ মিনিটের একবার ব্যবহারযোগ্য কোড (শুধু নির্ধারিত অ্যাডমিনকে নিরাপদে দিন): ","One-time code valid for 30 minutes (share privately with the intended administrator only): ")+data.token;
+ }catch{output.textContent=t("আমন্ত্রণ তৈরি হয়নি। ইমেইল ও আসন যাচাই করুন।","Invitation not created. Check email and available seats.");}
+ finally{btn.disabled=false;}
+};
 
 /* ====== Panel Visibility (Cover vs Logout) ====== */
 const exitLockKey="gp-admin-exit-lock";
@@ -588,6 +613,7 @@ async function unlockPanel(until) {
 }
 
 function coverToCalculator() {
+  uidRevision++; $("user-directory-rows")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
   closeAdminPopup();
   stopCalculatorTimer();
@@ -602,6 +628,7 @@ function coverToCalculator() {
 }
 
 function lock() {
+  uidRevision++; $("user-directory-rows")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
   closeAdminPopup();
   stopCalculatorTimer();
@@ -986,7 +1013,8 @@ $("change-email-form").onsubmit = async (e) => {
   else coverToCalculator();
  }catch(e){
   // Offline/network errors must not revoke the stored session or expose admin data.
-  if(e?.status!==401&&e?.status!==403)message(t("সংযোগ ফিরলে অ্যাডমিন সেশন পুনরায় যাচাই হবে।","Admin session will be checked when connection returns."));
+  if(e?.status===401){openPasscodeModal();}
+  else if(e?.status!==403)message(t("সংযোগ ফিরলে অ্যাডমিন সেশন পুনরায় যাচাই হবে।","Admin session will be checked when connection returns."));
  }
 })();
 
@@ -997,7 +1025,7 @@ const toPaisa=value=>{const match=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(value);i
 async function refreshManual(){
  try{
   const data=await api("ledger-manual-list");manualList.replaceChildren();
-  for(const r of data.credits){
+  for(const r of data.credits||[]){
    const card=node("article");card.append(node("strong",(r.customer_name||r.uid)+" · ৳"+(r.amount/100).toFixed(2)+" · "+r.status),node("p",r.note),node("p",r.uid));
    if(r.status==="pending")for(const decision of ["approved","rejected"]){
     const btn=node("button",decision==="approved"?t("যাচাই করে ক্রেডিট দিন","Approve credit"):t("বাতিল করুন","Reject"));btn.type="button";
@@ -1006,6 +1034,33 @@ async function refreshManual(){
   }
  }catch{manualStatus.textContent=t("ম্যানুয়াল ক্রেডিট তালিকা পাওয়া যায়নি।","Manual credits unavailable.")}
 }
+// Read-only paginated UID list. A selected ID fills the existing balance
+// verification form; it does not create credits or post a ledger operation.
+let uidPage=[""],uidNext=null,uidRevision=0;
+async function refreshUserDirectory(reset=false){
+ if(!active)return;
+ if(reset)uidPage=[""];
+ const r=++uidRevision,status=$("user-directory-status"),host=$("user-directory-rows");
+ status.textContent=t("লোড হচ্ছে…","Loading…");
+ try{
+  const data=await api("ledger-manual-users",{query:$("user-directory-query").value.trim(),after:uidPage.at(-1)});
+  if(!active||r!==uidRevision)return;
+  host.replaceChildren();
+  for(const u of data.users||[]){
+   const row=node("tr"),id=node("td",u.uid),action=node("td"),btn=node("button",t("যাচাই","Verify"));
+   btn.type="button";
+   btn.onclick=()=>{const form=$("manual-balance-check-form");form.elements.uid.value=u.uid;form.elements.uid.focus();};
+   action.append(btn);row.append(id,action);host.append(row);
+  }
+  uidNext=data.next||null;
+  $("user-directory-prev").disabled=uidPage.length===1;
+  $("user-directory-next").disabled=!uidNext;
+  status.textContent=host.childElementCount?t("ইউজার আইডি: ","User IDs: ")+host.childElementCount:t("কোনো আইডি পাওয়া যায়নি।","No IDs found.");
+ }catch{if(r===uidRevision)status.textContent=t("তালিকা লোড হয়নি।","Unable to load directory.");}
+}
+$("user-directory-search").onsubmit=e=>{e.preventDefault();void refreshUserDirectory(true)};
+$("user-directory-prev").onclick=()=>{if(uidPage.length>1){uidPage.pop();void refreshUserDirectory()}};
+$("user-directory-next").onclick=()=>{if(uidNext){uidPage.push(uidNext);void refreshUserDirectory()}};
 $("manual-balance-check-form").onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget,output=$("manual-balance-result"),uid=f.elements.uid.value.trim();
  output.textContent=t("যাচাই হচ্ছে…","Checking…");
@@ -1186,6 +1241,7 @@ function closeAdminPopup(){
 function restorePopup(){
  if(!popupRestore)return;
  const {target,marker}=popupRestore;
+ if(target.id==="team-section")$("admin-invite-result").textContent="";
  marker.replaceWith(target);
  popupRestore=null;
 }
@@ -1206,6 +1262,7 @@ function openAdminPopup(id,title){
  $("admin-dialog-title").textContent=title;
  $("admin-dialog-content").append(target);
  adminDialog.showModal();
+ if(id==="manual-credit-admin")void refreshUserDirectory(true);
 }
 document.querySelectorAll("[data-admin-nav]").forEach(link=>{
  link.addEventListener("click",event=>{

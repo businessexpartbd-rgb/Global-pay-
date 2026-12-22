@@ -17,19 +17,23 @@ try:
    ctx=browser.new_context(viewport={'width':360,'height':780},service_workers='block')
    page=ctx.new_page()
    deadline=int(time.time()*1000)+120000
+   authenticated=True
+   uid='38063bba-e10d-4e2b-8bd2-0e49973cc598'
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    def api(route):
     b=route.request.post_data_json;a=b['action']
+    if a=='admin-session' and not authenticated:
+     route.fulfill(status=401,json={});return
     data={'admin-session':{'authenticated':True,'unlockUntil':deadline},
           'feed':{'rows':[],'stats':[],'notifications':[],'owner':{'email':'fixture@example.test','emailVerified':True}},
           'ledger-queue':{'pending':[row],'all':[row],'channels':[provider],'banks':[],'bankReceipts':[]},
           'ledger-history':{'rows':[row] if b.get('provider','') in ('','nagad') else [],'next':None},
           'ledger-list':{'orders':[row],'providers':[provider],'audit':[],'summary':{}},
           'ledger-support-list':{'tickets':[]},'requests':{'rows':[]},
-          'ledger-manual-list':{'rows':[]},'ledger-bill-list':{'categories':[],'billers':[],'orders':[]},
+          'ledger-manual-list':{'credits':[]},'ledger-manual-users':{'users':[{'uid':uid,'created':1760000000000}],'next':None},'ledger-bill-list':{'categories':[],'billers':[],'orders':[]},
           'team-list':{'members':[],'capacity':5}}.get(a,{})
     if a=='calc-lock':data={'ok':True}
-    if a=='calc-unlock':data={'state':'passcode' if b.get('code')=='12345' else 'none'}
+    if a=='calc-unlock':data={'state':'unlocked','unlockUntil':int(time.time()*1000)+120000} if b.get('code')=='573921' else {'state':'none'}
     if a=='calc-keepalive':data={'unlockUntil':int(time.time()*1000)+120000}
     route.fulfill(status=200,json=data)
    page.route('**/app/control',api)
@@ -66,6 +70,11 @@ try:
     assert page.locator('#admin-section-dialog').is_visible(),target
     assert page.locator('#admin-dialog-content #'+target).count()==1,target
     assert page.locator('#admin-dialog-content > :is(section,details)').is_visible(),target
+    if target=='manual-credit-admin':
+     page.locator('#user-directory-rows button').first.wait_for()
+     assert uid in page.locator('#user-directory-rows').inner_text()
+     page.locator('#user-directory-rows button').first.click()
+     assert page.locator('#manual-balance-check-form input[name="uid"]').input_value()==uid
     page.locator('#admin-dialog-close').click()
     assert page.locator('#admin-section-dialog').is_hidden(),target
    page.locator('#admin-clear-cache').click()
@@ -73,11 +82,31 @@ try:
    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
    page.locator('#calc-shell').wait_for(state='visible')
    assert page.locator('#panel').is_hidden()
+   for digit in '573921':page.locator('[data-num="'+digit+'"]').click()
+   page.locator('#panel').wait_for(state='visible')
+   page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
+   page.locator('#calc-shell').wait_for(state='visible')
    for digit in '12345':page.locator('[data-num="'+digit+'"]').click()
    page.locator('#passcode-modal').wait_for(state='visible')
    assert page.locator('#panel').is_hidden()
+   page.locator('#open-signup').click()
+   page.locator('#setup-modal').wait_for(state='visible')
+   assert page.locator('#setup-form input[name="token"]').is_visible()
+   page.locator('#setup-login').click()
+   page.locator('#passcode-modal').wait_for(state='visible')
    assert not errors,errors
    ctx.close()
+   authenticated=False
+   fresh=browser.new_context(viewport={'width':360,'height':780},service_workers='block')
+   first=fresh.new_page()
+   first.route('**/app/control',api)
+   first.route('https://challenges.cloudflare.com/**',lambda r:r.abort())
+   first.goto(base+'/test-admin-'+lang+'.html')
+   first.locator('#passcode-modal').wait_for(state='visible')
+   first.locator('#open-signup').click()
+   first.locator('#setup-modal').wait_for(state='visible')
+   assert first.locator('#panel').is_hidden()
+   fresh.close()
   browser.close()
  print('Admin bilingual mobile/tablet/desktop, navigation, provider icons, filters and calculator exit lock passed')
 finally:server.shutdown()

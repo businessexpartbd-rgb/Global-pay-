@@ -120,6 +120,9 @@ const admin = "__Host-gp-console",
 async function ensureCalcLease(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_calc_lease (session_hash TEXT PRIMARY KEY, unlock_until INTEGER NOT NULL DEFAULT 0)").run();
 }
+async function ensureAdminInvites(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_invites (digest TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)").run();
+}
 async function grantCalcLease(db, sessionHash, now) {
   const unlockUntil = now + CALC_UNLOCK_MS;
   await db.prepare("INSERT INTO gp_admin_calc_lease(session_hash,unlock_until) VALUES(?,?) ON CONFLICT(session_hash) DO UPDATE SET unlock_until=excluded.unlock_until").bind(sessionHash,unlockUntil).run();
@@ -308,11 +311,12 @@ export async function POST({ request, cookies, locals }) {
             const account = session.team_admin_id == null
               ? owner
               : await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1", session.team_admin_id).first();
-            // A valid session must NEVER be sent back to email/password sign-in
-            // just because its user entered 12345 or an outdated calculator PIN.
-            // Each admin still needs the PIN of their own account to unlock.
+            // A valid session is never revoked by a wrong PIN; the public
+            // primary shortcut must not unlock even a legacy calculator gate.
+            // An administrator can explicitly switch accounts with a password.
+            // A valid session must NEVER be sent back or replaced server-side.
             if (!account) return reply(401, { code: "account_unavailable" });
-            if (await matchesCalculatorGate(account, code)) {
+            if (code !== "12345" && await matchesCalculatorGate(account, code)) {
               return reply(200, { state: "unlocked", unlockUntil: await grantCalcLease(db,hash,now) });
             }
             return reply(200, { state: "none" });
@@ -364,12 +368,18 @@ export async function POST({ request, cookies, locals }) {
       // The existing deployment's private enrollment secret authorizes new operators.
       const enrollment = typeof env.GP_SETUP_TOKEN === "string" ? env.GP_SETUP_TOKEN : "";
       const supplied = typeof b.token === "string" ? b.token : "";
-      if (enrollment.length < 32 || supplied.length > 256 || !equal(await digest(enrollment), await digest(supplied)))
-        return reply(403, { code: "admin_enrollment_required" });
-      if (env.GP_TURNSTILE_SITE_KEY && env.GP_TURNSTILE_SECRET_KEY) {
-        const check = await validateTurnstile(env, request, "admin-setup", b.turnstileToken);
-        if (check) return reply(check.status, { code: check.code });
+      if (supplied.length > 256 || supplied.length < 32) return reply(403,{code:"admin_enrollment_required"});
+      const bootstrap = enrollment.length >= 32 && equal(await digest(enrollment), await digest(supplied));
+      const inviteHash = await digest(supplied);
+      const invitedEmail = normalizeEmail(b.email);
+      if (!bootstrap) {
+        if (!invitedEmail) return reply(403,{code:"admin_enrollment_required"});
+        await ensureAdminInvites(db);
+        const validInvite=await sql("SELECT digest FROM gp_admin_invites WHERE digest=? AND email=? AND expires>? AND used=0",inviteHash,invitedEmail,now).first();
+        if (!validInvite) return reply(403,{code:"admin_enrollment_required"});
       }
+      const check = await validateTurnstile(env, request, "admin-setup", b.turnstileToken);
+      if (check) return reply(check.status, { code: check.code });
       if (await limited("global", 200, 900000))
         return reply(429);
       const email = normalizeEmail(b.email),
@@ -394,6 +404,10 @@ export async function POST({ request, cookies, locals }) {
         if (email===owner.email) return reply(409,{code:"duplicate_or_full"});
         const duplicate=await sql("SELECT id FROM gp_team_admins WHERE email=?",email).first();
         if(duplicate)return reply(409,{code:"duplicate_or_full"});
+        if(!bootstrap){
+          const consumed=await sql("UPDATE gp_admin_invites SET used=1 WHERE digest=? AND email=? AND expires>? AND used=0 RETURNING digest",inviteHash,email,now).first();
+          if(!consumed)return reply(403,{code:"admin_enrollment_required"});
+        }
         const salt=random(),v=await verifier(code,"calc-v2",salt),gate=await digest(salt+calculatorPin),id=random();
         try {
           const inserted=await sql("INSERT INTO gp_team_admins(email,salt,verifier,gate,created) VALUES(?,?,?,?,?)",email,salt,v,gate,now).run();
@@ -404,6 +418,7 @@ export async function POST({ request, cookies, locals }) {
           adminCookie(id);return reply(200,{ok:true,email,unlockUntil});
         }catch{return reply(409,{code:"duplicate_or_full"});}
       }
+      if(!bootstrap)return reply(403,{code:"admin_enrollment_required"});
       const salt = random(),
         v = await verifier(code, "calc-v2", salt),
         gate = await digest(salt + calculatorPin),
@@ -480,7 +495,28 @@ export async function POST({ request, cookies, locals }) {
     // Team account management is reserved for the primary owner.
     if (a === "team-list") {
       const rows = await sql("SELECT id,email,enabled,created FROM gp_team_admins ORDER BY id").all();
-      return reply(200,{members:rows.results,capacity:5});
+      const primary=await sql("SELECT email FROM gp_owner WHERE id=1").first();
+      return reply(200,{members:rows.results,primary:primary?.email||null,capacity:5,canInvite:session.team_admin_id===null});
+    }
+    // Owner can issue an expiring, one-use invitation. The recipient chooses
+    // their own password/PIN and completes first-time human verification.
+    if (a === "team-invite") {
+      if(session.team_admin_id!==null)return reply(403);
+      if(await limited("team-invite:"+hash,10,3600000))return reply(429);
+      const email=normalizeEmail(b.email);
+      if(!email)return reply(400);
+      const primary=await sql("SELECT email FROM gp_owner WHERE id=1").first();
+      const existing=await sql("SELECT id FROM gp_team_admins WHERE email=?",email).first();
+      const count=await sql("SELECT count(*) AS n FROM gp_team_admins").first();
+      if(email===primary?.email||existing||Number(count?.n||0)>=4)return reply(409,{code:"duplicate_or_full"});
+      await ensureAdminInvites(db);
+      const token=random(),expires=now+1800000;
+      await db.batch([
+        sql("UPDATE gp_admin_invites SET used=1 WHERE email=? AND used=0",email),
+        sql("INSERT INTO gp_admin_invites(digest,email,expires) VALUES(?,?,?)",await digest(token),email,expires),
+        log("setup","admin-invitation"),
+      ]);
+      return reply(200,{token,expires});
     }
     // Accounts enroll independently. No administrator can add or remove another account.
     if (a === "team-add" || a === "team-remove") return reply(403);
