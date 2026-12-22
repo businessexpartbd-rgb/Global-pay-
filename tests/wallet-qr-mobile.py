@@ -96,8 +96,9 @@ try:
     p.locator('#wallet-theme').select_option('light')
    p.goto(BASE+'/test-wallet-'+lang+'.html?mode=deposit');p.locator('#wallet-panel').wait_for(state='visible')
    assert p.locator('#balance-toggle').get_attribute('aria-pressed')=='false'
-   assert p.locator('.dash-nav button').count()==5
+   assert p.locator('.dash-nav button').count()==6
    assert p.locator('.dash-nav button').nth(2).get_attribute('id')=='open-qr'
+   assert p.locator('.dash-nav button').nth(5).get_attribute('id')=='open-wallet-support-nav'
    assert abs(p.locator('#open-qr').bounding_box()['x']+p.locator('#open-qr').bounding_box()['width']/2-160)<2
 
    p.locator('#banner-dots button').nth(9).wait_for()

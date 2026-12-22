@@ -832,7 +832,8 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 @media(max-width:390px){.gp-home-live-support{gap:6px;padding:10px 8px}.gp-home-live-support small{font-size:10px}}
 
 /* Six compact footer actions; keep QR reachable and prevent 360px horizontal scrolling. */
-#wallet-app nav[aria-label="নেভিগেশন"],#wallet-app nav[aria-label="Navigation"]{grid-template-columns:repeat(6,minmax(0,1fr));}
-nav[aria-label="নেভিগেশন"],nav[aria-label="Navigation"]{grid-template-columns:repeat(6,minmax(0,1fr));}
+#wallet-app nav[aria-label="নেভিগেশন"],#wallet-app nav[aria-label="Navigation"]{grid-template-columns:repeat(7,minmax(0,1fr));}
+nav[aria-label="নেভিগেশন"],nav[aria-label="Navigation"]{grid-template-columns:repeat(7,minmax(0,1fr));}
+nav[aria-label="নেভিগেশন"] > :nth-child(3),nav[aria-label="Navigation"] > :nth-child(3){grid-column:4}
 nav[aria-label="নেভিগেশন"] > *,nav[aria-label="Navigation"] > *{min-width:0;padding-inline:1px;font-size:clamp(9.5px,2.5vw,11px);overflow-wrap:anywhere}
 nav[aria-label="নেভিগেশন"] svg,nav[aria-label="Navigation"] svg{max-width:22px}
