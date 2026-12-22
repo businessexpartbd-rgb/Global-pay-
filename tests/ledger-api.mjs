@@ -19,19 +19,24 @@ async function call(action,data={},cookie='',status=200,origin=base,ip){
 const password="123456";
 const ownerCreated=await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret,calculatorPin:'573921',confirmCalculatorPin:'573921'});
 const owner=ownerCreated.cookie;
-assert(ownerCreated.unlockUntil>Date.now()+4*60*1000);
+assert(ownerCreated.unlockUntil>Date.now()+105*1000);
+assert(ownerCreated.unlockUntil<=Date.now()+120000);
 assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'none','Valid owner session must never reopen the email/password modal');
 assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'passcode','Signed-out visitors still reach secure sign-in');
 assert.equal((await call('calc-unlock',{code:'00000'},owner)).state,'none','Wrong PIN cannot revoke or replace the valid session');
 assert.equal((await call('admin-session',{},owner)).authenticated,true);
 const leaseStart=await call('admin-session',{},owner);
-assert.equal(leaseStart.unlockUntil,ownerCreated.unlockUntil,'Refresh must not renew the five-minute window');
+assert.equal(leaseStart.unlockUntil,ownerCreated.unlockUntil,'Refresh must not renew the two-minute window');
 // Calculator PIN changes must affect both the signed-in cover and the
 // signed-out calculator -> email/password modal. Never unlock without a session.
 const leaseAfterPin=await call('calc-unlock',{code:'573921'},owner);
 assert.equal(leaseAfterPin.state,'unlocked');
-assert(leaseAfterPin.unlockUntil>Date.now()+4*60*1000);
+assert(leaseAfterPin.unlockUntil>Date.now()+105*1000);
 assert.equal((await call('admin-session',{},owner)).unlockUntil,leaseAfterPin.unlockUntil);
+await globalThis.__expireAdminLease(owner);
+assert.equal((await call('admin-session',{},owner)).unlockUntil,0);
+await call('ledger-list',{},owner,423);
+assert.equal((await call('calc-unlock',{code:'573921'},owner)).state,'unlocked');
 assert.equal((await call('calc-unlock',{code:'573921'},'')).state,'passcode');
 await call('owner-change-calculator-code',{currentCode:'00000',newCode:'906173',confirmCode:'906173'},owner,401);
 await call('owner-change-calculator-code',{currentCode:'573921',newCode:'906174',confirmCode:'906173'},owner,400);
@@ -52,6 +57,8 @@ const beforeManualLock=(await call('admin-session',{},owner)).unlockUntil;
 assert(beforeManualLock>Date.now());
 assert.equal((await call('calc-lock',{},owner)).ok,true);
 assert.equal((await call('admin-session',{},owner)).unlockUntil,0,'Manual lock must revoke the session lease');
+await call('ledger-list',{},owner,423);
+await call('feed',{},owner,423);
 assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
 assert.equal((await call('admin-session',{},owner)).unlockUntil>0,true);
 console.log('Calculator PIN changes, primary login entry, refresh lease and manual lock passed');
@@ -168,6 +175,8 @@ assert.equal(dTen.status,'pending');assert.equal((await call('wallet-state',{},a
 await call('ledger-action',{id:dTen.id,decision:'approve',amount:1000,confirmed:true},owner,200);
 assert.equal((await call('wallet-state',{},aa)).balance,11000);
 assert((await call('ledger-queue',{},owner)).all.some(x=>x.id===dTen.id&&x.status==='completed'&&x.amount===1000));
+assert((await call('ledger-history',{search:dTen.id,status:'completed'},owner)).rows.some(x=>x.id===dTen.id));
+assert.equal((await call('ledger-history',{search:dTen.id,status:'rejected'},owner)).rows.length,0);
 // Already approved order cannot be re-approved
 await call('ledger-action',{id:d.id,decision:'approve',reference:'LOCAL1234',amount:10000,confirmed:true},owner,409);
 assert((await call('ledger-list',{},owner)).orders.some(x=>x.id===d.id&&x.status==='completed'));
@@ -307,7 +316,7 @@ await call('wallet-pin-unlock',{pin:'654321'},aa);
 
 // Admin Turnstile enforcement on admin-setup / admin-login & 5-admin equal priority
 await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927',turnstileToken:''},'',400);
-// PIN-less signup now intentionally selects initial 12345; verify this using Admin #3.
+// New admins must select personal six-digit PINs.
 const admin2=await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927'},'');
 assert.equal(admin2.ok,true);
 await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true,turnstileToken:''},'',400);
@@ -329,19 +338,19 @@ assert.equal((await call('admin-session',{},admin2Login.cookie)).unlockUntil,0);
 assert((await call('admin-session',{},owner)).unlockUntil>0,'Team lock may not lock owner');
 assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
 // Default 12345 is an initial account-specific PIN; a custom changed PIN never shares access.
+await call('team-list',{},admin2Login.cookie,423);
+await call('calc-unlock',{code:'631845'},admin2Login.cookie);
 const team=await call('team-list',{},admin2Login.cookie);
 assert.equal(team.capacity,5);
 assert.equal(team.members.length,1);
 // Fill all five permitted administrator seats. Each has a separate private PIN.
 for(const [index,pin] of [[3,'872416'],[4,'745918'],[5,'296481']]){
  const email='admin'+index+'@example.test',code='AdminPass'+index+'!';
- const data=index===3?{email,confirmEmail:email,code,confirmCode:code}:{email,confirmEmail:email,code,confirmCode:code,calculatorPin:pin,confirmCalculatorPin:pin};
+ const data={email,confirmEmail:email,code,confirmCode:code,calculatorPin:pin,confirmCalculatorPin:pin};
+ if(index===3)await call('setup',{email,confirmEmail:email,code,confirmCode:code},'',400);
  const signed=await call('setup',data,'');
  assert.equal(signed.ok,true);
- if(index===3){
-  assert.equal((await call('calc-unlock',{code:'12345'},signed.cookie)).state,'unlocked');
-  assert.equal((await call('owner-change-calculator-code',{currentCode:'12345',newCode:pin,confirmCode:pin},signed.cookie)).ok,true);
- }
+
  assert.equal((await call('calc-unlock',{code:pin},signed.cookie)).state,'unlocked');
  assert.equal((await call('calc-unlock',{code:pin},'')).state,'passcode');
  assert.equal((await call('calc-unlock',{code:'12345'},signed.cookie)).state,'none','A changed personal PIN must never reopen sign-in');
@@ -437,6 +446,24 @@ const virtualDeposit=await call('wallet-order',{...deposit,provider:'nagad',dest
 assert.equal(virtualDeposit.status,'pending');
 await call('wallet-order',{kind:'external',provider:'nagad',destination:nagadVirtualFixture,amount:100,nonce:randomUUID(),pin:password},aa,400);
 console.log('Nagad virtual-number admin -> Wallet -> pending deposit and payout validation passed');
+// All four channels retain independent IDs, string destinations and wallet visibility.
+for(const [i,provider] of ['bkash','nagad','rocket','upay'].entries()){
+ const num='0198800000'+i,next='0198900000'+i;
+ const saved=await call('ledger-channel',{provider,destination:num,enabled:true,accountType:'personal'},owner);
+ assert((await call('wallet-state',{},aa)).providers.some(p=>p.id===saved.id&&p.destination===num));
+ await call('ledger-channel',{id:saved.id,provider,destination:next,enabled:true,accountType:'agent'},owner);
+ assert((await call('wallet-state',{},aa)).providers.some(p=>p.id===saved.id&&p.destination===next&&p.account_type==='agent'));
+ await call('ledger-channel-toggle',{id:saved.id,enabled:false},owner);
+ assert(!(await call('wallet-state',{},aa)).providers.some(p=>p.id===saved.id));
+ await call('ledger-channel-toggle',{id:saved.id,enabled:true},owner);
+ await call('ledger-channel-delete',{id:saved.id},owner);
+ assert(!(await call('ledger-list',{},owner)).providers.some(p=>p.id===saved.id));
+}
+const leadingZero='0987654321098765';
+const leading=await call('ledger-channel',{provider:'nagad',destination:leadingZero,enabled:true,accountType:'personal'},owner);
+assert((await call('wallet-state',{},aa)).providers.some(p=>p.id===leading.id&&p.destination===leadingZero));
+await call('ledger-channel-delete',{id:leading.id},owner);
+
 // Per-ticket support: five-second introduction once, admin takeover/renewal, Gemini handoff, new chat reset.
 const firstSupport=await call('wallet-support-send',{message:'Can you help with my deposit?'},aa);
 assert.equal(firstSupport.countdownSeconds,5);

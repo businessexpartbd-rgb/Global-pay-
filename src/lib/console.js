@@ -67,6 +67,7 @@ const secMessage = (text) => {
 };
 
 async function api(action, data = {}) {
+  const requestVersion = version;
   const r = await fetch("/app/control", {
     method: "POST",
     credentials: "same-origin",
@@ -82,6 +83,7 @@ async function api(action, data = {}) {
     const err = new Error("HTTP " + r.status);
     err.status = r.status;
     err.code = payload.code;
+    if (r.status === 423 && active && requestVersion===version) coverToCalculator();
     throw err;
   }
   return r.json();
@@ -462,9 +464,8 @@ $("setup-form").onsubmit = async (e) => {
     msg.textContent = t("দুটি সিক্রেট কোড মিলছে না।", "Secret codes do not match.");
     return;
   }
-  if ((calculatorPin || confirmCalculatorPin) &&
-      (!/^[0-9]{6}$/.test(calculatorPin) || calculatorPin !== confirmCalculatorPin || calculatorPin === code)) {
-    msg.textContent = t("নিজস্ব PIN দিলে ৬ সংখ্যা লিখুন এবং দুটি PIN মিলিয়ে নিন। খালি রাখলে প্রাথমিক 12345 হবে।", "To set a personal PIN enter the same 6 digits twice, or leave both blank for the initial 12345.");
+  if (!/^[0-9]{6}$/.test(calculatorPin) || calculatorPin !== confirmCalculatorPin || calculatorPin === code) {
+    msg.textContent = t("নিজস্ব ৬ সংখ্যার PIN লিখুন এবং দুটি PIN মিলিয়ে নিন।", "Enter your personal 6-digit PIN twice.");
     return;
   }
   $("setup-submit").disabled = true;
@@ -558,14 +559,18 @@ function checkCalculatorLease(){
  return active;
 }
 async function unlockPanel(until) {
-  // Only the authenticated server can grant a five-minute window.
+  // Only the authenticated server can grant a two-minute window.
   if(!scheduleCalculatorLock(until))return;
+  active = true;
+  const v = version;
   $("calc-shell").hidden = true;
   $("panel").hidden = false;
   document.body.className = "unlocked";
   document.title = t("Global Pay · অ্যাডমিন", "Global Pay · Admin");
   await feed();
+  if(v!==version||!checkCalculatorLease())return;
   try{await ledgerAdmin.loadArb?.();}catch{}
+  if(v!==version||!checkCalculatorLease())return;
   ledgerAdmin.applyAdminFocus?.();
   void refreshManual();
   void refreshBillAdmin();
@@ -715,13 +720,12 @@ function renderOwner(owner) {
 }
 
 async function feed(older = false) {
-  if (busy) return;
+  if (busy || !checkCalculatorLease()) return;
   busy = true;
   const v = version;
   try {
     const data = await api("feed", { before: older ? last : null });
-    if (v !== version) return;
-    active = true;
+    if (v !== version || !checkCalculatorLease()) return;
     key = data.key;
     subscribed = data.subscribed;
     $("alerts").textContent = subscribed
@@ -1093,7 +1097,7 @@ $("alerts").onclick = async () => {
 };
 
 addEventListener("online", () => {
-  if (active) {
+  if (checkCalculatorLease()) {
     message("");
     feed();
     syncPendingAlerts();
@@ -1119,14 +1123,26 @@ function syncPendingAlerts(){
  }).catch(()=>{});
 }
 // Refresh, tab switching, app minimization and focus changes do not reset the
-// five-minute timer. A late browser wake-up checks the original deadline.
+// two-minute timer. A late browser wake-up checks the original deadline.
+async function resumeActiveCalculator(){
+ if(!checkCalculatorLease())return;
+ const v=version;
+ try{
+  const session=await api("admin-session");
+  if(v!==version||!active)return;
+  // A manual lock or account change in another tab must not keep this
+  // tab's stale dashboard open. Refresh or the personal PIN revalidates it.
+  if(Number(session.unlockUntil)!==calcUnlockDeadline){coverToCalculator();return;}
+  if(checkCalculatorLease()){feed();syncPendingAlerts();}
+ }catch(e){if(v===version&&active&&(e.status===401||e.status===403))lock();}
+}
 document.addEventListener("visibilitychange", () => {
-  if(!document.hidden&&checkCalculatorLease()){feed();syncPendingAlerts();}
+  if(!document.hidden)void resumeActiveCalculator();
 });
-addEventListener("pageshow",()=>{if(checkCalculatorLease()){feed();syncPendingAlerts();}});
+addEventListener("pageshow",()=>{void resumeActiveCalculator();});
 setInterval(() => {
   if (
-    active &&
+    checkCalculatorLease() &&
     !document.hidden &&
     navigator.onLine &&
     $("rows").childElementCount <= 50
@@ -1140,6 +1156,11 @@ document.querySelectorAll('[data-admin-nav]').forEach(link=>{
   const id=link.getAttribute('data-admin-nav'),target=document.getElementById(id);
   if(!target)return;
   event.preventDefault();
+  if(id==='admin-support-section' && $('admin-support-content').hidden)$('admin-support-toggle').click();
+  if(!['admin-support-section','live-notifs','admin-review-board'].includes(id)){
+   document.querySelector('[data-arb-tab="channels"]')?.click();
+   if(id==='queue')target.closest('section').hidden=false;
+  }
   if(target.tagName==='DETAILS')target.open=true;
   for(let parent=target.parentElement;parent;parent=parent.parentElement){
    if(parent.tagName==='DETAILS')parent.open=true;

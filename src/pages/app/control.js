@@ -113,7 +113,7 @@ const reply = (status, data = {}) =>
 const admin = "__Host-gp-console",
   guest = "__Host-gp-demo",
   life = 365 * 86400, // persistent session renewed on authenticated use
-  CALC_UNLOCK_MS = 5 * 60 * 1000;
+  CALC_UNLOCK_MS = 120_000;
 
 // The calculator unlock lease is tied to the HttpOnly authenticated session,
 // never to a shared PIN, browser storage, or an IP address.
@@ -370,20 +370,20 @@ export async function POST({ request, cookies, locals }) {
         confirmEmail = normalizeEmail(b.confirmEmail),
         code = typeof b.code === "string" ? b.code : "",
         confirmCode = typeof b.confirmCode === "string" ? b.confirmCode : "",
-        calculatorPin = typeof b.calculatorPin === "string" && b.calculatorPin !== "" ? b.calculatorPin : "12345",
-        confirmCalculatorPin = typeof b.confirmCalculatorPin === "string" && b.confirmCalculatorPin !== "" ? b.confirmCalculatorPin : "12345";
+        calculatorPin = typeof b.calculatorPin === "string" ? b.calculatorPin : "",
+        confirmCalculatorPin = typeof b.confirmCalculatorPin === "string" ? b.confirmCalculatorPin : "";
       if (
         !email ||
         email !== confirmEmail ||
         code.length < 6 ||
         code.length > 128 ||
         code !== confirmCode ||
-        !(/^[0-9]{6}$/.test(calculatorPin) || calculatorPin === "12345") ||
+        !/^[0-9]{6}$/.test(calculatorPin) ||
         calculatorPin !== confirmCalculatorPin ||
         calculatorPin === code
       )
         return reply(400, { code: "invalid_details" });
-      const owner = await sql("SELECT id FROM gp_owner WHERE id=1").first();
+      const owner = await sql("SELECT id,email FROM gp_owner WHERE id=1").first();
       if (owner) {
         if (email===owner.email) return reply(409,{code:"duplicate_or_full"});
         const duplicate=await sql("SELECT id FROM gp_team_admins WHERE email=?",email).first();
@@ -434,6 +434,7 @@ export async function POST({ request, cookies, locals }) {
       now,
     ).first();
     if (!session) return reply(401);
+    if (session.team_admin_id != null && !await sql("SELECT id FROM gp_team_admins WHERE id=? AND enabled=1",session.team_admin_id).first()) return reply(401);
     // Sliding session: closing or minimizing the installed app never revokes authentication.
     // Renew expiry and persistent cookie on active authenticated requests.
     if (session.expires < now + (life - 7 * 86400) * 1000) {
@@ -447,6 +448,14 @@ export async function POST({ request, cookies, locals }) {
     if (a === "calc-lock") {
       await sql("DELETE FROM gp_admin_calc_lease WHERE session_hash=?",hash).run();
       return reply(200,{ok:true});
+    }
+
+    // A calculator cover is also enforced by the server. Background push
+    // bookkeeping and explicit session termination remain available while locked.
+    if (!["logout","revoke","pending","delivered"].includes(a)) {
+      await ensureCalcLease(db);
+      const lease=await sql("SELECT unlock_until FROM gp_admin_calc_lease WHERE session_hash=?",hash).first();
+      if (Number(lease?.unlock_until||0)<=now) return reply(423,{code:"calculator_locked"});
     }
 
     // Team account management is reserved for the primary owner.

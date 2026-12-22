@@ -1,5 +1,6 @@
 // In-process Workers emulator, disposable D1; no credentials or external requests.
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
 const require=createRequire(import.meta.url);
 const fromWrangler=createRequire(require.resolve('wrangler/package.json'));
@@ -43,10 +44,14 @@ try {
  }
  process.env.LOCAL_TEST_TOKEN=token;
  globalThis.__ledgerTestFetch=(url,options)=>mf.dispatchFetch(url,options);
+ globalThis.__expireAdminLease=async cookie=>db.prepare('UPDATE gp_admin_calc_lease SET unlock_until=? WHERE session_hash=?').bind(Date.now()-1,createHash('sha256').update(cookie.split('=')[1]).digest('hex')).run();
  await import('./ledger-api.mjs');
  const assert=(await import('node:assert/strict')).default;
  for(const lang of ['bn','en']){
    if(process.env.GP_MOBILE_FIXTURE==='1'){
+     const admin=await mf.dispatchFetch('http://localhost:8796/app/console?lang='+lang);
+     assert.equal(admin.status,200);
+     await (await import('node:fs/promises')).writeFile('dist/client/test-admin-'+lang+'.html',await admin.text());
      const home=await mf.dispatchFetch('http://localhost:8796/app/?lang='+lang);
      assert.equal(home.status,200);
      await (await import('node:fs/promises')).writeFile('dist/client/test-home-'+lang+'.html',await home.text());

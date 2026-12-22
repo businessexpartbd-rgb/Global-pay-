@@ -499,7 +499,7 @@ export function createLedgerAdmin({api,t,isActive}){
  $('ledger-refresh').onclick=()=>load();
  $('ledger-older').onclick=()=>load(tail);
  // ---- Top review board (pending deposits / withdrawals / all transactions / numbers & banks) ----
- const arb={tab:'deposits',data:null,rev:0,timer:null,busy:false};
+ const arb={tab:'deposits',data:null,rev:0,timer:null,busy:false,history:null,cursors:[null]};
  const arbTaka=n=>'৳ '+(Number(n||0)/100).toLocaleString(en?'en-BD':'bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
  const arbWhen=ms=>new Date(Number(ms)).toLocaleString(en?'en-GB':'bn-BD',{timeZone:'Asia/Dhaka'});
  const kindName={deposit:t('অ্যাড মানি (ডিপোজিট)','Add Money (Deposit)'),external:t('ক্যাশ আউট','Cash Out'),recharge:t('মোবাইল রিচার্জ','Mobile Recharge'),internal:t('টাকা পাঠানো','Send Money'),bank_deposit:t('ব্যাংক ডিপোজিট','Bank deposit'),manual_credit:t('অ্যাডমিন ক্রেডিট','Admin credit')};
@@ -517,7 +517,7 @@ export function createLedgerAdmin({api,t,isActive}){
   const buttons=list.map(([label,cls,text,run])=>{const b=el('button',label);b.type='button';b.className=cls;b.onclick=()=>{for(const x of buttons)x.disabled=true;card.querySelector('.arb-confirm')?.remove();arbConfirm(card,buttons,text,run);};wrap.append(b);return b;});
   card.append(wrap);
  }
- async function arbDo(fn,okText){try{await fn();$('arb-status').textContent=okText;arbToast(okText);await loadArb();await load(undefined,true);}catch(e){const m=t('পরিবর্তন হয়নি। তালিকা রিফ্রেশ করে যাচাই করুন।','Not changed. Refresh the list and check.');$('arb-status').textContent=m;arbToast(m,true);await loadArb();}}
+ async function arbDo(fn,okText){try{await fn();$('arb-status').textContent=okText;arbToast(okText);await loadArb();await load(undefined,true);}catch(e){const m=t('ফল নিশ্চিত নয়। আবার করার আগে তালিকা যাচাই করুন।','Result not confirmed. Check the list before retrying.');$('arb-status').textContent=m;arbToast(m,true);await loadArb();}}
  function arbStatusLabel(row){if(row.status==='completed')return row.kind==='deposit'||row.kind==='bank_deposit'?t('অনুমোদিত','Approved'):t('সম্পন্ন','Completed');return labels[row.status]||row.status;}
  function arbToast(text,bad=false){document.querySelector('.arb-toast')?.remove();const n=el('div',text);n.className='arb-toast'+(bad?' bad':'');n.setAttribute('role','status');document.body.append(n);setTimeout(()=>n.remove(),5000);}
  function arbWho(row){return (row.user_name||t('ব্যবহারকারী','User'))+' ('+(row.user_phone||'')+')';}
@@ -525,13 +525,16 @@ export function createLedgerAdmin({api,t,isActive}){
   const card=el('article','');card.className='arb-card';card.dataset.arbId=row.id;
   const head=el('div','');head.className='arb-card-head';
   const amt=el('strong',arbTaka(row.amount));amt.className='arb-amount';
-  head.append(el('span',row.kind==='external'&&row.flow==='send'?t('টাকা পাঠান (সেন্ড মানি)','Send Money'):(kindName[row.kind]||row.kind)),amt);card.append(head);
+  const type=el('span',row.kind==='external'&&row.flow==='send'?t('টাকা পাঠান (সেন্ড মানি)','Send Money'):(kindName[row.kind]||row.kind));type.className='arb-type';addProviderIcon(type,row.provider);
+  if(row.kind==='deposit')amt.textContent='+'+amt.textContent;
+  else if(['external','recharge'].includes(row.kind))amt.textContent=(row.status==='refunded'?'+':'−')+amt.textContent;
+  head.append(type,amt);card.append(head);
   card.append(arbRow(t('ব্যবহারকারী','User'),(row.user_name||t('নাম নেই','No name'))+' · '+(row.user_phone||'')));
   card.append(arbRow(t('মাধ্যম','Method'),providerNames[row.provider]||row.provider));
-  if(row.kind==='deposit'){card.append(arbRow(t('প্রেরক নম্বর','Sender number'),row.sender));card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));card.append(arbRow(t('ট্রানজেকশন আইডি','Transaction ID'),row.trx));}
-  else{card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));if(row.payout_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.payout_type==='merchant'?t('মার্চেন্ট','Merchant'):row.payout_type==='agent'?t('এজেন্ট','Agent'):t('পার্সোনাল','Personal')));if(row.kind==='external')card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee||0)));else if(row.fee)card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee)));}
+  if(row.kind==='deposit'){card.append(arbRow(t('প্রেরক নম্বর','Sender number'),row.sender));card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));card.append(arbRow(t('ট্রানজেকশন আইডি','Transaction ID'),row.trx));if(row.destination_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.destination_type==='personal'?t('পার্সোনাল','Personal'):row.destination_type==='agent'?t('এজেন্ট','Agent'):row.destination_type));}
+  else{card.append(arbRow(row.kind==='internal'?t('প্রাপক অ্যাকাউন্ট','Recipient account'):t('প্রাপক নম্বর','Recipient number'),row.destination));if(row.payout_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.payout_type==='merchant'?t('মার্চেন্ট','Merchant'):row.payout_type==='agent'?t('এজেন্ট','Agent'):t('পার্সোনাল','Personal')));if(row.kind==='external')card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee||0)));else if(row.fee)card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee)));}
   {const line=arbRow(t('স্ট্যাটাস','Status'),'');const badge=line.querySelector('b');badge.textContent=arbStatusLabel(row);badge.className='arb-badge '+row.status;card.append(line);}
-  card.append(arbRow(t('সময়','Time'),arbWhen(row.created)));
+  card.append(arbRow(t('রেকর্ড আইডি','Record ID'),row.id),arbRow(t('সময়','Time'),arbWhen(row.created)));
   if(actionable&&row.kind==='deposit'&&row.status==='pending')arbActions(card,[
    [t('অ্যাপ্রুভ করুন (টাকা যোগ হবে)','Approve (credit wallet)'),'arb-approve',(arbTaka(row.amount)+' '+t('অনুমোদন করে ওয়ালেটে যোগ করবেন?','will be approved and credited to the wallet. Continue?')),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'approve',amount:row.amount,confirmed:true}),arbTaka(row.amount)+' '+t('সফলভাবে ','successfully credited to ')+arbWho(row)+t('-এর অ্যাকাউন্টে যোগ হয়েছে',' '))],
    [t('বাতিল করুন','Reject'),'arb-decline',t('এই ডিপোজিট অনুরোধ বাতিল করবেন?','Decline this deposit request?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'reject',amount:row.amount,confirmed:true}),t('অনুরোধ বাতিল হয়েছে।','Request declined.'))]
@@ -543,7 +546,7 @@ export function createLedgerAdmin({api,t,isActive}){
  }
  function arbBankCard(r,actionable){
   const card=el('article','');card.className='arb-card';card.dataset.arbId=r.id;
-  const head=el('div','');head.className='arb-card-head';const amt=el('strong',arbTaka(r.bdt_paisa));amt.className='arb-amount';
+  const head=el('div','');head.className='arb-card-head';const amt=el('strong','+'+arbTaka(r.bdt_paisa));amt.className='arb-amount';
   head.append(el('span',t('ব্যাংক ডিপোজিট','Bank deposit')),amt);card.append(head);
   card.append(arbRow(t('ব্যবহারকারী','User'),(r.user_name||t('নাম নেই','No name'))+' · '+(r.user_phone||'')));
   card.append(arbRow(t('মাধ্যম','Method'),(r.bank_name||'')+' ('+r.currency+' '+showMoney(r.amount_minor)+')'));
@@ -565,24 +568,33 @@ export function createLedgerAdmin({api,t,isActive}){
   host.replaceChildren();
   for(const b of document.querySelectorAll('[data-arb-tab]'))b.setAttribute('aria-selected',String(b.dataset.arbTab===arb.tab));
   document.body.classList.toggle('arb-settings-open',arb.tab==='channels');
+  $('arb-filters').hidden=arb.tab==='channels';
+  $('arb-pagination').hidden=arb.tab!=='all';
   const d=arb.data;
-  const deps=d.pending.filter(o=>o.kind==='deposit').map(o=>({at:o.created,node:()=>arbOrderCard(o,true)}))
-   .concat(d.bankReceipts.filter(r=>r.status==='pending').map(r=>({at:r.created,node:()=>arbBankCard(r,true)}))).sort((a,b)=>b.at-a.at);
-  const wds=d.pending.filter(o=>o.kind==='external');
-  $('arb-count-deposits').textContent=String(deps.length);$('arb-count-withdrawals').textContent=String(wds.length);
+  const filters=()=>({search:$('arb-search').value.trim(),provider:$('arb-provider').value,status:$('arb-filter-status').value});
+  const matches=(r,bank=false)=>{const f=filters(),status=['approved','settled'].includes(r.status)?'completed':r.status;
+   return (!f.provider||f.provider===(bank?'bank':r.provider))&&(!f.status||status===f.status)&&(!f.search||[r.id,r.sender,r.destination,r.trx,r.user_name,r.user_phone,r.transfer_ref,r.bank_name].join(' ').toLowerCase().includes(f.search.toLowerCase()));};
+
+  const deps=d.pending.filter(o=>o.kind==='deposit'&&matches(o)).map(o=>({at:o.created,node:()=>arbOrderCard(o,true)}))
+   .concat(d.bankReceipts.filter(r=>r.status==='pending'&&matches(r,true)).map(r=>({at:r.created,node:()=>arbBankCard(r,true)}))).sort((a,b)=>b.at-a.at);
+  const wds=d.pending.filter(o=>['external','recharge'].includes(o.kind)&&matches(o));
+  $('arb-count-deposits').textContent=String(d.pending.filter(o=>o.kind==='deposit').length+d.bankReceipts.filter(r=>r.status==='pending').length);$('arb-count-withdrawals').textContent=String(d.pending.filter(o=>['external','recharge'].includes(o.kind)).length);
   const empty=s=>host.append(el('p',s));
   if(arb.tab==='deposits'){if(!deps.length)empty(t('কোনো অপেক্ষমাণ ডিপোজিট নেই।','No pending deposits.'));for(const x of deps)host.append(x.node());}
-  if(arb.tab==='withdrawals'){if(!wds.length)empty(t('কোনো অপেক্ষমাণ ক্যাশ আউট নেই। ক্যাশ আউট যাচাইকৃত ব্যালেন্স থেকে সঙ্গে সঙ্গে সম্পন্ন হয়।','No pending cash outs. Cash Out completes instantly from verified balance.'));for(const o of wds)host.append(arbOrderCard(o,true));}
+  if(arb.tab==='withdrawals'){if(!wds.length)empty(t('মিলছে এমন অপেক্ষমাণ লেনদেন নেই।','No matching pending payments.'));for(const o of wds)host.append(arbOrderCard(o,true));}
   if(arb.tab==='all'){
-   const rows=d.all.map(o=>({at:o.created,node:()=>arbOrderCard(o,false)})).concat(d.bankReceipts.map(r=>({at:r.created,node:()=>arbBankCard(r,false)}))).sort((a,b)=>b.at-a.at);
-   if(!rows.length)empty(t('কোনো লেনদেন নেই।','No transactions.'));for(const x of rows)host.append(x.node());
+   if(!arb.history){empty(t('লেনদেন লোড হচ্ছে…','Loading transactions…'));return;}
+   $('arb-prev').disabled=arb.cursors.length===1;$('arb-next').disabled=!arb.history.next;
+   if(!arb.history.rows.length)empty(t('মিলছে এমন লেনদেন নেই।','No matching transactions.'));
+   for(const r of arb.history.rows)host.append(r.kind==='bank_deposit'?arbBankCard(r,false):arbOrderCard(r,false));
   }
   if(arb.tab==='channels'){
    host.append(el('h3',t('অ্যাড মানি নম্বর','Add Money numbers')));
    if(!d.channels.length)empty(t('কোনো নম্বর সংরক্ষিত নেই।','No numbers saved.'));
    for(const c of d.channels){
     const card=el('article','');card.className='arb-card';
-    card.append(arbRow(providerNames[c.provider]||c.provider,c.destination),arbRow(t('ধরন','Type'),c.account_type||''),arbRow(t('অবস্থা','State'),c.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled')));
+    const provider=arbRow(providerNames[c.provider]||c.provider,c.destination);addProviderIcon(provider.firstChild,c.provider);
+    card.append(provider,arbRow(t('ধরন','Type'),c.account_type||''),arbRow(t('অবস্থা','State'),c.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled')));
     const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>editChannelEntry(c);
     const toggle=el('button',c.enabled?t('বন্ধ করুন','Turn off'):t('চালু করুন','Turn on'));toggle.type='button';
     toggle.onclick=async()=>{
@@ -590,7 +602,8 @@ export function createLedgerAdmin({api,t,isActive}){
      try{await arbDo(()=>api('ledger-channel-toggle',{id:c.id,enabled:!c.enabled}),t('নম্বরের অবস্থা আপডেট হয়েছে।','Number visibility updated.'));}
      finally{toggle.disabled=false;}
     };
-    card.append(edit,toggle);
+    const copy=el('button',t('কপি','Copy'));copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(c.destination);arbToast(t('নম্বর কপি হয়েছে।','Number copied.'));}catch{arbToast(t('কপি করা যায়নি।','Could not copy.'),true);}};
+    card.append(edit,toggle,copy);
     arbActions(card,[[t('মুছুন','Delete'),'arb-decline',t('শুধু এই নম্বরটি মুছবেন?','Delete only this number?'),()=>arbDo(()=>api('ledger-channel-delete',{id:c.id}),t('নম্বর মুছে ফেলা হয়েছে।','Number deleted.'))]]);
     host.append(card);
    }
@@ -603,25 +616,35 @@ export function createLedgerAdmin({api,t,isActive}){
  async function loadArb(){
   if(!$('arb-list')||!isActive())return;
   const n=++arb.rev;
-  try{const d=await api('ledger-queue');if(n!==arb.rev||!isActive())return;arb.data=d;renderArb();}
-  catch{$('arb-status').textContent=t('তালিকা পাওয়া যায়নি।','Could not load the list.');}
+  try{
+   const d=await api('ledger-queue');
+   const history=arb.tab==='all'?await api('ledger-history',{search:$('arb-search').value,provider:$('arb-provider').value,status:$('arb-filter-status').value,cursor:arb.cursors.at(-1)}):null;
+   if(n!==arb.rev||!isActive())return;arb.data=d;arb.history=history;renderArb();
+  }
+  catch{if(n===arb.rev&&isActive())$('arb-status').textContent=t('ডাটাবেজ থেকে সর্বশেষ তালিকা পাওয়া যায়নি। আবার চেষ্টা করুন।','Could not refresh from the database. Please retry.');}
   clearTimeout(arb.timer);arb.timer=setTimeout(()=>{if(isActive()&&!document.hidden)void loadArb();},8000);
  }
- for(const b of document.querySelectorAll('[data-arb-tab]'))b.onclick=()=>{arb.tab=b.dataset.arbTab;$('arb-list')?.querySelector('.arb-confirm')?.remove();renderArb();};
+ for(const b of document.querySelectorAll('[data-arb-tab]'))b.onclick=()=>{arb.tab=b.dataset.arbTab;arb.history=null;arb.cursors=[null];$('arb-list')?.querySelector('.arb-confirm')?.remove();renderArb();void loadArb();};
  if($('arb-refresh'))$('arb-refresh').onclick=()=>loadArb();
+ let filterTimer;
+ for(const id of ['arb-search','arb-provider','arb-filter-status'])$(id).addEventListener(id==='arb-search'?'input':'change',()=>{
+   arb.rev++;arb.history=null;arb.cursors=[null];renderArb();clearTimeout(filterTimer);filterTimer=setTimeout(()=>loadArb(),250);
+ });
+ $('arb-prev').onclick=()=>{if(arb.cursors.length>1){arb.cursors.pop();arb.history=null;renderArb();void loadArb();}};
+ $('arb-next').onclick=()=>{if(arb.history?.next){arb.cursors.push(arb.history.next);arb.history=null;renderArb();void loadArb();}};
 
  // Deep link from a push notification (?focus=deposit|withdrawal|all|notifications&id=...).
  // Applied only after the Calculator unlock reveals the panel.
- function applyAdminFocus(){
+ async function applyAdminFocus(){
   const q=new URLSearchParams(location.search);const focus=q.get('focus');if(!focus)return;
   const id=q.get('id');
   history.replaceState(history.state,'',location.pathname+(document.documentElement.lang==='en'?'?lang=en':''));
   if(focus==='notifications'){const n=$('live-notifs');n?.scrollIntoView({behavior:'smooth',block:'start'});n?.classList.add('arb-highlight');setTimeout(()=>n?.classList.remove('arb-highlight'),4000);return;}
   const tab=['deposit','withdrawal','all'].includes(focus)?(focus==='deposit'?'deposits':focus==='withdrawal'?'withdrawals':'all'):'deposits';
-  arb.tab=tab;renderArb();
+  arb.tab=tab;arb.history=null;arb.cursors=[null];await loadArb();
   const board=$('admin-review-board');
   let card=id?document.querySelector('#arb-list [data-arb-id="'+CSS.escape(id)+'"]'):null;
-  if(id&&!card){arb.tab='all';renderArb();card=document.querySelector('#arb-list [data-arb-id="'+CSS.escape(id)+'"]');}
+  if(id&&!card){arb.tab='all';arb.history=null;await loadArb();card=document.querySelector('#arb-list [data-arb-id="'+CSS.escape(id)+'"]');}
   const target=card||board;target?.scrollIntoView({behavior:'smooth',block:card?'center':'start'});
   target?.classList.add('arb-highlight');setTimeout(()=>target?.classList.remove('arb-highlight'),4000);
  }

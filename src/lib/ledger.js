@@ -304,6 +304,34 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
     bankId,b.country,b.bankName.trim(),accountType,b.beneficiary.trim(),b.accountNumber.trim(),routingNumber,iban,swift,branch,instructions,logoUrl,resolvedLogoKey,logoData,b.currency,b.enabled?1:0,now,hash,now).first();
    return reply(row?200:401,{id:row?.id||bankId});
  }
+ // Paginated history from D1, including bank receipts. The cursor is stable
+ // even when multiple transactions have the same timestamp.
+ if(a==='ledger-history'){
+   const q=typeof b.search==='string'?b.search.trim().slice(0,100):'';
+   const provider=typeof b.provider==='string'?b.provider:'';
+   const status=typeof b.status==='string'?b.status:'';
+   if(!['',...channels,'bank'].includes(provider)||!['','pending','processing','completed','rejected','refunded'].includes(status))return reply(400);
+   const cursor=b.cursor;
+   if(cursor!=null&&(!Number.isSafeInteger(cursor.created)||typeof cursor.id!=='string'||cursor.id.length>100))return reply(400);
+   const created=cursor?.created??Number.MAX_SAFE_INTEGER,id=cursor?.id??'~';
+   const [orders,receipts]=await db.batch([
+    sql(`SELECT s.*,coalesce(pm.flow,'') AS flow,coalesce(pm.account_type,'') AS payout_type,p.name AS user_name,p.phone AS user_phone
+      FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid
+      WHERE (s.created<? OR (s.created=? AND s.id<?))
+      AND (?='' OR s.provider=?) AND (?='' OR s.status=?)
+      AND (?='' OR instr(lower(coalesce(s.id,'')||' '||coalesce(s.sender,'')||' '||coalesce(s.destination,'')||' '||coalesce(s.trx,'')||' '||coalesce(p.name,'')||' '||coalesce(p.phone,'')),lower(?))>0)
+      ORDER BY s.created DESC,s.id DESC LIMIT 51`,created,created,id,provider,provider,status,status,q,q),
+    sql(`SELECT r.id,r.uid,r.bank_id,r.country,r.currency,r.amount_minor,r.bdt_paisa,r.transfer_ref,r.status,r.created,k.bank_name,p.name AS user_name,p.phone AS user_phone,'bank_deposit' AS kind
+      FROM gp_bank_receipts r JOIN gp_wallet_international_banks k ON k.id=r.bank_id LEFT JOIN gp_wallet_profiles p ON p.uid=r.uid
+      WHERE (r.created<? OR (r.created=? AND r.id<?)) AND (?='' OR ?='bank')
+      AND (?='' OR CASE WHEN r.status IN ('approved','settled') THEN 'completed' ELSE r.status END=?)
+      AND (?='' OR instr(lower(r.id||' '||coalesce(r.transfer_ref,'')||' '||coalesce(k.bank_name,'')||' '||coalesce(p.name,'')||' '||coalesce(p.phone,'')),lower(?))>0)
+      ORDER BY r.created DESC,r.id DESC LIMIT 51`,created,created,id,provider,provider,status,status,q,q)
+   ]);
+   const rows=[...orders.results,...receipts.results].sort((a,b)=>b.created-a.created||(a.id<b.id?1:a.id>b.id?-1:0));
+   const page=rows.slice(0,50),last=page.at(-1);
+   return reply(200,{rows:page,next:rows.length>50?{created:last.created,id:last.id}:null});
+ }
  if(a==='ledger-queue'){
    if(!await sql('SELECT 1 AS ok WHERE '+auth,hash,now).first())return reply(401);
    const [pending,all,channels,banks]=await db.batch([
@@ -362,7 +390,10 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
        b.provider,b.destination,b.enabled?1:0,b.accountType,now,id).first()
      :await sql('INSERT INTO gp_wallet_channel_entries(id,provider,destination,enabled,changed,account_type) VALUES(?,?,?,?,?,?) RETURNING id',
        crypto.randomUUID(),b.provider,b.destination,b.enabled?1:0,now,b.accountType).first();
-    return reply(row?200:404,{ok:!!row,id:row?.id||null});
+    if(!row)return reply(404,{ok:false});
+    const saved=await sql('SELECT id,provider,destination,account_type,enabled FROM gp_wallet_channel_entries WHERE id=?',row.id).first();
+    if(!saved||saved.provider!==b.provider||saved.destination!==b.destination||saved.account_type!==b.accountType||!!saved.enabled!==b.enabled)return reply(409,{code:'channel_readback_mismatch'});
+    return reply(200,{ok:true,id:saved.id});
    }catch(e){if(/UNIQUE constraint/.test(String(e)))return reply(409,{code:'channel_exists'});throw e;}
  }
  if(a==='ledger-channel-toggle'){

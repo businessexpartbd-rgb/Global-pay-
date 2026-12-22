@@ -45,10 +45,10 @@ const adminClient=readFileSync(new URL('../src/lib/ledger-admin.js',import.meta.
 assert.ok(adminClient.includes("ledger-channel-delete',{id:c.id}")&&adminClient.includes("ledger-channel-toggle',{id:c.id"),
  'Multiple numbers must be edited/deleted/toggled by entry ID, not provider.');
 const consoleJs=readFileSync(new URL('../src/lib/console.js',import.meta.url),'utf8');
-assert.ok(consoleJs.includes('scheduleCalculatorLock')&&consoleJs.includes('session.unlockUntil'),'Five-minute deadline must persist across refresh.');
+assert.ok(consoleJs.includes('scheduleCalculatorLock')&&consoleJs.includes('session.unlockUntil'),'Two-minute deadline must persist across refresh.');
 assert.ok(consoleJs.includes('credentials: "same-origin"')&&consoleJs.includes('cache: "no-store"'),
  'Admin API must send its own HttpOnly session cookie and bypass cached session results.');
 assert.ok(control.includes('return reply(200, { state: "none" });') && control.includes('A valid session must NEVER be sent back'),
  'Valid Admin session + wrong calculator PIN may not open email/password login.');
-assert.ok(!consoleJs.includes('addEventListener("pagehide", relockForReentry)'),'Backgrounding must not immediately lock a valid five-minute session.');
+assert.ok(!consoleJs.includes('addEventListener("pagehide", relockForReentry)'),'Backgrounding must not immediately lock a valid two-minute session.');
 console.log('Architecture guard passed: globalpay-agency serves all four globalpay.agency domains with globalpay_db');

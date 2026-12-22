@@ -12,7 +12,7 @@ OTHER='7a1d4989-4da8-4d0c-9ab5-9e3c47878698'
 RASTER='data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoEAAQAAUAmJaQAA3AA/vz0AAA='
 try:
  with sync_playwright() as pw:
-  browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
+  browser=pw.chromium.launch(executable_path=os.getenv('GP_TEST_CHROME'),headless=True,args=['--no-sandbox'])
   for lang in ('bn','en'):
    ctx=browser.new_context(viewport={'width':320,'height':780},is_mobile=True,has_touch=True)
    p=ctx.new_page();errors=[];sent=[];display={}
@@ -164,3 +164,7 @@ try:
   browser.close()
 finally:
  server.shutdown()
+
+# The production Admin update must also remain covered in the existing CI mobile run.
+import runpy
+runpy.run_path(os.path.join(os.path.dirname(__file__),'admin-mobile.py'),run_name='__main__')
