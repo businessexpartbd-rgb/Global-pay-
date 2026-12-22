@@ -13,7 +13,7 @@ const profileHref='/app/wallet/?mode=profile'+(en?'&lang=en':'');
  <div class="gp-profile-drawer-person"><img id="gp-profile-drawer-avatar" src="/images/customer-avatar.svg" alt="" width="60" height="60"/><strong id="gp-profile-drawer-name">{t('আমার ওয়ালেট','My wallet')}</strong></div>
  <nav class="gp-profile-drawer-links" aria-label={t('প্রোফাইল মেনু','Profile menu')}>
   <a data-profile-route="profile" href={profileHref}><Icon name="users"/><span>{t('প্রোফাইল ও ছবি','Profile & photo')}</span><Icon name="right"/></a>
-  <a data-profile-route="settings" href={profileHref+'&section=settings'}><Icon name="shield"/><span>{t('সেটিংস','Settings')}</span><Icon name="right"/></a>
+  <a data-profile-route="settings" href={profileHref+'&section=settings'}><Icon name="settings"/><span>{t('সেটিংস','Settings')}</span><Icon name="right"/></a>
   <a href={'/app/wallet/?mode=support'+(en?'&lang=en':'')}><Icon name="chat"/><span>{t('সহায়তা','Support')}</span><Icon name="right"/></a>
  </nav>
 </dialog>

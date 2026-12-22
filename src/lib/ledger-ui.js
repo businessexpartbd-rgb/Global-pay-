@@ -1311,7 +1311,7 @@ function updateBiometricButtons(countOverride){
  const badge=$('passkey-status-badge');
  if(badge){
   badge.className='profile-bio-badge '+(count>0?'is-active':'is-inactive');
-  badge.textContent=count>0?t('সক্রিয় ('+count+'টি ডিভাইস)','Active ('+count+' device'+(count>1?'s':'')+')'):t('সেট করা নেই','Not set');
+  badge.textContent=count>0?t(count+'টি Passkey নিবন্ধিত',count+' registered passkey'+(count>1?'s':'')):t('সেট করা নেই','Not set');
  }
  for(const id of ['order-biometric-btn','intl-biometric-btn','bill-biometric-btn','pin-lock-biometric-btn']){
   const btn=$(id);if(btn)btn.hidden=!active;

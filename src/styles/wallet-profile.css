@@ -20,3 +20,11 @@ dialog.gp-settings-dialog{width:min(94vw,480px);max-height:88dvh;border:0;border
 .gp-settings-body form{margin:0;padding:0}
 .gp-settings-open-btn{width:100%;margin:10px 0;font-weight:700;background:#fff0f6;color:#a81052;border:1px solid #efd5e2}
 @media(prefers-reduced-motion:reduce){dialog.gp-profile-drawer[open]{animation:none}}
+
+.gp-settings-body details[id^="settings-"]>summary{display:flex;align-items:center;gap:10px;min-height:42px;list-style:none}
+.gp-settings-body details[id^="settings-"]>summary::-webkit-details-marker{display:none}
+.gp-settings-body details[id^="settings-"]>summary::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;margin-right:5px;flex:none}
+.gp-settings-body details[id^="settings-"][open]>summary::after{transform:rotate(225deg)}
+.gp-settings-body details[id^="settings-"]>summary svg,.gp-settings-open-btn svg{width:22px;height:22px;flex:none;color:#a81052}
+.gp-settings-open-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.gp-settings-body summary:focus-visible,.gp-settings-open-btn:focus-visible{outline:2px solid #a81052;outline-offset:2px}

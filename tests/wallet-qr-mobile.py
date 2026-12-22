@@ -142,6 +142,8 @@ try:
    assert p.locator('#profile-view').is_visible() and p.locator('#dashboard-identity').is_hidden()
    p.locator('#profile-settings-open').click()
    p.locator('#wallet-settings-dialog').wait_for(state='visible')
+   assert p.locator('#wallet-settings-dialog details[id^=settings-] > summary > svg').count()==5
+   assert p.locator('#profile-settings-open svg').count()==1
    p.locator('#settings-biometric summary').click()
    assert p.locator('#passkey-card').is_visible()
    p.locator('#wallet-settings-close').click()
