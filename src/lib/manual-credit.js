@@ -59,17 +59,24 @@ export async function manualAdmin({b,sql,db,now,reply,hash,limited}){
   return reply(200,{rows:page,next:rows.length>50?{created:last.created,key:last.key}:null,names});
  }
  if(a==='ledger-manual-list'){
+  const uid=clean(b.uid);
+  if(uid&&!/^[0-9a-f-]{36}$/i.test(uid))return reply(400);
   const [credits,messages]=await Promise.all([
-   sql('SELECT c.*,p.name AS customer_name,p.phone AS customer_phone FROM gp_manual_credits c LEFT JOIN gp_wallet_profiles p ON p.uid=c.uid ORDER BY c.created DESC LIMIT 100').all(),
-   sql('SELECT id,uid,credit_id,message,created FROM gp_wallet_messages ORDER BY created DESC LIMIT 50').all()
+   sql("SELECT c.*,p.name AS customer_name FROM gp_manual_credits c LEFT JOIN gp_wallet_profiles p ON p.uid=c.uid WHERE (?='' OR c.uid=?) ORDER BY c.created DESC LIMIT 100",uid,uid).all(),
+   sql("SELECT id,uid,credit_id,message,created FROM gp_wallet_messages WHERE (?='' OR uid=?) ORDER BY created DESC LIMIT 50",uid,uid).all()
   ]);
   return reply(200,{credits:credits.results,messages:messages.results});
  }
  if(a==='ledger-manual-balance'){
-  const uid=clean(b.uid);
-  if(!/^[0-9a-f-]{36}$/i.test(uid))return reply(400);
-  const user=await sql('SELECT p.name,p.phone,coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS balance FROM gp_wallet_profiles p WHERE p.uid=?','user:'+uid,uid).first();
-  return user?reply(200,{uid,name:user.name,phoneLast4:(user.phone||'').slice(-4),balance:user.balance}):reply(404,{code:'customer_not_found'});
+  const key=clean(b.uid);
+  if(!/^(?:[0-9]{8}|[0-9a-f-]{36})$/i.test(key))return reply(400);
+  await sql("CREATE TABLE IF NOT EXISTS gp_wallet_support_codes (uid TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE CHECK(length(code)=8), created INTEGER NOT NULL)").run();
+  const user=await sql(`SELECT u.id AS uid,coalesce(d.display_name,p.name,'') AS name,p.phone,coalesce(sc.code,'') AS support_code,
+   coalesce((SELECT balance FROM gp_wallet_balances WHERE account='user:'||u.id),0) AS balance
+   FROM gp_wallet_users u LEFT JOIN gp_wallet_profiles p ON p.uid=u.id
+   LEFT JOIN gp_wallet_display d ON d.uid=u.id LEFT JOIN gp_wallet_support_codes sc ON sc.uid=u.id
+   WHERE u.id=? OR sc.code=?`,key.toLowerCase(),key).first();
+  return user?reply(200,{uid:user.uid,name:user.name,supportCode:user.support_code,phoneLast4:(user.phone||'').slice(-4),balance:user.balance}):reply(404,{code:'customer_not_found'});
  }
  if(a==='ledger-manual-create'){
   const uid=clean(b.uid),amount=b.amount,note=clean(b.note);
@@ -90,10 +97,11 @@ export async function manualAdmin({b,sql,db,now,reply,hash,limited}){
  if(a==='ledger-manual-review'){
   const id=clean(b.id),decision=b.decision;
   if(!/^[0-9a-f-]{36}$/i.test(id)||!['approved','rejected'].includes(decision))return reply(400);
-  const message=clean(b.message)|| (decision==='approved'?'আসসালামু আলাইকুম। আপনার অনুমোদিত ক্রেডিটটি ওয়ালেটে যোগ হয়েছে।':'আসসালামু আলাইকুম। আপনার ক্রেডিট অনুরোধটি বাতিল হয়েছে।');
-  if(message.length>500)return reply(400);
+  const requestedMessage=clean(b.message);
+  if(requestedMessage.length>500)return reply(400);
   const result=await sql("UPDATE gp_manual_credits SET status=?,reviewed=?,reviewer=? WHERE id=? AND status='pending' RETURNING uid,amount",decision,now,hash,id).first();
   if(!result)return reply(409,{code:'already_reviewed'});
+  const message=requestedMessage||(decision==='approved'?'আসসালামু আলাইকুম স্যার। ✅ আপনার অনুমোদিত ৳'+(result.amount/100).toFixed(2)+' ক্রেডিট ওয়ালেটে যোগ হয়েছে।':'আসসালামু আলাইকুম স্যার। আপনার ক্রেডিট অনুরোধটি অনুমোদিত হয়নি।');
   await sql('INSERT INTO gp_wallet_messages(id,uid,credit_id,message,created) VALUES(?,?,?,?,?)',uuid(),result.uid,id,message,now).run();
   return reply(200,{ok:true,status:decision});
  }

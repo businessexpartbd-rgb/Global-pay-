@@ -19,7 +19,7 @@ try:
    deadline=int(time.time()*1000)+120000
    authenticated=True
    uid='38063bba-e10d-4e2b-8bd2-0e49973cc598'
-   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   credit_requests=[];errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    def api(route):
     b=route.request.post_data_json;a=b['action']
     if a=='admin-session' and not authenticated:
@@ -32,6 +32,12 @@ try:
           'ledger-support-list':{'tickets':[]},'requests':{'rows':[]},
           'ledger-manual-list':{'credits':[]},'ledger-manual-users':{'users':[{'uid':uid,'created':1760000000000,'name':'Fixture','phone':'••••0001','email':'f•••@example.test','referral':'ABC123DEF456','support_code':'12345678'}],'next':None},'ledger-user-history':{'rows':[{'id':'fixture-order','uid':uid,'kind':'deposit','amount':5000,'status':'pending','created':1760000000000}],'next':None,'names':[]},'ledger-bill-list':{'categories':[],'billers':[],'orders':[]},
           'team-list':{'members':[],'capacity':5}}.get(a,{})
+    if a=='ledger-manual-balance':
+     assert b['uid'] in ('12345678',uid)
+     data={'uid':uid,'name':'Fixture','supportCode':'12345678','balance':90000}
+    if a=='ledger-manual-create':
+     credit_requests.append(b)
+     data={'id':'fixture-credit','status':'pending'}
     if a=='calc-lock':data={'ok':True}
     if a=='calc-unlock':data={'state':'unlocked','unlockUntil':int(time.time()*1000)+120000} if b.get('code')=='573921' else {'state':'none'}
     if a in ('calc-keepalive','calc-reload'):data={'unlockUntil':int(time.time()*1000)+120000}
@@ -89,6 +95,19 @@ try:
      page.locator('#user-directory-rows button').filter(has_text=__import__('re').compile('হিস্ট্রি|History')).click()
      page.locator('#user-history-rows tr').first.wait_for()
      assert page.locator('#user-history-uid').input_value()==uid
+    if target=='manual-credit-admin':
+     page.locator('#manual-balance-check-form input').fill('12345678')
+     page.locator('#manual-customer-details').wait_for(state='visible')
+     assert 'Fixture' in page.locator('#manual-balance-result').inner_text()
+     assert page.locator('#manual-customer-history p').count()==1
+     page.locator('#manual-credit-form input[name="amount"]').fill('1000')
+     assert '1,900.00' in page.locator('#manual-credit-preview').inner_text() if lang=='en' else '১,৯০০.০০' in page.locator('#manual-credit-preview').inner_text()
+     page.once('dialog',lambda d:d.accept())
+     page.locator('#manual-credit-form button[type="submit"]').click()
+     page.wait_for_function("document.querySelector('#manual-credit-status').textContent.includes('Credit request recorded') || document.querySelector('#manual-credit-status').textContent.includes('ক্রেডিট অনুরোধ তৈরি')")
+     assert len(credit_requests)==1 and credit_requests[0]['amount']==100000 and credit_requests[0]['uid']==uid
+     page.locator('#manual-balance-check-form input').fill('123')
+     assert page.locator('#manual-customer-details').is_hidden()
     if target=='ledger-admin':
      assert page.locator('#admin-dialog-content #ledger-orders').count()==0
     if target=='user-history-admin':

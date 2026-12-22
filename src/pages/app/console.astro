@@ -291,29 +291,26 @@ Astro.response.headers.set(
       <h3>{t('নাম পরিবর্তনের রেকর্ড (নতুন পরিবর্তন থেকে)','Name changes (recorded from this update)')}</h3><div id="user-history-names"></div>
     </section>
     <section id="manual-credit-admin">
-      <h2>{t('ম্যানুয়াল ওয়ালেট ক্রেডিট ও গ্রাহক বার্তা','Manual wallet credits and customer messages')}</h2>
-      <p>{t('ক্রেডিট প্রথমে Pending থাকবে। যাচাই করে অনুমোদন দিলে গ্রাহকের ব্যবহারযোগ্য ব্যালেন্সে যোগ হবে।','Credits start pending; approving posts spendable wallet balance.')}</p>
       <form id="manual-balance-check-form">
-         <label>{t('গ্রাহকের ওয়ালেট আইডি দিয়ে বর্তমান ব্যালেন্স যাচাই','Check current balance by customer wallet ID')}<input name="uid" maxlength="36" required autocomplete="off"/></label>
-         <button type="submit">{t('লাইভ লেজার ব্যালেন্স যাচাই','Check ledger balance')}</button>
-         <p id="manual-balance-result" role="status" aria-live="polite"></p>
-       </form>
-       <p>{t('অ্যাডমিনের অনুমোদিত গিফট/ক্রেডিট গ্রাহকের মূল ওয়ালেট ব্যালেন্সে যোগ হয়। গ্রাহক সেই ব্যালেন্স দিয়ে অন্য Global Pay ওয়ালেটে পাঠাতে পারবেন; বাহ্যিক মোবাইল রিচার্জ ও MFS পেমেন্ট আলাদা সেটেলমেন্টের বিষয়।','Approved admin gifts/credits enter the main wallet ledger and can be transferred to another Global Pay wallet. External recharge and MFS payments require separate settlement.')}</p>
-       <form id="manual-credit-form">
-        <label>{t('গ্রাহকের ওয়ালেট আইডি','Customer wallet ID')}<input name="uid" required maxlength="36"/></label>
-        <label>{t('অতিরিক্ত ক্রেডিট (টাকা)','Credit amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" required/></label>
-        <label>{t('ক্রেডিটের কারণ','Credit reason')}<select id="credit-note-template"><option value="">{t('নিজে লিখুন','Write manually')}</option><option value="adjustment">{t('ব্যালেন্স সমন্বয়','Balance adjustment')}</option><option value="welcome">{t('স্বাগত ক্রেডিট','Welcome credit')}</option></select></label>
-        <label>{t('গ্রাহককে কারণ বা বার্তা','Customer-facing reason')}<textarea name="note" required maxlength="500"></textarea></label>
-        <button type="submit">{t('পেন্ডিং ক্রেডিট তৈরি','Create pending credit')}</button>
+        <label>{t('ইউজার কোড / ওয়ালেট আইডি','User code / wallet ID')}<input name="uid" maxlength="36" required autocomplete="off" placeholder={t('৮ সংখ্যার কোড','8-digit code')}/></label>
+        <p id="manual-balance-result" role="status" aria-live="polite"></p>
       </form>
-      <form id="manual-message-form">
-        <label>{t('গ্রাহকের ওয়ালেট আইডি','Customer wallet ID')}<input name="uid" required maxlength="36"/></label>
-        <label>{t('কাস্টম নোটিফিকেশন','Custom notification')}<textarea name="message" required maxlength="500"></textarea></label>
-        <button type="submit">{t('গ্রাহককে বার্তা পাঠান','Send customer message')}</button>
-      </form>
+      <div id="manual-customer-details" hidden>
+        <form id="manual-credit-form">
+          <label>{t('যোগ করার পরিমাণ (টাকা)','Amount to add (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" inputmode="decimal" required/></label>
+          <p id="manual-credit-preview" aria-live="polite"></p>
+          <label>{t('বার্তার ধরন','Message type')}<select id="credit-note-template"><option value="welcome">{t('🎁 স্বাগত ক্রেডিট','🎁 Welcome credit')}</option><option value="gift">{t('✨ উপহার ক্রেডিট','✨ Gift credit')}</option><option value="adjustment">{t('📝 ব্যালেন্স সমন্বয়','📝 Balance adjustment')}</option></select></label>
+          <p id="manual-note-preview"></p>
+          <button type="submit">{t('ক্রেডিট যাচাইয়ের অনুরোধ','Request credit review')}</button>
+        </form>
+        <p class="small">{t('অনুমোদনের পরেই ব্যালেন্স যোগ হবে।','Balance changes only after approval.')}</p>
+        <h3>{t('ক্রেডিট যাচাই ও রেকর্ড','Credit review and records')}</h3>
+        <div id="manual-credit-list"></div>
+        <h3>{t('সাম্প্রতিক লেনদেন','Recent transactions')}</h3>
+        <div id="manual-customer-history"></div>
+        <button type="button" id="manual-credit-refresh">{t('রিফ্রেশ','Refresh')}</button>
+      </div>
       <p id="manual-credit-status" role="status"></p>
-      <button type="button" id="manual-credit-refresh">{t('ক্রেডিট ও বার্তা রিফ্রেশ','Refresh credits and messages')}</button>
-      <div id="manual-credit-list"></div>
     </section>
     <section id="bill-pay-admin">
       <h2>{t('বিল পে ম্যানেজমেন্ট','Bill Pay management')}</h2>
@@ -1257,4 +1254,8 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 @media(prefers-reduced-motion:reduce){#calc-grid .k{transition:none}}
 #admin-loading{background:#fff6fa}
 .code-copy{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:5px 0}.code-copy code{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.code-copy button{min-height:32px!important;width:auto!important;padding:4px 8px!important}
+</style>
+
+<style is:global>
+#manual-customer-details[hidden]{display:none} #manual-credit-preview,#manual-note-preview{background:#fff0f6;border-radius:9px;padding:8px;font-size:13px;margin:6px 0;overflow-wrap:anywhere} #manual-customer-history p{font-size:13px;padding:5px 0;margin:0;border-bottom:1px solid #f0dce7;overflow-wrap:anywhere} #manual-credit-admin h3{margin:12px 0 6px;font-size:15px}
 </style>

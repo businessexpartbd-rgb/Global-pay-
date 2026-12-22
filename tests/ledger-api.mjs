@@ -132,6 +132,14 @@ assert.match(exact.users[0].support_code,/^[0-9]{8}$/);
 assert.notEqual(directory.users.find(x=>x.uid===a.id).support_code,directory.users.find(x=>x.uid===b.id).support_code);
 const bySupport=await call('ledger-manual-users',{query:exact.users[0].support_code},owner);
 assert(bySupport.users.some(x=>x.uid===a.id&&x.support_code===exact.users[0].support_code));
+const supportCode=exact.users[0].support_code;
+await call('ledger-manual-balance',{uid:supportCode},aa,401);
+const byCodeBalance=await call('ledger-manual-balance',{uid:supportCode},owner);
+assert.equal(byCodeBalance.uid,a.id);
+assert.equal(byCodeBalance.balance,(await call('wallet-state',{},aa)).balance);
+assert.equal((await call('ledger-manual-balance',{uid:a.id},owner)).uid,a.id);
+await call('ledger-manual-balance',{uid:'00000000'},owner,404);
+
 await call('ledger-user-history',{uid:a.id},aa,401);
 
 const homeURL=base+'/app/?lang=en';
@@ -434,11 +442,21 @@ console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin 
  const cUser=await signup('01700000013','Test Three'),cc=cUser.cookie;
  // Fund via Admin Panel manual credit (balance given from Admin panel)
  const manualNonce=randomUUID();
- const mc=await call('ledger-manual-create',{uid:cUser.id,amount:1000000,note:'Payout test funding',nonce:manualNonce},owner);
- assert.equal((await call('ledger-manual-create',{uid:cUser.id,amount:1000000,note:'Payout test funding',nonce:manualNonce},owner)).id,mc.id);
- await call('ledger-manual-create',{uid:cUser.id,amount:1000001,note:'Payout test funding',nonce:manualNonce},owner,409);
+ const beforeCredit=(await call('wallet-state',{},cc)).balance;
+ const mc=await call('ledger-manual-create',{uid:cUser.id,amount:100000,note:'Payout test funding',nonce:manualNonce},owner);
+ assert.equal((await call('ledger-manual-create',{uid:cUser.id,amount:100000,note:'Payout test funding',nonce:manualNonce},owner)).id,mc.id);
+ await call('ledger-manual-create',{uid:cUser.id,amount:100001,note:'Payout test funding',nonce:manualNonce},owner,409);
  assert((await call('ledger-user-history',{uid:cUser.id,status:'pending'},owner)).rows.some(r=>r.id===mc.id));
+ assert.equal((await call('wallet-state',{},cc)).balance,beforeCredit,'pending credit must not change balance');
  await call('ledger-manual-review',{id:mc.id,decision:'approved'},owner);
+ assert.equal((await call('wallet-state',{},cc)).balance,beforeCredit+100000,'BDT 1,000 must add exactly 100,000 poisha once');
+ assert.equal((await call('ledger-manual-balance',{uid:cUser.id},owner)).balance,beforeCredit+100000);
+ await call('ledger-manual-review',{id:mc.id,decision:'approved'},owner,409);
+ assert.equal((await call('wallet-state',{},cc)).balance,beforeCredit+100000);
+ const creditMessages=await call('wallet-manual-history',{},cc);
+ assert(creditMessages.messages.some(m=>m.credit_id===mc.id&&m.message.includes('1000.00')));
+ assert((await call('ledger-manual-list',{uid:cUser.id},owner)).credits.every(c=>c.uid===cUser.id));
+
  const balOf=async c=>(await call('wallet-state',{},c)).balance;
  const startA=await balOf(cc);
  assert(startA>=2000,'need funded wallet for payout tests, got '+startA);

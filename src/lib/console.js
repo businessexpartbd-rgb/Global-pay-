@@ -659,13 +659,12 @@ async function unlockPanel(until) {
   try{await ledgerAdmin.loadArb?.();}catch{}
   if(v!==version||!checkCalculatorLease())return;
   ledgerAdmin.applyAdminFocus?.();
-  void refreshManual();
   void refreshBillAdmin();
 }
 
 function coverToCalculator() {
   hideLoading();
-  uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
+  resetManualSelection(true); uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
   closeAdminPopup();
   stopCalculatorTimer();
@@ -682,7 +681,7 @@ function coverToCalculator() {
 function lock() {
   hideLoading();
   authenticatedSession=false;
-  uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
+  resetManualSelection(true); uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
   closeAdminPopup();
   stopCalculatorTimer();
@@ -1083,20 +1082,73 @@ $("change-email-form").onsubmit = async (e) => {
 })();
 
 
-// Manual credit management; no wallet balance is credited until owner approval.
-const manualStatus=$("manual-credit-status"),manualList=$("manual-credit-list");
+// Manual credit management: one selected recipient, one BDT amount.
+const manualStatus=$("manual-credit-status"),manualList=$("manual-credit-list"),manualInput=$("manual-balance-check-form").elements.uid;
 const toPaisa=value=>{const match=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(value);if(!match)return null;const n=Number(match[1])*100+Number((match[2]||"").padEnd(2,"0"));return Number.isSafeInteger(n)?n:null};
+let manualSelected=null,manualRevision=0,manualTimer=null;
+const manualIsCurrent=(r,uid)=>active&&r===manualRevision&&manualSelected?.uid===uid;
+function resetManualSelection(clearInput=false){
+ clearTimeout(manualTimer);++manualRevision;manualSelected=null;
+ $("manual-customer-details").hidden=true;
+ $("manual-balance-result").textContent="";manualStatus.textContent="";
+ manualList.replaceChildren();$("manual-customer-history").replaceChildren();
+ $("manual-credit-form").reset();$("manual-credit-preview").textContent="";$("manual-note-preview").textContent="";
+ if(clearInput)manualInput.value="";
+}
+function creditNote(){
+ const kind=$("credit-note-template").value;
+ return kind==="gift"?t("আসসালামু আলাইকুম স্যার। ✨ আপনার উপহার ক্রেডিটের অনুরোধ যাচাইাধীন।","Assalamu alaikum, sir. ✨ Your gift credit request is under review."):
+ kind==="adjustment"?t("আসসালামু আলাইকুম স্যার। 📝 আপনার ব্যালেন্স সমন্বয়ের অনুরোধ যাচাইাধীন।","Assalamu alaikum, sir. 📝 Your balance adjustment request is under review."):
+ t("আসসালামু আলাইকুম স্যার। 🎁 Global Pay-তে স্বাগতম। আপনার স্বাগত ক্রেডিটের অনুরোধ যাচাইাধীন।","Assalamu alaikum, sir. 🎁 Welcome to Global Pay. Your welcome credit request is under review.");
+}
+function updateCreditPreview(){
+ const amount=toPaisa($("manual-credit-form").elements.amount.value);
+ $("manual-note-preview").textContent=creditNote();
+ $("manual-credit-preview").textContent=manualSelected&&amount>=100&&amount<=10000000?
+ t("বর্তমান ৳","Current BDT ")+taka(manualSelected.balance)+
+ t(" + যোগ ৳"," + Add BDT ")+taka(amount)+
+ t(" = অনুমোদনের পর সম্ভাব্য ৳"," = Estimated after approval BDT ")+taka(manualSelected.balance+amount):"";
+}
 async function refreshManual(){
+ if(!active||!manualSelected)return;
+ const uid=manualSelected.uid,r=manualRevision;
  try{
-  const data=await api("ledger-manual-list");manualList.replaceChildren();
-  for(const r of data.credits||[]){
-   const card=node("article");card.append(node("strong",(r.customer_name||r.uid)+" · ৳"+(r.amount/100).toFixed(2)+" · "+r.status),node("p",r.note),node("p",r.uid));
-   if(r.status==="pending")for(const decision of ["approved","rejected"]){
-    const btn=node("button",decision==="approved"?t("যাচাই করে ক্রেডিট দিন","Approve credit"):t("বাতিল করুন","Reject"));btn.type="button";
-    btn.onclick=async()=>{const message=prompt(t("গ্রাহকের জন্য বার্তা (ঐচ্ছিক)","Customer message (optional)"))??"";if(!confirm(t("এই সিদ্ধান্ত নিশ্চিত?","Confirm this decision?")))return;btn.disabled=true;try{await api("ledger-manual-review",{id:r.id,decision,message});await refreshManual()}catch{manualStatus.textContent=t("আপডেট হয়নি।","Update failed.")}finally{btn.disabled=false}};card.append(btn);
+  const [data,history]=await Promise.all([api("ledger-manual-list",{uid}),api("ledger-user-history",{uid,status:""})]);
+  if(!manualIsCurrent(r,uid))return;
+  manualList.replaceChildren();
+  for(const entry of data.credits||[]){
+   if(entry.uid!==uid)continue;
+   const card=node("article");card.append(node("strong","৳"+taka(entry.amount)+" · "+entry.status),node("p",entry.note));
+   if(entry.status==="pending")for(const decision of ["approved","rejected"]){
+    const btn=node("button",decision==="approved"?t("যাচাই করে অনুমোদন","Approve after verification"):t("বাতিল করুন","Reject"));btn.type="button";
+    btn.onclick=async()=>{if(!manualIsCurrent(r,uid)||!confirm(t("এই সিদ্ধান্ত নিশ্চিত? ৳","Confirm this decision? BDT ")+taka(entry.amount)))return;
+     btn.disabled=true;try{await api("ledger-manual-review",{id:entry.id,decision});if(manualIsCurrent(r,uid))await lookupManualCustomer(false)}
+     catch{if(manualIsCurrent(r,uid))manualStatus.textContent=t("আপডেট হয়নি।","Update failed.")}finally{btn.disabled=false}};
+    card.append(btn);
    }manualList.append(card);
   }
- }catch{manualStatus.textContent=t("ম্যানুয়াল ক্রেডিট তালিকা পাওয়া যায়নি।","Manual credits unavailable.")}
+  if(!manualList.children.length)manualList.append(node("p",t("কোনো ক্রেডিট নেই।","No credits.")));
+  const historyHost=$("manual-customer-history");historyHost.replaceChildren();
+  const types={deposit:t("ডিপোজিট","Deposit"),internal:t("ওয়ালেট ট্রান্সফার","Wallet transfer"),external:t("বাহ্যিক পেমেন্ট","External payment"),recharge:t("রিচার্জ","Recharge"),bank:t("ব্যাংক","Bank"),bill:t("বিল","Bill"),credit:t("ক্রেডিট","Credit")};
+  for(const x of (history.rows||[]).slice(0,10))historyHost.append(node("p",(types[x.kind]||x.kind)+" · ৳"+taka(x.amount)+" · "+x.status+" · "+new Date(x.created).toLocaleDateString(en?"en-BD":"bn-BD")));
+  if(!historyHost.children.length)historyHost.append(node("p",t("কোনো লেনদেন নেই।","No transactions.")));
+ }catch{if(manualIsCurrent(r,uid))manualStatus.textContent=t("ক্রেডিট বা হিস্ট্রি পাওয়া যায়নি।","Credits or history unavailable.")}
+}
+async function lookupManualCustomer(reset=true){
+ const entered=manualInput.value.trim();
+ if(reset)resetManualSelection(false);
+ else {clearTimeout(manualTimer);++manualRevision;}
+ const r=manualRevision;
+ if(!/^(?:[0-9]{8}|[0-9a-f-]{36})$/i.test(entered))return;
+ const output=$("manual-balance-result");output.textContent=t("যাচাই হচ্ছে…","Checking…");
+ try{
+  const result=await api("ledger-manual-balance",{uid:entered});
+  if(!active||r!==manualRevision||entered!==manualInput.value.trim())return;
+  if(!/^[0-9a-f-]{36}$/i.test(result.uid)||!Number.isSafeInteger(result.balance))throw Error("invalid ledger");
+  manualSelected=result;
+  output.textContent=(result.name||result.supportCode||entered)+" · "+t("বর্তমান ব্যালেন্স: ৳","Current balance: BDT ")+taka(result.balance);
+  $("manual-customer-details").hidden=false;updateCreditPreview();await refreshManual();
+ }catch{if(active&&r===manualRevision){manualSelected=null;$("manual-customer-details").hidden=true;output.textContent=t("গ্রাহক বা ব্যালেন্স পাওয়া যায়নি।","Customer or balance not found.");}}
 }
 // Read-only paginated UID list. A selected ID fills the existing balance
 // verification form; it does not create credits or post a ledger operation.
@@ -1138,7 +1190,7 @@ async function refreshUserDirectory(reset=false){
     try{const data=await api("ledger-manual-balance",{uid:u.uid});if(active&&$("user-directory-admin").isConnected) $("user-directory-status").textContent=(data.name||u.uid)+" · "+taka(data.balance);}
     catch{$("user-directory-status").textContent=t("ব্যালেন্স পাওয়া যায়নি।","Balance unavailable.")}
    };
-   verify.onclick=()=>{openAdminPopup("manual-credit-admin",t("ওয়ালেট ক্রেডিট","Wallet credits"));const form=$("manual-balance-check-form");form.elements.uid.value=u.uid;form.elements.uid.focus();};
+   verify.onclick=()=>{openAdminPopup("manual-credit-admin",t("ওয়ালেট ক্রেডিট","Wallet credits"));manualInput.value=u.support_code||u.uid;manualInput.focus();void lookupManualCustomer();};
    historyBtn.onclick=()=>{$("user-history-uid").value=u.uid;$("user-history-filter").value="";openAdminPopup("user-history-admin",t("লেনদেন হিস্ট্রি","Transaction history"));};
    action.append(historyBtn,balanceBtn,verify);row.append(id,contact,ref,action);host.append(row);
   }
@@ -1177,37 +1229,28 @@ $("user-history-search").onsubmit=e=>{e.preventDefault();void refreshUserHistory
 $("user-history-filter").onchange=()=>void refreshUserHistory(true);
 $("user-history-prev").onclick=()=>{if(historyPage.length>1){historyPage.pop();void refreshUserHistory()}};
 $("user-history-next").onclick=()=>{if(historyNext){historyPage.push(historyNext);void refreshUserHistory()}};
-$("credit-note-template").onchange=e=>{
- const v=e.currentTarget.value,note=$("manual-credit-form").elements.note;
- if(v==="adjustment")note.value=t("ব্যালেন্স সমন্বয়ের অনুরোধ যাচাইাধীন।","Balance adjustment request is under review.");
- if(v==="welcome")note.value=t("আসসালামু আলাইকুম স্যার। আপনার স্বাগত ক্রেডিটের অনুরোধ যাচাইাধীন।","Assalamu alaikum. Your welcome credit request is under review.");
+$("credit-note-template").onchange=updateCreditPreview;
+$("manual-credit-form").elements.amount.oninput=updateCreditPreview;
+manualInput.oninput=()=>{
+ resetManualSelection(false);
+ if(/^(?:[0-9]{8}|[0-9a-f-]{36})$/i.test(manualInput.value.trim()))manualTimer=setTimeout(()=>void lookupManualCustomer(false),300);
 };
-$("manual-balance-check-form").onsubmit=async e=>{
- e.preventDefault();const f=e.currentTarget,output=$("manual-balance-result"),uid=f.elements.uid.value.trim();
- output.textContent=t("যাচাই হচ্ছে…","Checking…");
- try{
-  const result=await api("ledger-manual-balance",{uid});
-  output.textContent=(result.name||uid)+" · "+t("ওয়ালেট ব্যালেন্স: ৳","Wallet balance: BDT ")+(Number(result.balance)/100).toFixed(2)+" · "+t("ফোনের শেষ ৪ সংখ্যা: ","Phone last 4: ")+(result.phoneLast4||"—");
-  $("manual-credit-form").elements.uid.value=uid;
- }catch{output.textContent=t("গ্রাহক বা ব্যালেন্স পাওয়া যায়নি।","Customer or balance not found.")}
-};
-$("manual-credit-refresh").onclick=refreshManual;
+$("manual-balance-check-form").onsubmit=e=>{e.preventDefault();void lookupManualCustomer()};
+$("manual-credit-refresh").onclick=()=>void lookupManualCustomer(false);
 let pendingCreditNonce=null,pendingCreditValue=null;
 $("manual-credit-form").onsubmit=async e=>{
- e.preventDefault();const f=e.currentTarget,amount=toPaisa(f.elements.amount.value);
- if(!amount){manualStatus.textContent=t("সঠিক টাকার পরিমাণ দিন।","Enter a valid amount.");return}
+ e.preventDefault();const f=e.currentTarget,amount=toPaisa(f.elements.amount.value),selected=manualSelected,r=manualRevision;
+ if(!selected||!manualIsCurrent(r,selected.uid)||!amount||amount<100||amount>10000000){manualStatus.textContent=t("সঠিক গ্রাহক ও টাকার পরিমাণ দিন।","Select a valid customer and amount.");return}
  const btn=f.querySelector('button[type="submit"]');if(btn.disabled)return;
- const payload={uid:f.elements.uid.value.trim(),amount,note:f.elements.note.value};
+ const payload={uid:selected.uid,amount,note:creditNote()};
+ if(!confirm(t("যাচাইয়ের জন্য ক্রেডিট অনুরোধ: ৳","Credit request for review: BDT ")+taka(amount)+" · "+(selected.name||selected.supportCode||selected.uid)))return;
  const value=JSON.stringify(payload);
  if(value!==pendingCreditValue){pendingCreditValue=value;pendingCreditNonce=secureRequestId();}
  btn.disabled=true;
- try{await api("ledger-manual-create",{...payload,nonce:pendingCreditNonce});pendingCreditNonce=pendingCreditValue=null;f.reset();manualStatus.textContent=t("পেন্ডিং ক্রেডিট তৈরি হয়েছে।","Pending credit created.");await refreshManual()}catch{manualStatus.textContent=t("ফল নিশ্চিত নয়। পুনরায় চেষ্টা করলে একই অনুরোধ যাচাই হবে।","Outcome unconfirmed. A retry checks the same request.")}finally{btn.disabled=false;}
+ try{await api("ledger-manual-create",{...payload,nonce:pendingCreditNonce});pendingCreditNonce=pendingCreditValue=null;
+  if(manualIsCurrent(r,selected.uid)){f.elements.amount.value="";updateCreditPreview();manualStatus.textContent=t("ক্রেডিট অনুরোধ তৈরি হয়েছে।","Credit request recorded.");await refreshManual()}
+ }catch{if(manualIsCurrent(r,selected.uid))manualStatus.textContent=t("ফল নিশ্চিত নয়। পুনরায় চেষ্টা করলে একই অনুরোধ যাচাই হবে।","Outcome unconfirmed. A retry checks the same request.")}finally{btn.disabled=false;}
 };
-$("manual-message-form").onsubmit=async e=>{
- e.preventDefault();const f=e.currentTarget;
- try{await api("ledger-manual-message",{uid:f.elements.uid.value.trim(),message:f.elements.message.value});f.reset();manualStatus.textContent=t("বার্তা সংরক্ষিত হয়েছে।","Message saved.")}catch{manualStatus.textContent=t("বার্তা পাঠানো যায়নি।","Message could not be saved.")}
-};
-
 
 const billAdminStatus=$('bill-admin-status');
 async function refreshBillAdmin(){
@@ -1372,6 +1415,7 @@ function restorePopup(){
  if(!popupRestore)return;
  const {target,marker}=popupRestore;
  if(target.id==="team-section")$("admin-invite-result").textContent="";
+ if(target.id==="manual-credit-admin")resetManualSelection(true);
  marker.replaceWith(target);
  popupRestore=null;
 }
