@@ -37,4 +37,11 @@ assert.ok(adminPage.includes('id="admin-support-toggle"') && adminPage.includes(
   'Home Live Support must have an accessible, initially collapsed chat inbox.');
 assert.equal((adminPage.match(/id="admin-support-section"/g)||[]).length,1,'Do not duplicate the admin support section.');
 
+// Explicit account-specific calculator onboarding and per-recipient ID operations.
+const control=readFileSync(new URL('../src/pages/app/control.js',import.meta.url),'utf8');
+assert.ok(control.includes('calculatorPin')&&control.includes('confirmCalculatorPin'),
+ 'Five independent admin accounts must choose their own calculator PIN during signup.');
+const adminClient=readFileSync(new URL('../src/lib/ledger-admin.js',import.meta.url),'utf8');
+assert.ok(adminClient.includes("ledger-channel-delete',{id:c.id}")&&adminClient.includes("ledger-channel-toggle',{id:c.id"),
+ 'Multiple numbers must be edited/deleted/toggled by entry ID, not provider.');
 console.log('Architecture guard passed: globalpay-agency serves all four globalpay.agency domains with globalpay_db');

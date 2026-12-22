@@ -436,6 +436,8 @@ $("setup-form").onsubmit = async (e) => {
   const confirmEmail = f.elements.confirmEmail.value.trim().toLowerCase();
   const code = f.elements.code.value;
   const confirmCode = f.elements.confirmCode.value;
+  const calculatorPin = f.elements.calculatorPin.value;
+  const confirmCalculatorPin = f.elements.confirmCalculatorPin.value;
   const msg = $("setup-msg");
   msg.textContent = "";
 
@@ -458,11 +460,15 @@ $("setup-form").onsubmit = async (e) => {
     msg.textContent = t("দুটি সিক্রেট কোড মিলছে না।", "Secret codes do not match.");
     return;
   }
+  if (!/^[0-9]{6}$/.test(calculatorPin) || calculatorPin !== confirmCalculatorPin || calculatorPin === code) {
+    msg.textContent = t("নিজস্ব ৬ সংখ্যার Calculator PIN দিন, PIN দুটি মিলিয়ে নিন এবং সিক্রেট কোডের থেকে আলাদা রাখুন।", "Choose your own 6-digit Calculator PIN, confirm it and keep it different from your secret code.");
+    return;
+  }
   $("setup-submit").disabled = true;
   try {
     const turnstileToken = adminCaptchas.get("setup-form")?.token || "";
     if (adminSitekey && !turnstileToken) { msg.textContent = t("নিরাপত্তা যাচাই সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করুন।", "Please wait for security verification."); return; }
-    await api("setup", { email, confirmEmail, code, confirmCode, ...(turnstileToken ? { turnstileToken } : {}) });
+    await api("setup", { email, confirmEmail, code, confirmCode, calculatorPin, confirmCalculatorPin, ...(turnstileToken ? { turnstileToken } : {}) });
     closeSetupModal();
     await unlockPanel();
   } catch (err) {
@@ -519,7 +525,8 @@ async function refreshTeam(){
  try{
   const data=await api("team-list");
   list.replaceChildren();
-  list.append(node("p",t("মোট অ্যাডমিন: ","Total admins: ")+(data.members.length+1)+" / 5"));
+  list.append(node("p",t("স্বতন্ত্র অ্যাডমিন: ","Independent admins: ")+(data.members.length+1)+" / 5"));
+  list.append(node("p",t("প্রত্যেকে নিজের PIN ও সিক্রেট কোড শুধু নিজের অ্যাকাউন্ট থেকে পরিবর্তন করবেন।","Each admin changes their own PIN and secret code within their account.")));
   for(const member of data.members)list.append(node("div",member.email,"team-row"));
   msg.textContent=t("প্রত্যেকে নিজস্ব অ্যাকাউন্ট পরিচালনা করেন।","Each administrator manages their own account.");
  }catch{msg.textContent=t("তালিকা পাওয়া যায়নি।","Could not load accounts.");}
@@ -842,8 +849,19 @@ $("change-code-form").onsubmit = async (e) => {
   }
 };
 
-// The Settings tab is normally collapsed in the review board; make the
-// account-specific calculator PIN editor reachable directly from the top bar.
+// The settings tab is normally collapsed; surface both personal PIN and
+// payment-number management directly from the top bar.
+$("open-number-settings")?.addEventListener("click",()=>{
+ document.querySelector('[data-arb-tab="channels"]')?.click();
+ requestAnimationFrame(()=>{
+  const form=$("ledger-channel-form");
+  if(!form)return;
+  form.reset();form.elements.namedItem('id').value='';
+  form.elements.namedItem('enabled').checked=true;
+  form.scrollIntoView({behavior:"smooth",block:"start"});
+  form.elements.namedItem('provider').focus({preventScroll:true});
+ });
+});
 $("open-calculator-settings")?.addEventListener("click",()=>{
  document.querySelector('[data-arb-tab="channels"]')?.click();
  const form=$("calculator-pin-form");
@@ -860,8 +878,8 @@ $("calculator-pin-form").onsubmit=async e=>{
  const save=form.querySelector('button[type="submit"]');
  msg.textContent="";
  const currentCode=f.currentCode.value,newCode=f.newCode.value,confirmCode=f.confirmCode.value;
- if(!/^[0-9]{5,18}$/.test(currentCode)||!/^[0-9]{5,18}$/.test(newCode)){
-  msg.textContent=t("৫–১৮ সংখ্যার শুধু ডিজিট ব্যবহার করুন।","Use 5–18 numeric digits only.");return;
+ if(!/^[0-9]{5,18}$/.test(currentCode)||!/^[0-9]{6}$/.test(newCode)||currentCode===newCode){
+  msg.textContent=t("বর্তমান PIN লিখুন এবং আলাদা নতুন ৬ সংখ্যার PIN দিন।","Enter your current PIN and a different new 6-digit PIN.");return;
  }
  if(newCode!==confirmCode){msg.textContent=t("নতুন কোড দুটি মিলছে না।","New PINs do not match.");return;}
  save.disabled=true;

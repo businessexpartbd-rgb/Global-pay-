@@ -86,6 +86,12 @@ Astro.response.headers.set(
       <input type="password" name="confirmCode" autocomplete="new-password" required minlength="6" maxlength="128"/>
       <button type="button" id="setup-toggle-confirm" class="btn-ghost" aria-pressed="false">{t('দেখুন','Show')}</button>
     </label>
+    <div class="admin-personal-pin">
+      <strong>{t('নিজস্ব ৬ সংখ্যার Calculator PIN','Your personal 6-digit Calculator PIN')}</strong>
+      <p class="small">{t('প্রত্যেক অ্যাডমিন আলাদা PIN দেবেন। এই PIN দিয়ে ক্যালকুলেটর খুলবেন; ইমেইল ও সিক্রেট কোড দিয়ে সাইন ইন করবেন।','Each administrator chooses their own PIN for the calculator; sign-in still requires email and secret code.')}</p>
+      <label>{t('আমার ৬ সংখ্যার PIN','My 6-digit PIN')}<input type="password" name="calculatorPin" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required placeholder="••••••"/></label>
+      <label>{t('PIN নিশ্চিত করুন','Confirm PIN')}<input type="password" name="confirmCalculatorPin" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required placeholder="••••••"/></label>
+    </div>
     <div class="admin-captcha" data-captcha-action="admin-setup"><div class="captcha-widget"></div><p class="modal-msg captcha-status" role="status"></p></div>
     <p id="setup-msg" class="modal-msg" role="status"></p>
     <div class="modal-actions">
@@ -125,7 +131,8 @@ Astro.response.headers.set(
       </div>
       <div class="admin-top-actions">
         <span id="top-unread" class="badge">0</span>
-        <button type="button" id="open-calculator-settings" class="btn-chip">{t('ক্যালকুলেটর PIN','Calculator PIN')}</button>
+        <button type="button" id="open-number-settings" class="btn-chip">{t('নম্বর যোগ করুন','Add number')}</button>
+        <button type="button" id="open-calculator-settings" class="btn-chip">{t('আমার PIN','My PIN')}</button>
         <button type="button" id="lock-btn" class="btn-chip">{t('লক', 'Lock')}</button>
         <button type="button" id="top-logout" class="btn-chip">{t('লগআউট', 'Log out')}</button>
         <a class="btn-chip" href={en ? '?lang=bn' : '?lang=en'}>{en ? 'বাংলা' : 'English'}</a>
@@ -210,7 +217,7 @@ Astro.response.headers.set(
     </nav>
     <details class="sec-card" id="team-section">
       <summary>{t('অ্যাডমিন অ্যাকাউন্ট (সর্বোচ্চ ৫ জন)','Administrator accounts (maximum 5)')}</summary>
-      <p>{t('পাঁচজন স্বাধীনভাবে সাইন আপ করবেন। কারও অনুমোদন লাগবে না।','Five administrators sign up independently. No approval required.')}</p>
+      <p>{t('সর্বোচ্চ পাঁচজন নিজের ইমেইল, সিক্রেট কোড ও ৬ সংখ্যার Calculator PIN ব্যবহার করবেন। একজনের PIN বদলালে অন্যদের PIN বদলাবে না।','Up to five administrators each have their own email, secret code and 6-digit Calculator PIN. Changing one PIN does not affect the other accounts.')}</p>
       <p id="team-msg" role="status"></p><div id="team-list"></div>
     </details>
 
@@ -287,7 +294,7 @@ Astro.response.headers.set(
         </label>
         <label><span id="channel-destination-label">{t('অনুমোদিত পেমেন্ট নম্বর', 'Authorized payment number')}</span>
           <input name="destination" type="tel" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="01XXXXXXXXX" aria-describedby="channel-number-help"/>
-          <small id="channel-number-help" class="small">{t('১১ সংখ্যার মোবাইল নম্বর; রকেটে ১২ সংখ্যাও গ্রহণযোগ্য।','11-digit mobile number; Rocket also accepts 12 digits.')}</small>
+          <small id="channel-number-help" class="small">{t('নগদের ভার্চুয়াল নম্বর ১৬ সংখ্যা; অন্য মাধ্যমের নিয়ম ভিন্ন।','Nagad virtual numbers contain 16 digits; other providers have different formats.')}</small>
         </label>
         <label>{t('অ্যাকাউন্টের ধরন ও গ্রাহকের করণীয়', 'Account type and customer action')}
           <select name="accountType">
@@ -302,7 +309,7 @@ Astro.response.headers.set(
         </div>
          <p id="ledger-channel-feedback" role="status" aria-live="polite"></p>
       </form>
-      <p>{t('একই পেমেন্ট মাধ্যমে একাধিক নম্বর রাখা যাবে। প্রতিটি নম্বর আলাদাভাবে চালু বা বন্ধ করুন; শুধু চালু নম্বর Wallet-এ নির্বাচন ও Copy করা যাবে।','Add multiple numbers for the same provider. Turn each number on or off independently; only active numbers are selectable and copyable in Wallet.')}</p>
+      <p class="small">{t('একই মাধ্যমে ২–৩টি বা আরও নম্বর যোগ করুন: মাধ্যম → নম্বর → Personal/Agent → On/Off → সংরক্ষণ। প্রতিটি নম্বর Edit বা Delete আলাদাভাবে করুন।','Add 2–3 or more numbers per provider: Provider → Number → Personal/Agent → On/Off → Save. Edit or delete each number independently.')}</p>
       <div id="ledger-channels"></div>
 
       <details id="international-bank-admin">
@@ -470,11 +477,11 @@ Astro.response.headers.set(
 
       <details class="sec-card">
         <summary>{t('ক্যালকুলেটর আনলক কোড পরিবর্তন','Change calculator unlock PIN')}</summary>
-        <p class="small">{t('এটি আপনার নিজের ক্যালকুলেটর PIN। ৫–১৮ সংখ্যার নতুন কোড দিন। এরপর ক্যালকুলেটরে নতুন কোড লিখে = চাপলে আনলক হবে; সাইন আউট থাকলে ইমেইল ও সিক্রেট কোড দিয়ে লগইন করতে হবে।','This is your personal calculator PIN. Use 5–18 digits. Enter the new PIN and press = to unlock; signed-out admins must still sign in using email and secret code.')}</p>
+        <p class="small">{t('শুধু আপনার নিজের PIN পরিবর্তন হবে। নতুন PIN হবে ঠিক ৬ সংখ্যার; পুরোনো ৫–১৮ সংখ্যার PIN বর্তমান PIN হিসেবে লিখতে পারবেন। লগআউট থাকলে ইমেইল ও সিক্রেট কোডও লাগবে।','Only your PIN will change. Choose exactly 6 digits for the new PIN. Existing 5–18-digit legacy PINs are accepted as the current PIN. Signed-out users still need email and secret code.')}</p>
         <form id="calculator-pin-form" method="post">
           <label>{t('বর্তমান ক্যালকুলেটর কোড','Current calculator PIN')}<input type="password" name="currentCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
-          <label>{t('নতুন ক্যালকুলেটর কোড','New calculator PIN')}<input type="password" name="newCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
-          <label>{t('নতুন কোড আবার লিখুন','Confirm new PIN')}<input type="password" name="confirmCode" inputmode="numeric" pattern="[0-9]{5,18}" required/></label>
+          <label>{t('নতুন ক্যালকুলেটর কোড','New calculator PIN')}<input type="password" name="newCode" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="6" pattern="[0-9]{6}" required/></label>
+          <label>{t('নতুন কোড আবার লিখুন','Confirm new PIN')}<input type="password" name="confirmCode" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="6" pattern="[0-9]{6}" required/></label>
           <button type="submit">{t('ক্যালকুলেটর কোড সংরক্ষণ','Save calculator PIN')}</button>
           <p id="calculator-pin-status" role="status" aria-live="polite"></p>
         </form>
@@ -1050,4 +1057,19 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 #ledger-channels .mfs-entry-switch{display:flex;align-items:center;gap:7px;color:#382335;margin:8px 0}
 #ledger-channels .mfs-entry-switch input{width:21px;height:21px;min-height:21px;margin:0;accent-color:#b50d56;-webkit-appearance:checkbox;appearance:checkbox}
 #ledger-channels .channel-row strong{overflow-wrap:anywhere}
+</style>
+
+<style is:global>
+/* Scoped Admin usability; does not modify website, Wallet home or routing. */
+.admin-personal-pin{background:#fff4fa;border:1px solid #e9c2d5;border-radius:12px;padding:12px;margin:10px 0;color:#332238}
+.admin-personal-pin>strong{display:block;color:#8a1247;margin-bottom:5px}
+.admin-personal-pin .small{color:#574253;font-size:12px}
+.admin-personal-pin input{max-width:100%;background:#fff;color:#291c32}
+#panel .admin-top-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#panel #open-number-settings{background:#fff1f8;color:#8a0c48;border:1px solid #d999b9;font-weight:700}
+#ledger-channel-form label{color:#332238}
+#ledger-channel-form .admin-card-actions{gap:8px}
+#ledger-channel-form .admin-card-actions button{min-height:44px}
+#ledger-channels .channel-row{min-width:0}
+@media(max-width:390px){#panel .admin-top-actions .btn-chip{min-height:38px;font-size:12px;padding:6px 8px}}
 </style>

@@ -344,13 +344,18 @@ export async function POST({ request, cookies, locals }) {
       const email = normalizeEmail(b.email),
         confirmEmail = normalizeEmail(b.confirmEmail),
         code = typeof b.code === "string" ? b.code : "",
-        confirmCode = typeof b.confirmCode === "string" ? b.confirmCode : "";
+        confirmCode = typeof b.confirmCode === "string" ? b.confirmCode : "",
+        calculatorPin = typeof b.calculatorPin === "string" ? b.calculatorPin : "",
+        confirmCalculatorPin = typeof b.confirmCalculatorPin === "string" ? b.confirmCalculatorPin : "";
       if (
         !email ||
         email !== confirmEmail ||
         code.length < 6 ||
         code.length > 128 ||
-        code !== confirmCode
+        code !== confirmCode ||
+        !/^[0-9]{6}$/.test(calculatorPin) ||
+        calculatorPin !== confirmCalculatorPin ||
+        calculatorPin === code
       )
         return reply(400, { code: "invalid_details" });
       const owner = await sql("SELECT id FROM gp_owner WHERE id=1").first();
@@ -358,7 +363,7 @@ export async function POST({ request, cookies, locals }) {
         if (email===owner.email) return reply(409,{code:"duplicate_or_full"});
         const duplicate=await sql("SELECT id FROM gp_team_admins WHERE email=?",email).first();
         if(duplicate)return reply(409,{code:"duplicate_or_full"});
-        const salt=random(),v=await verifier(code,"calc-v2",salt),gate=await digest(salt+"12345"),id=random();
+        const salt=random(),v=await verifier(code,"calc-v2",salt),gate=await digest(salt+calculatorPin),id=random();
         try {
           const inserted=await sql("INSERT INTO gp_team_admins(email,salt,verifier,gate,created) VALUES(?,?,?,?,?)",email,salt,v,gate,now).run();
           await sql("INSERT INTO gp_sessions(hash,expires,team_admin_id) VALUES(?,?,?)",await digest(id),now+life*1000,inserted.meta.last_row_id).run();
@@ -368,7 +373,7 @@ export async function POST({ request, cookies, locals }) {
       }
       const salt = random(),
         v = await verifier(code, "calc-v2", salt),
-        gate = await digest(salt + "12345"),
+        gate = await digest(salt + calculatorPin),
         id = random();
       await db.batch([
         sql(
@@ -424,7 +429,9 @@ export async function POST({ request, cookies, locals }) {
     if (a === "owner-change-calculator-code") {
       if (await limited("admin-pin:"+hash,10,900000))return reply(429);
       const old=b.currentCode,next=b.newCode;
-      if(!/^[0-9]{5,18}$/.test(old)||!/^[0-9]{5,18}$/.test(next)||next!==b.confirmCode)return reply(400);
+      // Existing 5–18-digit legacy PINs remain usable as CURRENT PINs.
+      // Newly selected PINs must be six digits and cannot equal the login secret.
+      if(!/^[0-9]{5,18}$/.test(old)||!/^[0-9]{6}$/.test(next)||next!==b.confirmCode||old===next)return reply(400,{code:"invalid_calculator_pin"});
       const account=session.team_admin_id===null
         ?await sql("SELECT salt,gate FROM gp_owner WHERE id=1").first()
         :await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1",session.team_admin_id).first();

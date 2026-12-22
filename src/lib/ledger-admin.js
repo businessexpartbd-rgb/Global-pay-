@@ -36,7 +36,7 @@ export function createLedgerAdmin({api,t,isActive}){
     const strip=$('admin-summary-strip');if(strip){strip.replaceChildren(...cards.map(([k,v])=>{const c=document.createElement('div');c.className='sum-card';c.append(el('small',k),el('strong',v));return c;}));}
    }
    $('ledger-channels').replaceChildren(...data.providers.map(p=>{
-    const visible=!!p.enabled&&['personal','agent'].includes(p.account_type),row=el('article','');row.className='channel-row';
+    const visible=!!p.enabled&&['personal','agent'].includes(p.account_type),row=el('article','');row.className='channel-row';row.dataset.entryId=p.id;
     row.append(el('strong',(providerNames[p.provider]||p.provider)+' · '+(p.destination||t('নম্বর যুক্ত করা হয়নি','Not configured'))),
       el('small',visible?t('গ্রাহকের অ্যাড মানিতে প্রকাশিত','Published in customer Add Money'):t('গ্রাহকের অ্যাড মানিতে দৃশ্যমান নয়','Not visible in customer Add Money')),
       el('small',p.account_type==='agent'?'Agent · Cash Out':p.account_type==='personal'?'Personal · Send Money':t('ধরন নির্ধারিত নয়','Account type not set')));
@@ -63,7 +63,7 @@ export function createLedgerAdmin({api,t,isActive}){
      catch{$('ledger-channel-feedback').textContent=t('মুছে ফেলা যায়নি।','Delete failed.');del.disabled=false;}
     };
     acts.append(copy,del);
-    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>{const f=$('ledger-channel-form').elements;f.id.value=p.id;f.provider.value=p.provider;f.destination.value=p.destination;f.accountType.value=p.account_type==='unclassified'?'personal':p.account_type;f.enabled.checked=!!p.enabled;renderChannelLivePreview();f.destination.focus()};
+    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.className='mfs-channel-edit';edit.onclick=()=>{editChannelEntry(p)};
     acts.append(edit);row.append(acts);return row;
    }));
    if(!data.providers.length)$('ledger-channels').textContent=t('এখনো কোনো নম্বর সংরক্ষিত নেই।','No recipient number has been saved.');
@@ -322,8 +322,22 @@ export function createLedgerAdmin({api,t,isActive}){
  syncBdBankDropdown('');
  bankGuidance();
 
- // === Live Preview for MFS Payment Numbers (bKash / Nagad / Rocket) ===
+ // === Live Preview for MFS Payment Numbers (bKash / Nagad / Rocket / Upay) ===
  const chanForm=$('ledger-channel-form'),chanPreview=$('channel-live-preview');
+ function editChannelEntry(p){
+  if(!chanForm)return;
+  const f=chanForm.elements;
+  f.namedItem('id').value=p.id;
+  f.namedItem('provider').value=p.provider;
+  f.namedItem('destination').value=p.destination;
+  f.namedItem('accountType').value=p.account_type==='unclassified'?'personal':p.account_type;
+  f.namedItem('enabled').checked=!!p.enabled;
+  document.querySelector('[data-arb-tab="channels"]')?.click();
+  renderChannelLivePreview();
+  chanForm.scrollIntoView({behavior:'smooth',block:'start'});
+  f.namedItem('destination').focus({preventScroll:true});
+ }
+
  function updateChannelNumberHelp(){
   const isNagad=chanForm.elements.provider.value==='nagad';
   const destination=chanForm.elements.destination;
@@ -566,8 +580,20 @@ export function createLedgerAdmin({api,t,isActive}){
   if(arb.tab==='channels'){
    host.append(el('h3',t('অ্যাড মানি নম্বর','Add Money numbers')));
    if(!d.channels.length)empty(t('কোনো নম্বর সংরক্ষিত নেই।','No numbers saved.'));
-   for(const c of d.channels){const card=el('article','');card.className='arb-card';card.append(arbRow(providerNames[c.provider]||c.provider,c.destination),arbRow(t('ধরন','Type'),c.account_type||''),arbRow(t('অবস্থা','State'),c.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled')));
-    arbActions(card,[[t('মুছুন','Delete'),'arb-decline',t('এই নম্বরটি মুছবেন?','Delete this number?'),()=>arbDo(()=>api('ledger-channel-delete',{provider:c.provider}),t('নম্বর মুছে ফেলা হয়েছে।','Number deleted.'))]]);host.append(card);}
+   for(const c of d.channels){
+    const card=el('article','');card.className='arb-card';
+    card.append(arbRow(providerNames[c.provider]||c.provider,c.destination),arbRow(t('ধরন','Type'),c.account_type||''),arbRow(t('অবস্থা','State'),c.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled')));
+    const edit=el('button',t('সম্পাদনা','Edit'));edit.type='button';edit.onclick=()=>editChannelEntry(c);
+    const toggle=el('button',c.enabled?t('বন্ধ করুন','Turn off'):t('চালু করুন','Turn on'));toggle.type='button';
+    toggle.onclick=async()=>{
+     toggle.disabled=true;
+     try{await arbDo(()=>api('ledger-channel-toggle',{id:c.id,enabled:!c.enabled}),t('নম্বরের অবস্থা আপডেট হয়েছে।','Number visibility updated.'));}
+     finally{toggle.disabled=false;}
+    };
+    card.append(edit,toggle);
+    arbActions(card,[[t('মুছুন','Delete'),'arb-decline',t('শুধু এই নম্বরটি মুছবেন?','Delete only this number?'),()=>arbDo(()=>api('ledger-channel-delete',{id:c.id}),t('নম্বর মুছে ফেলা হয়েছে।','Number deleted.'))]]);
+    host.append(card);
+   }
    host.append(el('h3',t('ব্যাংক অ্যাকাউন্ট','Bank accounts')));
    if(!d.banks.length)empty(t('কোনো ব্যাংক সংরক্ষিত নেই।','No banks saved.'));
    for(const b of d.banks){const card=el('article','');card.className='arb-card';card.append(arbRow(b.bank_name,b.account_number||''),arbRow(t('দেশ','Country'),b.country||''),arbRow(t('অবস্থা','State'),b.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled')));

@@ -17,16 +17,18 @@ async function call(action,data={},cookie='',status=200,origin=base,ip){
  return {...body,codeStatus:r.status,cookie:raw?.split(';')[0]};
 }
 const password="123456";
-const owner=(await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret})).cookie;
+const owner=(await call('setup',{email:'owner@example.test',confirmEmail:'owner@example.test',code:secret,confirmCode:secret,calculatorPin:'573921',confirmCalculatorPin:'573921'})).cookie;
+assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'none','New accounts must not inherit a shared PIN');
 // Calculator PIN changes must affect both the signed-in cover and the
 // signed-out calculator -> email/password modal. Never unlock without a session.
-assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'unlocked');
-assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'passcode');
+assert.equal((await call('calc-unlock',{code:'573921'},owner)).state,'unlocked');
+assert.equal((await call('calc-unlock',{code:'573921'},'')).state,'passcode');
 await call('owner-change-calculator-code',{currentCode:'00000',newCode:'906173',confirmCode:'906173'},owner,401);
-await call('owner-change-calculator-code',{currentCode:'12345',newCode:'906173',confirmCode:'906174'},owner,400);
-assert.equal((await call('owner-change-calculator-code',{currentCode:'12345',newCode:'906173',confirmCode:'906173'},owner)).ok,true);
-assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'none');
-assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'none');
+await call('owner-change-calculator-code',{currentCode:'573921',newCode:'906174',confirmCode:'906173'},owner,400);
+await call('owner-change-calculator-code',{currentCode:'573921',newCode:'90617',confirmCode:'90617'},owner,400);
+assert.equal((await call('owner-change-calculator-code',{currentCode:'573921',newCode:'906173',confirmCode:'906173'},owner)).ok,true);
+assert.equal((await call('calc-unlock',{code:'573921'},owner)).state,'none');
+assert.equal((await call('calc-unlock',{code:'573921'},'')).state,'none');
 assert.equal((await call('calc-unlock',{code:'906173'},owner)).state,'unlocked');
 assert.equal((await call('calc-unlock',{code:'906173'},'')).state,'passcode');
 assert.equal((await call('calc-unlock',{code:'906170'},owner)).state,'none');
@@ -287,23 +289,37 @@ await call('wallet-pin-unlock',{pin:password},aa,403);
 await call('wallet-pin-unlock',{pin:'654321'},aa);
 
 // Admin Turnstile enforcement on admin-setup / admin-login & 5-admin equal priority
-await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',turnstileToken:''},'',400);
-const admin2=await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!'},'');
+await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927',turnstileToken:''},'',400);
+await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!'},'',400);
+const admin2=await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927'},'');
 assert.equal(admin2.ok,true);
 await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true,turnstileToken:''},'',400);
 const admin2Login=await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true},'');
 assert.equal(admin2Login.state,'unlocked');
 // Five administrators keep independent gates. A changed team PIN must never
 // overwrite the primary owner's currently saved calculator PIN.
-assert.equal((await call('calc-unlock',{code:'12345'},admin2Login.cookie)).state,'unlocked');
-assert.equal((await call('owner-change-calculator-code',{currentCode:'12345',newCode:'631845',confirmCode:'631845'},admin2Login.cookie)).ok,true);
+assert.equal((await call('calc-unlock',{code:'614927'},admin2Login.cookie)).state,'unlocked');
+assert.equal((await call('calc-unlock',{code:'573921'},admin2Login.cookie)).state,'none');
+assert.equal((await call('owner-change-calculator-code',{currentCode:'614927',newCode:'631845',confirmCode:'631845'},admin2Login.cookie)).ok,true);
 assert.equal((await call('calc-unlock',{code:'631845'},admin2Login.cookie)).state,'unlocked');
 assert.equal((await call('calc-unlock',{code:'631845'},'')).state,'passcode');
-assert.equal((await call('calc-unlock',{code:'12345'},admin2Login.cookie)).state,'none');
+assert.equal((await call('calc-unlock',{code:'614927'},admin2Login.cookie)).state,'none');
 assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
 const team=await call('team-list',{},admin2Login.cookie);
 assert.equal(team.capacity,5);
 assert.equal(team.members.length,1);
+// Fill all five permitted administrator seats. Each has a separate private PIN.
+for(const [index,pin] of [[3,'872416'],[4,'745918'],[5,'296481']]){
+ const email='admin'+index+'@example.test',code='AdminPass'+index+'!';
+ const signed=await call('setup',{email,confirmEmail:email,code,confirmCode:code,calculatorPin:pin,confirmCalculatorPin:pin},'');
+ assert.equal(signed.ok,true);
+ assert.equal((await call('calc-unlock',{code:pin},'')).state,'passcode');
+ assert.equal((await call('calc-unlock',{code:'12345'},signed.cookie)).state,'none');
+}
+const fullTeam=await call('team-list',{},owner);
+assert.equal(fullTeam.members.length,4);
+assert.equal(fullTeam.capacity,5);
+await call('setup',{email:'admin6@example.test',confirmEmail:'admin6@example.test',code:'AdminPass6!',confirmCode:'AdminPass6!',calculatorPin:'469581',confirmCalculatorPin:'469581'},'',409);
 
 // Zero IP lock: many requests from one shared Wi-Fi IP never return 429
 for(let i=0;i<12;i++){
