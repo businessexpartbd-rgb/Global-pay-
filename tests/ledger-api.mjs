@@ -305,7 +305,7 @@ await call('wallet-pin-unlock',{pin:'654321'},aa);
 
 // Admin Turnstile enforcement on admin-setup / admin-login & 5-admin equal priority
 await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927',turnstileToken:''},'',400);
-await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!'},'',400);
+// PIN-less signup now intentionally selects initial 12345; verify this using Admin #3.
 const admin2=await call('setup',{email:'admin2@example.test',confirmEmail:'admin2@example.test',code:'AdminPass2!',confirmCode:'AdminPass2!',calculatorPin:'614927',confirmCalculatorPin:'614927'},'');
 assert.equal(admin2.ok,true);
 await call('calc-unlock',{email:'admin2@example.test',code:'AdminPass2!',fromModal:true,turnstileToken:''},'',400);
@@ -324,17 +324,23 @@ assert.equal((await call('calc-lock',{},admin2Login.cookie)).ok,true);
 assert.equal((await call('admin-session',{},admin2Login.cookie)).unlockUntil,0);
 assert((await call('admin-session',{},owner)).unlockUntil>0,'Team lock may not lock owner');
 assert.equal((await call('calc-unlock',{code:'817264'},owner)).state,'unlocked');
-// A new admin may explicitly select the default 12345 and later change to six digits.
+// Default 12345 is an initial account-specific PIN; a custom changed PIN never shares access.
 const team=await call('team-list',{},admin2Login.cookie);
 assert.equal(team.capacity,5);
 assert.equal(team.members.length,1);
 // Fill all five permitted administrator seats. Each has a separate private PIN.
 for(const [index,pin] of [[3,'872416'],[4,'745918'],[5,'296481']]){
  const email='admin'+index+'@example.test',code='AdminPass'+index+'!';
- const signed=await call('setup',{email,confirmEmail:email,code,confirmCode:code,calculatorPin:pin,confirmCalculatorPin:pin},'');
+ const data=index===3?{email,confirmEmail:email,code,confirmCode:code}:{email,confirmEmail:email,code,confirmCode:code,calculatorPin:pin,confirmCalculatorPin:pin};
+ const signed=await call('setup',data,'');
  assert.equal(signed.ok,true);
+ if(index===3){
+  assert.equal((await call('calc-unlock',{code:'12345'},signed.cookie)).state,'unlocked');
+  assert.equal((await call('owner-change-calculator-code',{currentCode:'12345',newCode:pin,confirmCode:pin},signed.cookie)).ok,true);
+ }
+ assert.equal((await call('calc-unlock',{code:pin},signed.cookie)).state,'unlocked');
  assert.equal((await call('calc-unlock',{code:pin},'')).state,'passcode');
- assert.equal((await call('calc-unlock',{code:'12345'},signed.cookie)).state,'none');
+ assert.equal((await call('calc-unlock',{code:'12345'},signed.cookie)).state,'passcode');
 }
 const fullTeam=await call('team-list',{},owner);
 assert.equal(fullTeam.members.length,4);
