@@ -582,6 +582,15 @@ export function createLedgerAdmin({api,t,isActive}){
 
  // === Admin Support Tickets (Live Takeover + Gemini AI Handoff) ===
  let activeAdminTicketId=null;
+ const supportToggle=$('admin-support-toggle'),supportContent=$('admin-support-content');
+ function setAdminSupportExpanded(open){
+  if(!supportToggle||!supportContent)return;
+  supportContent.hidden=!open;
+  supportToggle.setAttribute('aria-expanded',String(open));
+  supportToggle.textContent=open?t('চ্যাট লুকান','Hide chats'):t('চ্যাট দেখুন','View chats');
+  if(open)void loadSupportTickets();
+ }
+ if(supportToggle)supportToggle.addEventListener('click',()=>setAdminSupportExpanded(supportContent.hidden));
  let adminChatClaimed=false;
  let adminChatRefreshing=false;
  async function loadSupportTickets(){
@@ -592,6 +601,9 @@ export function createLedgerAdmin({api,t,isActive}){
    const data=await api('ledger-support-list');
    list.replaceChildren();
    const rows=data.tickets||[];
+   const liveCount=rows.filter(tk=>tk.status==='open').length;
+   const counter=$('admin-support-open-count');
+   if(counter)counter.textContent=t('চলমান: ','Open: ')+String(liveCount);
    if(!rows.length){list.textContent=t('এখনো কোনো সাপোর্ট টিকিট নেই।','No support tickets yet.');return;}
    for(const tk of rows){
     const card=el('article','');card.className='channel-row';
@@ -605,7 +617,10 @@ export function createLedgerAdmin({api,t,isActive}){
     card.append(openBtn);
     list.append(card);
    }
-  }catch{if(st)st.textContent=t('টিকিট লোড করা যায়নি।','Could not load tickets.');}
+  }catch{
+   const counter=$('admin-support-open-count');if(counter)counter.textContent=t('চলমান: —','Open: —');
+   if(st)st.textContent=t('টিকিট লোড করা যায়নি।','Could not load tickets.');
+  }
  }
  async function openAdminTicket(ticketId){
   activeAdminTicketId=ticketId;

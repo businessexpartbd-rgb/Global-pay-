@@ -24,4 +24,17 @@ const middleware = readFileSync(new URL('../src/middleware.js', import.meta.url)
 assert.ok(middleware.includes("'wallet.globalpay.agency'"), 'src/middleware.js must route wallet.globalpay.agency');
 assert.ok(middleware.includes("'admin.globalpay.agency'"), 'src/middleware.js must route admin.globalpay.agency');
 
+// Admin Live Support must be directly under the unlocked dashboard header,
+ // never buried in the settings-only quick-navigation area.
+const adminPage=readFileSync(new URL('../src/pages/app/console.astro',import.meta.url),'utf8');
+const adminTop=adminPage.indexOf('<div class="admin-topbar">');
+const support=adminPage.indexOf('<section id="admin-support-section"');
+const dashboardStatus=adminPage.indexOf('<p id="status" role="status">');
+const summary=adminPage.indexOf('<div id="admin-summary-strip"');
+assert.ok(adminTop>=0 && adminTop<support && support<dashboardStatus && dashboardStatus<summary,
+  'Admin Live Support must appear immediately after the Admin topbar, before the dashboard summary.');
+assert.ok(adminPage.includes('id="admin-support-toggle"') && adminPage.includes('id="admin-support-content" hidden'),
+  'Home Live Support must have an accessible, initially collapsed chat inbox.');
+assert.equal((adminPage.match(/id="admin-support-section"/g)||[]).length,1,'Do not duplicate the admin support section.');
+
 console.log('Architecture guard passed: globalpay-agency serves all four globalpay.agency domains with globalpay_db');
