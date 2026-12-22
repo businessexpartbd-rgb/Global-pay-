@@ -209,6 +209,7 @@ Astro.response.headers.set(
         <a href="#user-history-admin" data-admin-nav="user-history-admin"><span aria-hidden="true">📄</span><strong>{t('লেনদেন হিস্ট্রি','Transactions')}</strong></a>
         <a href="#admin-review-board" data-admin-nav="admin-review-board"><span aria-hidden="true">📋</span><strong>{t('লেনদেন যাচাই','Review transactions')}</strong></a>
         <a href="#manual-credit-admin" data-admin-nav="manual-credit-admin"><span aria-hidden="true">🪙</span><strong>{t('ওয়ালেট ক্রেডিট','Wallet credits')}</strong></a>
+        <a href="#mobile-pack-admin" data-admin-nav="mobile-pack-admin"><span aria-hidden="true">📶</span><strong>{t('মোবাইল ইন্টারনেট প্যাক','Mobile internet packs')}</strong></a>
         <a href="#bill-pay-admin" data-admin-nav="bill-pay-admin"><span aria-hidden="true">🧾</span><strong>{t('বিল পে','Bill Pay')}</strong></a>
         <a href="#banner-admin" data-admin-nav="banner-admin"><span aria-hidden="true">🖼️</span><strong>{t('ওয়ালেট ব্যানার','Wallet banners')}</strong></a>
         <a href="#live-notifs" data-admin-nav="live-notifs"><span aria-hidden="true">🔔</span><strong>{t('নোটিফিকেশন','Notifications')}</strong></a>
@@ -331,6 +332,15 @@ Astro.response.headers.set(
       <h3>{t('বিল পরিশোধের অনুরোধ','Bill payment requests')}</h3><div id="bill-admin-orders"></div>
     </section>
     <!-- Wallet Settlement & Channels & Banks & Banners (preserved 100%) -->
+    <section id="mobile-pack-admin" hidden>
+      <p id="mobile-pack-admin-status" role="status" aria-live="polite"></p>
+      <h3>{t('প্যাক প্রকাশ','Publish packs')}</h3>
+      <div id="mobile-pack-admin-config" class="arb-list"></div>
+      <h3>{t('প্যাক অর্ডার','Pack orders')}</h3>
+      <p>{t('প্রকৃত পেমেন্ট মিলিয়ে গ্রাহকের SIM-এ প্যাক চালু করুন। অপারেটরের রেফারেন্স দিয়ে তারপর কনফার্ম করুন।','Verify the received payment, activate the pack on the customer’s SIM, then confirm with the carrier reference.')}</p>
+      <button id="mobile-pack-admin-refresh" type="button">{t('রিফ্রেশ','Refresh')}</button>
+      <div id="mobile-pack-admin-orders" class="arb-list"></div>
+    </section>
     <section id="ledger-admin">
       <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
       <h3>{t('অ্যাড মানির নম্বর ব্যবস্থাপনা','Add Money recipient number settings')}</h3>

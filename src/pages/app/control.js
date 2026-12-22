@@ -569,7 +569,7 @@ export async function POST({ request, cookies, locals }) {
     if (a === "team-add" || a === "team-remove") return reply(403);
 
     if (typeof a === "string" && a.startsWith("ledger-"))
-      return await ownerLedger({ b, env, sql, db, now, reply, hash, limited });
+      return await ownerLedger({ b, env, sql, db, now, reply, hash, limited, adminId:session.team_admin_id });
 
     // Owner account & security settings (change code, change email, verify email)
     if (a === "owner-change-calculator-code") {

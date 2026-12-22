@@ -11,16 +11,9 @@ import PasswordField from "../../components/WalletPasswordField.astro";
 import WalletPinBoxes from "../../components/WalletPinBoxes.astro";
 import TransactionKeypad from "../../components/TransactionKeypad.astro";
 import "../../styles/transaction-pin.css";
+import {mobilePacks as rechargePacks,rechargeNetworks} from "../../lib/mobile-pack-catalog.js";
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string,english:string)=>en?english:bn
-const monthlyPrice=550
-const twoMonthPrice=monthlyPrice*1.6
-const rechargePacks=[
-  {gb:0,days:7,price:99},{gb:0,days:15,price:150},{gb:0,days:30,price:monthlyPrice},
-  {gb:0,days:60,price:twoMonthPrice},{gb:0,days:90,price:twoMonthPrice*1.6},
-  {gb:100,days:30,price:99},{gb:200,days:30,price:150},
-  {gb:500,days:30,price:300},{gb:1000,days:30,price:500},
-]
 const carrierOffers=[
   ['গ্রামীণফোন','Grameenphone','https://www.grameenphone.com/personal/plans-offers/internet-packages'],
   ['রবি','Robi','https://www.robi.com.bd/en/recharge'],
@@ -248,13 +241,25 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
     <button id="recharge-offers-close" type="button" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button>
   </div>
   <h3>{t('Global Pay ইন্টারনেট প্যাক','Global Pay internet packs')}</h3>
-  <p>{t('প্যাকেজ প্রিভিউ। কেনা এখনো চালু হয়নি।','Package preview. Purchasing is currently unavailable.')}</p>
+  <label>{t('অপারেটর','Operator')}<select id="recharge-pack-network" required>
+    <option value="">{t('অপারেটর বাছুন','Choose an operator')}</option>
+    {rechargeNetworks.map((network,i)=><option value={network}>{t(carrierOffers[i][0],carrierOffers[i][1])}</option>)}
+  </select></label>
+  <label>{t('প্রাপকের নম্বর','Recipient number')}<input id="recharge-pack-phone" type="tel" inputmode="tel"/></label>
+  <p id="recharge-pack-status" role="status" aria-live="polite"></p>
+  <section id="recharge-pack-checkout" hidden>
+    <strong id="recharge-pack-payment"></strong>
+    <label>{t('ট্রানজ্যাকশন আইডি','Transaction ID')}<input id="recharge-pack-trx" maxlength="40" autocomplete="off"/></label>
+    <button id="recharge-pack-submit" type="button">{t('পেমেন্ট জমা দিন','Submit payment')}</button>
+  </section>
+  <div id="recharge-pack-history"></div>
   <div class="recharge-packs">
-    {rechargePacks.map(({gb,days,price})=><article>
+    {rechargePacks.map(({id,gb,days,price})=><article>
       <span class="recharge-pack-icon" aria-hidden="true"><Icon name="mobile"/></span>
       <div><strong>{gb ? rechargeNumber.format(gb)+t(' জিবি',' GB') : t('আনলিমিটেড','Unlimited')}</strong>
       <small>{rechargeNumber.format(days)+t(' দিন',' days')}</small></div>
       <strong>৳{rechargeNumber.format(price)}</strong>
+      <button type="button" data-recharge-pack={id} hidden>{t('কিনুন','Buy')}</button>
     </article>)}
   </div>
   <h3>{t('অপারেটরের অফিসিয়াল অফার','Official carrier offers')}</h3>
@@ -556,6 +561,11 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
   }
   .recharge-pack-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: #90154f; background: #ffe6f1; }
   .recharge-packs small { display: block; }
+  .recharge-packs [data-recharge-pack] { grid-column: 2 / -1; justify-self: end; min-height: 44px; }
+  #recharge-pack-checkout { padding: 12px; border-radius: 12px; background: #fff1f7; }
+  #recharge-pack-history { display: grid; gap: 5px; margin-block: 8px; }
+  #recharge-offers input, #recharge-offers select { max-width: 100%; }
+
   @media (prefers-reduced-motion: no-preference) {
     #recharge-offers[open] .recharge-pack-icon { animation: recharge-pack-enter 220ms ease-out; }
   }

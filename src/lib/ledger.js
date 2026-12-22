@@ -1,3 +1,4 @@
+import {mobilePackCustomer,mobilePackAdmin} from './mobile-packs.js';
 import {billCustomer,billAdmin} from './bill-pay.js';
 import mfsChannelMigration from '../../migrations/0026_multi_mfs_channels.sql?raw';
 import {customerSupport,adminSupport} from './support-tickets.js';
@@ -91,6 +92,10 @@ export async function customerLedger(c) {
  }
  // Background notification badge checks never extend the authenticated PIN lease.
  if(['wallet-notice-status','wallet-notice-read'].includes(a)){if(await limited('wallet-notice:'+uid,30,60000))return reply(429);return manualCustomer({b,sql,uid,reply,now});}
+ if(a==='wallet-mobile-packs'){
+  await ensureMfsChannelSchema(db);
+  return mobilePackCustomer({b,db,sql,uid,now,reply,limited});
+ }
  // Sliding 5-minute inactivity window (throttled write every 15s)
  if(now - Number(user.pin_unlocked_at||0) > 15000){
    await sql('UPDATE gp_wallet_sessions SET pin_unlocked_at=? WHERE hash=? AND uid=?',now,token,uid).run().catch(()=>{});
@@ -177,6 +182,10 @@ export async function customerLedger(c) {
      cashoutFeeRate:CASHOUT_FEE_RATE,
    });
  }
+ if(['wallet-mobile-pack-checkout','wallet-mobile-pack-submit'].includes(a)){
+  await ensureMfsChannelSchema(db);
+  return mobilePackCustomer({b,db,sql,uid,now,reply,limited});
+ }
  if(a!=='wallet-order')return reply(400);
  if(b.kind==='deposit')await ensureMfsChannelSchema(db);
  const {kind,provider,destination,amount,nonce}=b;
@@ -239,13 +248,17 @@ export async function customerLedger(c) {
 function ledgerError(e,reply){
  const error=String(e);
  if(/insufficient_balance/.test(error))return reply(409,{code:'insufficient_balance'});
- if(/unknown_recipient|channel_changed|invalid_transition|UNIQUE constraint/.test(error))return reply(409,{code:'conflict'});
+ if(/unknown_recipient|channel_changed|invalid_transition|mobile_pack_payment_used|UNIQUE constraint/.test(error))return reply(409,{code:'conflict'});
  throw e;
 }
-export async function ownerLedger({b,env,sql,db,now,reply,hash,limited}){
+export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId}){
  if(!mode(env))return reply(503,{code:'not_enabled'});
  if(await limited('wallet-owner:'+hash,120,60000))return reply(429);
  const a=b.action;
+ if(['ledger-mobile-packs','ledger-mobile-pack-publish','ledger-mobile-pack-review'].includes(a)){
+  await ensureMfsChannelSchema(db);
+  return mobilePackAdmin({b,db,sql,now,reply,hash,adminId});
+ }
  if(['ledger-support-list','ledger-support-thread','ledger-support-reply','ledger-support-handoff'].includes(a))return adminSupport({b,sql,db,now,reply,hash,limited});
  if(['ledger-bill-list','ledger-bill-biller','ledger-bill-review'].includes(a))return billAdmin({b,sql,now,reply,hash,limited});
  if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message','ledger-manual-balance','ledger-manual-users','ledger-user-history'].includes(a))return manualAdmin({b,sql,db,now,reply,hash,limited});

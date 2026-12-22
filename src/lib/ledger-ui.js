@@ -1,3 +1,4 @@
+import {wireMobilePackUI} from './mobile-pack-ui.js';
 import {wireProfileDrawer} from "./wallet-profile-drawer.js";
 import {wireTransactionKeypads} from "./transaction-keypad.js";
 import {walletNotices} from "./wallet-notices.js";
@@ -109,6 +110,7 @@ const logos={bkash:'/images/bkash.svg',nagad:'/images/nagad.png',rocket:'/images
 const PIN_LOCK_MS=300000;
 let pinLocked=false,lastActivityAt=Date.now(),pinLockTimer=null;
 function showPinLock(info={}){
+ if($('recharge-offers').open)$('recharge-offers').close();
  pinLocked=true;clearTimeout(pinLockTimer);concealBalance();
  const overlay=$('pin-lock-overlay');if(!overlay)return;
  const p=info.profile||{};
@@ -166,7 +168,7 @@ async function api(action,body={}){
  const data=await r.json();
  if(r.status===423&&data.code==='pin_locked'){showPinLock(data);throw {status:423,code:'pin_locked'}}
  if(!r.ok)throw {status:r.status,code:data.code};
- if(state&&!pinLocked&&!['wallet-pin-lock','wallet-notice-status'].includes(action))resetPinIdleTimer();
+ if(state&&!pinLocked&&!['wallet-pin-lock','wallet-notice-status','wallet-mobile-packs'].includes(action))resetPinIdleTimer();
  return data;
 }
 function fail(e){if(e?.code==='pin_locked')return;msg(e.code==='pin_required'||e.code==='invalid_pin'?t('সঠিক ৬ সংখ্যার শুধু নাম্বার পিন দিন।','Enter a valid 6-digit numeric PIN.'):e.code==='wrong_pin'||e.code==='wrong_password'?t('পিন সঠিক নয়। আবার চেষ্টা করুন।','Incorrect PIN. Try again.'):e.code==='pin_setup_required'?t('প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।','Set a 6-digit PIN from your Profile first.'):e.code==='not_enabled'?t('ওয়ালেট এখনো চালু হয়নি।','Wallet is not enabled yet.'):e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient balance.'):e.status===409?t('অনুরোধটি দ্বন্দ্বপূর্ণ। হিসাব যাচাই করুন।','Request conflict. Check your history.'):e.status===429?t('কিছুক্ষণ পর আবার চেষ্টা করুন।','Try again later.'):e.status===401?t('লগইন প্রয়োজন বা তথ্য ভুল।','Sign in required or incorrect credentials.'):t('কাজটি হয়নি। সংযোগ ও তথ্য যাচাই করুন।','Unable to continue. Check details and connection.'))}
@@ -515,6 +517,7 @@ function renderIdentity(){
  }
 }
 function clearDashboard(){
+ if($('recharge-offers').open)$('recharge-offers').close();
  closeWalletNotice();closeProfileOverlays();
  closeQR();verifiedRecipient=null;$('order-receipt').hidden=true;$('receipt-text').textContent='';$('order').reset();
  concealBalance();document.body.classList.remove('wallet-signed-in');delete document.body.dataset.walletTheme;
@@ -580,8 +583,7 @@ function paintRechargeContacts(){
  draw($('recharge-contacts'),[],t('কন্ট্যাক্ট অনুমতি ছাড়া ফোনের নম্বর পড়া হয় না।','Phone contacts are not accessed without permission.'));
 }
 $('recharge-query').oninput=paintRechargeContacts;
-$('recharge-offers-open').onclick=()=>$('recharge-offers').showModal();
-$('recharge-offers-close').onclick=()=>$('recharge-offers').close();
+wireMobilePackUI({api,t,money,normalizeNumber:normalizeRechargeNumber});
 $('recharge-back').onclick=()=>location.assign(unifiedHomeUrl());
 function renderPaymentContacts(){
  const q=$('payment-query').value.trim().toLowerCase();

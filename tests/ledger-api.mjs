@@ -200,6 +200,36 @@ const d=await call('wallet-order',deposit,aa);
 // 100% Auto-complete deposit WITHOUT Admin approval + atomic balance credit
 // ANTI-FAKE: Deposit stays pending (ZERO fake balance until Admin approves!)
 assert.equal(d.status,'pending');
+// Manual data pack checkout uses the published server price and configured payment number.
+const packInput={pack:'unlimited-90',network:'teletalk',phone:'01512345678'};
+const packChannel=(await call('wallet-state',{},aa)).providers.find(x=>x.provider==='bkash');
+await call('wallet-mobile-pack-checkout',packInput,aa,409);
+await call('ledger-mobile-pack-publish',{pack:packInput.pack,channel:packChannel.id},aa,401);
+await call('ledger-mobile-pack-publish',{pack:packInput.pack,channel:packChannel.id},owner);
+const [firstPackQuote,secondPackQuote]=await Promise.all([
+ call('wallet-mobile-pack-checkout',{...packInput,amount:1},aa),
+ call('wallet-mobile-pack-checkout',packInput,aa)
+]);
+const packQuote=firstPackQuote.order;
+assert.equal(secondPackQuote.order.id,packQuote.id);
+assert.equal(packQuote.amount,140800);
+assert.equal(packQuote.destination,deposit.destination);
+assert.equal((await call('wallet-mobile-pack-checkout',packInput,aa)).order.id,packQuote.id);
+await call('wallet-mobile-pack-submit',{id:packQuote.id,trx:deposit.trx},aa,409);
+await call('wallet-mobile-pack-submit',{id:packQuote.id,trx:'PACKPAY01'},bb,409);
+const packPayment={id:packQuote.id,trx:'PACKPAY01'};
+assert.equal((await call('wallet-mobile-pack-submit',packPayment,aa)).order.status,'pending');
+assert.equal((await call('wallet-mobile-pack-submit',packPayment,aa)).order.status,'pending');
+await call('wallet-order',{...deposit,trx:packPayment.trx,nonce:randomUUID()},aa,409);
+await call('ledger-mobile-pack-review',{id:packQuote.id,decision:'complete',reference:'SIM-VALID-01'},owner,409);
+await call('ledger-mobile-pack-review',{id:packQuote.id,decision:'claim'},owner);
+await call('ledger-mobile-pack-review',{id:packQuote.id,decision:'claim'},owner,409);
+await call('ledger-mobile-pack-review',{id:packQuote.id,decision:'complete',reference:'SIM-VALID-01'},owner);
+assert.equal((await call('wallet-mobile-packs',{},aa)).orders[0].status,'completed');
+assert.equal((await call('wallet-mobile-packs',{},bb)).orders.length,0);
+await call('ledger-mobile-pack-publish',{pack:packInput.pack,channel:''},owner);
+assert.deepEqual((await call('wallet-mobile-packs',{},aa)).available,[]);
+
 assert.equal((await call('wallet-state',{},aa)).balance,0);
 // Turnstile is enforced on transactions (missing token rejected with 400)
 await call('wallet-order',{...deposit,nonce:randomUUID(),turnstileToken:''},aa,400);
