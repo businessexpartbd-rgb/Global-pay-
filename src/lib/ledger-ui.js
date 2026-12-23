@@ -127,7 +127,7 @@ function showPinLock(info={}){
  // The 423 response already contains the current account's D1 passkey count.
  // On an in-memory inactivity lock, use the most recent authenticated state.
  const count=Number(info.passkeyCount??state?.passkeyCount??0);
- const canUseBiometric=supportsPasskey&&count>0;
+ const canUseBiometric=platformBioSupported&&count>0&&isDeviceBioEnabled(info.id||state?.id);
  const biometric=$('pin-lock-biometric-btn');
  biometric.hidden=!canUseBiometric;
  $('pin-lock-sub').textContent=canUseBiometric
@@ -215,7 +215,26 @@ $('copy-id').onclick=()=>copy($('wallet-id').value);
 $('copy-number').onclick=e=>copy($('payment-number').value,e.currentTarget);
 $('refresh-wallet').onclick=async()=>{await refresh();if(state){void loadDashboard();if(view==='history')void loadHistory(true)}};
 let linking=false;
-const supportsPasskey=browserSupportsWebAuthn();
+const supportsPasskey=browserSupportsWebAuthn()&&Boolean(window.isSecureContext);
+let platformBioSupported=supportsPasskey;
+if(supportsPasskey&&typeof window.PublicKeyCredential==='function'&&typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable==='function'){
+ PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(ok=>{
+  platformBioSupported=Boolean(ok);
+  updateBiometricButtons();
+  const bioBtn=$('pin-lock-biometric-btn');
+  if(bioBtn&&pinLocked){
+   const cnt=Number(state?.passkeyCount||0);
+   bioBtn.hidden=!(platformBioSupported&&cnt>0&&isDeviceBioEnabled());
+  }
+ }).catch(()=>{});
+}
+function bioPrefKey(uid){return 'gp_bio_unlock_'+(uid||state?.id||'default');}
+function isDeviceBioEnabled(uid){
+ try{const v=localStorage.getItem(bioPrefKey(uid));return v!=='0';}catch{return true;}
+}
+function setDeviceBioEnabled(enabled,uid){
+ try{localStorage.setItem(bioPrefKey(uid),enabled?'1':'0');}catch{}
+}
 $('passkey-login').hidden=!supportsPasskey;
 function resetEnrollment(){
  for(const id of ['enrollment','link-form','otp-form','finish-form'])$(id).reset();
@@ -331,8 +350,11 @@ $('passkey-login').onclick=async()=>{
  try{const {options}=await api('wallet-passkey-login-options');const response=await startAuthentication({optionsJSON:options});await api('wallet-passkey-login',{response});msg('');await refresh()}catch{msg(t('Passkey পাওয়া যায়নি। পাসওয়ার্ড দিয়ে সাইন ইন করুন।','Passkey unavailable. Sign in with your password.'))}finally{busy=false;$('passkey-login').disabled=false}
 };
 $('passkey-form').onsubmit=e=>submitForm(e,async(body,form)=>{
- if(e.submitter?.value==='revoke'){if(!confirm(t('সব Passkey বাতিল করবেন?','Remove all passkeys?')))return;await api('wallet-passkey-revoke',{password:body.password});form.reset();msg(t('সব ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক বাতিল হয়েছে।','All biometrics removed.'));void loadProfile();return} const {options}=await api('wallet-passkey-register-options',body);form.reset();
- const response=await startRegistration({optionsJSON:options});await api('wallet-passkey-register',{response});msg(t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক সফলভাবে সক্রিয় হয়েছে।','Fingerprint / Biometric enabled successfully.'));void loadProfile();
+ if(e.submitter?.value==='revoke'){if(!confirm(t('সব নিবন্ধিত বায়োমেট্রিক বাতিল করবেন?','Remove all registered biometrics?')))return;await api('wallet-passkey-revoke',{password:body.password});setDeviceBioEnabled(false);form.reset();const st=$('bio-toggle-status');if(st)st.textContent=t('সব ডিভাইসের বায়োমেট্রিক বাতিল হয়েছে।','All registered biometrics removed.');msg(t('সব ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক বাতিল হয়েছে।','All biometrics removed.'));void loadProfile();return}
+ const {options}=await api('wallet-passkey-register-options',body);form.reset();
+ const response=await startRegistration({optionsJSON:options});await api('wallet-passkey-register',{response});setDeviceBioEnabled(true);
+ const st=$('bio-toggle-status');if(st)st.textContent=t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক আনলক চালু হয়েছে।','Fingerprint / Biometric unlock enabled.');
+ msg(t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক সফলভাবে সক্রিয় হয়েছে।','Fingerprint / Biometric enabled successfully.'));void loadProfile();
 });
 async function loadProfile(){
  try{const uid=state?.id,data=await api('wallet-profile'),profile=data.profile;if(!uid||state?.id!==uid)return;identity=profile;renderIdentity();
@@ -528,6 +550,7 @@ function switchView(next){
  view=next;document.body.classList.toggle('wallet-service-open',['send','recharge','payment'].includes(next));concealBalance();msg('');
  $('dashboard-identity').hidden=next==='profile';
  $('offers-view').hidden=next!=='offers';
+ if(next==='offers')void mountOffersSlider();
  $(next==='offers'?'offers-banner-host':'home-banner-host').append($('banner-section'));
  $('offers-empty').hidden=true;
  $('dashboard-home').hidden=next!=='home';$('profile-view').hidden=next!=='profile';$('history-view').hidden=next!=='history';$('payment-view').hidden=next!=='payment';$('recharge-view').hidden=next!=='recharge';$('send-view').hidden=next!=='send';
@@ -713,7 +736,7 @@ $('share-referral-link').onclick=async()=>{
  if(!popup)navigator.clipboard?.writeText(url).then(()=>showRefStatus(t('শেয়ার করার জন্য লিংক কপি হয়েছে।','Link copied for sharing.'))).catch(()=>showRefStatus(t('লিংক কপি করুন।','Copy the link manually.')));
 };
 async function loadCustomization(){const uid=state?.id;try{const data=await api('wallet-customization');if(state?.id===uid&&uid){custom=data.display;renderIdentity()}}catch{}}
-async function loadDashboard(){const uid=state?.id;await loadCustomization();try{const data=await api('wallet-banners');if(state?.id===uid&&uid){banners=data.banners;bannerIndex=0;renderBanner();void mountOffersSlider(true)}}catch{}}
+async function loadDashboard(){const uid=state?.id;await loadCustomization();try{const data=await api('wallet-banners');if(state?.id===uid&&uid){banners=data.banners;bannerIndex=0;renderBanner();if(view==='offers')void mountOffersSlider(true)}}catch{}}
 function scheduleBanner(){
  clearInterval(bannerTimer);if(['home','offers'].includes(view)&&!bannerPaused&&!document.hidden&&banners.length>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches)bannerTimer=setInterval(()=>advanceBanner(1),3000);
 }
@@ -1149,6 +1172,7 @@ $('pin-unlock-form').onsubmit=async e=>{
   await refresh();
  }catch(ex){
   err.textContent=ex.code==='wrong_pin'?t('ভুল পিন। আবার চেষ্টা করুন।','Incorrect PIN. Try again.'):ex.status===429?t('অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।','Too many attempts. Try again later.'):t('আনলক করা যায়নি। আবার চেষ্টা করুন।','Could not unlock. Try again.');
+  triggerPinShake(f);
   clearPinBoxes(f);
   setTimeout(()=>$('pin-unlock-input')?.focus(),30);
  }finally{pinUnlockBusy=false;if(btn)btn.disabled=false}
@@ -1193,12 +1217,43 @@ initPrivacyShield({
 });
 
 
-// === bKash-style 6-Box Segmented PIN Controller ===
+// === Borderless 6-Slot Masked PIN Controller (Native Mobile Numeric Keyboard) ===
+function renderPinSlots(root,digits){
+ const single=root.querySelector('[data-pin-single-input]');
+ const slots=root.querySelectorAll('[data-pin-slot]');
+ const focused=Boolean(single&&document.activeElement===single);
+ const revealed=Boolean(single&&single.type==='text');
+ slots.forEach((slot,i)=>{
+  const ch=digits[i]||'';
+  slot.classList.toggle('is-filled',Boolean(ch));
+  slot.classList.toggle('is-active',focused&&i===Math.min(digits.length,5)&&!ch);
+  slot.classList.toggle('is-revealed',revealed&&Boolean(ch));
+  const dot=slot.querySelector('.gp-pin-dot');
+  if(revealed&&ch){
+   if(slot.dataset.ch!==ch){slot.dataset.ch=ch;slot.textContent=ch;}
+  }else if(slot.dataset.ch){
+   delete slot.dataset.ch;
+   slot.textContent='';
+   const d=document.createElement('i');d.className='gp-pin-dot';slot.append(d);
+  }else if(!dot){
+   const d=document.createElement('i');d.className='gp-pin-dot';slot.append(d);
+  }
+ });
+}
+function triggerPinShake(scope){
+ if(!scope)return;
+ for(const shell of scope.querySelectorAll('[data-pin-slots-shell]')){
+  shell.classList.remove('is-shake');
+  void shell.offsetWidth;
+  shell.classList.add('is-shake');
+ }
+}
 function syncPinBoxes(root){
  const single=root.querySelector('[data-pin-single-input]');
  if(single){
   const clean=normalizePinInput(single.value).replace(/[^0-9]/g,'').slice(0,6);
   if(single.value!==clean)single.value=clean;
+  renderPinSlots(root,clean);
   return clean;
  }
  return '';
@@ -1210,6 +1265,7 @@ function clearPinBoxes(scope){
   if(single){single.value='';single.type='password';}
   const toggle=root.querySelector('[data-pin-boxes-toggle]');
   if(toggle){toggle.setAttribute('aria-pressed','false');const sp=toggle.querySelector('span');if(sp)sp.textContent=t('দেখুন','Show');}
+  renderPinSlots(root,'');
  }
 }
 for(const root of document.querySelectorAll('[data-pin-boxes-root]')){
@@ -1217,6 +1273,9 @@ for(const root of document.querySelectorAll('[data-pin-boxes-root]')){
  const toggle=root.querySelector('[data-pin-boxes-toggle]');
  const autoSubmit=root.dataset.pinAutosubmit==='1';
  if(single){
+  renderPinSlots(root,'');
+  single.addEventListener('focus',()=>renderPinSlots(root,syncPinBoxes(root)));
+  single.addEventListener('blur',()=>renderPinSlots(root,syncPinBoxes(root)));
   single.addEventListener('input',()=>{
    const digits=syncPinBoxes(root);
    if(autoSubmit&&digits.length===6){
@@ -1228,6 +1287,7 @@ for(const root of document.querySelectorAll('[data-pin-boxes-root]')){
    e.preventDefault();
    const txt=normalizePinInput((e.clipboardData||window.clipboardData).getData('text')||'').replace(/[^0-9]/g,'').slice(0,6);
    single.value=txt;
+   renderPinSlots(root,txt);
    if(autoSubmit&&txt.length===6){
     const form=single.closest('form');
     if(form)form.requestSubmit();
@@ -1240,6 +1300,7 @@ for(const root of document.querySelectorAll('[data-pin-boxes-root]')){
    toggle.setAttribute('aria-pressed',String(show));
    single.type=show?'text':'password';
    const sp=toggle.querySelector('span');if(sp)sp.textContent=show?t('লুকান','Hide'):t('দেখুন','Show');
+   renderPinSlots(root,syncPinBoxes(root));
    single.focus();
   });
  }
@@ -1338,15 +1399,51 @@ function clearBiometric(slot){
 }
 function updateBiometricButtons(countOverride){
  const count=countOverride!==undefined?countOverride:Number(state?.passkeyCount||0);
- const active=supportsPasskey&&count>0;
+ const devOn=isDeviceBioEnabled();
+ const active=platformBioSupported&&count>0&&devOn;
  const badge=$('passkey-status-badge');
  if(badge){
-  badge.className='profile-bio-badge '+(count>0?'is-active':'is-inactive');
-  badge.textContent=count>0?t(count+'টি Passkey নিবন্ধিত',count+' registered passkey'+(count>1?'s':'')):t('সেট করা নেই','Not set');
+  if(!platformBioSupported){
+   badge.className='profile-bio-badge is-inactive';
+   badge.textContent=t('সমর্থিত নয়','Not supported');
+  }else{
+   badge.className='profile-bio-badge '+(active?'is-active':'is-inactive');
+   badge.textContent=active?t('চালু আছে','Active'):t('বন্ধ আছে','Off');
+  }
  }
+ const sw=$('bio-unlock-switch');
+ if(sw){
+  sw.disabled=!platformBioSupported;
+  sw.setAttribute('aria-checked',String(active));
+ }
+ const hint=$('passkey-device-hint');
+ if(hint)hint.hidden=platformBioSupported;
  for(const id of ['order-biometric-btn','intl-biometric-btn','bill-biometric-btn']){
   const btn=$(id);if(btn)btn.hidden=!active;
  }
+}
+if($('bio-unlock-switch')){
+ $('bio-unlock-switch').onclick=()=>{
+  if(!platformBioSupported)return;
+  const st=$('bio-toggle-status');
+  const count=Number(state?.passkeyCount||0);
+  const currentlyOn=count>0&&isDeviceBioEnabled();
+  if(currentlyOn){
+   setDeviceBioEnabled(false);
+   updateBiometricButtons(count);
+   if(st)st.textContent=t('এই ডিভাইসে ফিঙ্গারপ্রিন্ট আনলক বন্ধ করা হয়েছে। পিন দিয়ে আনলক করুন।','Fingerprint unlock turned off on this device. Use your PIN to unlock.');
+   return;
+  }
+  if(count>0){
+   setDeviceBioEnabled(true);
+   updateBiometricButtons(count);
+   if(st)st.textContent=t('এই ডিভাইসে ফিঙ্গারপ্রিন্ট আনলক চালু হয়েছে।','Fingerprint unlock enabled on this device.');
+   return;
+  }
+  const pf=$('passkey-form');
+  if(pf){pf.hidden=false;$('wallet-password-10')?.focus();}
+  if(st)st.textContent=t('চালু করতে নিচে আপনার বর্তমান ৬ সংখ্যার পিন দিয়ে নিশ্চিত করুন।','Enter your current 6-digit PIN below to enable.');
+ };
 }
 async function runBiometricTx(slot){
  const btn=$(slot+'-biometric-btn');if(!btn||busy)return;
@@ -1405,7 +1502,7 @@ async function mountOffersSlider(){
   void m.syncLiveHomeBanners(host);
  }catch{}
 }
-if($('offers-banner-host')){$('offers-banner-host').hidden=true;mountOffersSlider();}
+if($('offers-banner-host')){$('offers-banner-host').hidden=true;}
 
 
 // === MFS Logo Grid Picker (bKash, Nagad, Rocket, Upay in exact order) ===

@@ -1,5 +1,6 @@
 ---
 import Icon from "./Icon.astro";
+import BrandLogo from "./BrandLogo.astro";
 import TransactionKeypad from "./TransactionKeypad.astro";
 import "../styles/transaction-pin.css";
 interface Props { en: boolean }
@@ -10,17 +11,17 @@ const t = (bn: string, english: string) => (en ? english : bn);
   <div class="gp-home-pop-head gp-tx-header">
     <button type="button" class="gp-tx-back" data-home-pop-close aria-label={t('ফিরে যান','Back')}>←</button>
     <h2 id="gp-home-mfs-title">{t('অ্যাড মানি','Add Money')}</h2>
-    <a href={en?"/app/wallet/?lang=bn&mode=deposit":"/app/wallet/?lang=en&mode=deposit"}>{en?"বাংলা":"EN"}</a><img src="/images/global-pay-nav.svg" alt="Global Pay" width="44" height="36"/>
+    <a href={en?"/app/wallet/?lang=bn&mode=deposit":"/app/wallet/?lang=en&mode=deposit"}>{en?"বাংলা":"EN"}</a><BrandLogo width="44" height="28" label="Global Pay"/>
   </div>
   <div class="gp-home-pop-body">
     <div class="gp-mfs-grid" id="gp-home-mfs-grid" role="group" aria-label={t('মোবাইল ব্যাংকিং মাধ্যম','Mobile Banking Providers')}>
-      <button type="button" class="gp-mfs-card" data-home-mfs="bkash" aria-pressed="false"><img src="/images/bkash.svg" alt="bKash" width="76" height="40" loading="eager" decoding="sync"/><span>{t('বিকাশ','bKash')}</span></button>
-      <button type="button" class="gp-mfs-card" data-home-mfs="nagad" aria-pressed="false"><img src="/images/nagad.png" alt="Nagad" width="76" height="40" loading="eager" decoding="sync"/><span>{t('নগদ','Nagad')}</span></button>
-      <button type="button" class="gp-mfs-card" data-home-mfs="rocket" aria-pressed="false"><img src="/images/rocket.svg" alt="Rocket" width="76" height="40" loading="eager" decoding="sync"/><span>{t('রকেট','Rocket')}</span></button>
-      <button type="button" class="gp-mfs-card" data-home-mfs="upay" aria-pressed="false"><img src="/images/upay.svg" alt="Upay" width="76" height="40" loading="eager" decoding="sync"/><span>{t('উপায়','Upay')}</span></button>
+      <button type="button" class="gp-mfs-card" data-home-mfs="bkash" aria-pressed="false"><img src="/images/bkash.svg" alt="bKash" width="76" height="40" loading="lazy" decoding="async"/><span>{t('বিকাশ','bKash')}</span></button>
+      <button type="button" class="gp-mfs-card" data-home-mfs="nagad" aria-pressed="false"><img src="/images/nagad.png" alt="Nagad" width="76" height="40" loading="lazy" decoding="async"/><span>{t('নগদ','Nagad')}</span></button>
+      <button type="button" class="gp-mfs-card" data-home-mfs="rocket" aria-pressed="false"><img src="/images/rocket.svg" alt="Rocket" width="76" height="40" loading="lazy" decoding="async"/><span>{t('রকেট','Rocket')}</span></button>
+      <button type="button" class="gp-mfs-card" data-home-mfs="upay" aria-pressed="false"><img src="/images/upay.svg" alt="Upay" width="76" height="40" loading="lazy" decoding="async"/><span>{t('উপায়','Upay')}</span></button>
     </div>
     <p class="gp-mfs-hint">{t('টাকা ওয়ালেটে যুক্ত করতে ট্যাপ করুন','Tap to add money to wallet')}</p>
-    <div id="gp-home-mfs-receipt-mark" hidden><img class="gp-tx-receipt-brand" src="/images/global-pay-nav.svg" alt="Global Pay" width="96" height="76"/><span class="gp-tx-receipt-mark" data-status="pending" aria-hidden="true">✓</span></div><p id="gp-home-mfs-notice" class="gp-mfs-empty-notice" hidden role="status"></p>
+    <div id="gp-home-mfs-receipt-mark" hidden><BrandLogo class="gp-tx-receipt-brand" width="96" height="60" label="Global Pay"/><span class="gp-tx-receipt-mark" data-status="pending" aria-hidden="true">✓</span></div><p id="gp-home-mfs-notice" class="gp-mfs-empty-notice" hidden role="status"></p>
     <div id="gp-home-mfs-login" class="gp-home-pop-login" hidden>
       <p>{t('অ্যাড মানি করতে আপনার ওয়ালেটে লগইন করুন।','Sign in to your wallet to add money.')}</p>
       <a class="gp-home-pop-login-btn" href={'/app/wallet/?mode=deposit'+(en?'&lang=en':'')}>{t('লগইন করুন','Sign in')}</a>
@@ -50,7 +51,7 @@ const t = (bn: string, english: string) => (en ? english : bn);
   <div class="gp-home-pop-head gp-tx-header">
     <button type="button" class="gp-tx-back" data-home-pop-close aria-label={t('ফিরে যান','Back')}>←</button>
     <h2 id="gp-home-bank-title">{t('ব্যাংক ট্রান্সফারে অ্যাড মানি','Add Money via Bank Transfer')}</h2>
-    <a href={en?"/app/wallet/?lang=bn&mode=international":"/app/wallet/?lang=en&mode=international"}>{en?"বাংলা":"EN"}</a><img src="/images/global-pay-nav.svg" alt="Global Pay" width="44" height="36"/>
+    <a href={en?"/app/wallet/?lang=bn&mode=international":"/app/wallet/?lang=en&mode=international"}>{en?"বাংলা":"EN"}</a><BrandLogo width="44" height="28" label="Global Pay"/>
   </div>
   <div class="gp-home-pop-body">
     <div id="gp-home-bank-login" class="gp-home-pop-login" hidden>

@@ -236,23 +236,20 @@ try:
    p.locator('#home-wallet-notice-close').click()
    p.goto(BASE+'/test-wallet-'+lang+'.html?mode=offers')
    p.locator('#pin-lock-overlay').wait_for(state='visible')
-   assert p.locator('.pin-lock-brand').get_attribute('src')=='/images/global-pay-nav.svg'
+   assert p.locator('.pin-lock-brand').is_visible()
    pin=p.locator('#pin-unlock-input')
    assert pin.get_attribute('type')=='password' and pin.get_attribute('inputmode')=='numeric'
-   p.locator('#pin-lock-overlay [data-pin-boxes-toggle]').click()
-   assert pin.get_attribute('type')=='text'
-   p.locator('#pin-lock-overlay [data-pin-boxes-toggle]').click()
-   assert pin.get_attribute('type')=='password'
+   assert p.locator('#pin-lock-overlay [data-pin-slot]').count()==6
    assert p.locator('#manual-wallet-messages').is_hidden()
    assert p.locator('#pin-lock-biometric-btn').is_hidden()
-   # A cold-start locked session with a D1-registered passkey must show the
-   # existing authenticated biometrics path first, without focusing the PIN.
+   # A cold-start locked session with a D1-registered passkey shows the
+   # fingerprint button cleanly below the borderless PIN slots without focusing the PIN.
    notice['passkeys']=1
    p.goto(BASE+'/test-wallet-'+lang+'.html?mode=offers')
    p.locator('#pin-lock-overlay').wait_for(state='visible')
    biometric=p.locator('#pin-lock-biometric-btn')
    assert biometric.is_visible()
-   assert biometric.bounding_box()['y'] < p.locator('#pin-unlock-input').bounding_box()['y']
+   assert biometric.bounding_box()['y'] > p.locator('#pin-unlock-input').bounding_box()['y']
    assert p.evaluate("document.activeElement.id")!='pin-unlock-input'
    assert p.locator('#pin-unlock-input').is_visible()
    # No authenticator in this fixture: rejected verification cannot unlock.

@@ -287,7 +287,7 @@ export async function walletAuth(c){
      if(!profile)return reply(409,{code:'phone_required'});
      const existing=await sql('SELECT id FROM gp_wallet_passkeys WHERE uid=? AND rp=?',user.uid,rpID).all();
      if(existing.results.length>=10)return reply(409,{code:'passkey_limit'});
-     options=await generateRegistrationOptions({rpName:'Global Pay',rpID,userID:textBytes(user.uid),userName:profile.phone,userDisplayName:profile.name,attestationType:'none',excludeCredentials:existing.results,authenticatorSelection:{residentKey:'required',userVerification:'required'}});
+     options=await generateRegistrationOptions({rpName:'Global Pay',rpID,userID:textBytes(user.uid),userName:profile.phone,userDisplayName:profile.name,attestationType:'none',excludeCredentials:existing.results,authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'}});
    }else options=await generateAuthenticationOptions({rpID,userVerification:'required'});
    const secret=random(),hash=await digest(secret);
    await db.batch([sql('DELETE FROM gp_wallet_passkey_challenges WHERE expires<=? OR hash=?',now,await digest(cookies.get(PASSKEY)?.value||'')),sql('INSERT INTO gp_wallet_passkey_challenges VALUES(?,?,?,?,?,?,?)',hash,options.challenge,origin,register?'register':'login',register?user.uid:null,register?token:'',now+180000)]);

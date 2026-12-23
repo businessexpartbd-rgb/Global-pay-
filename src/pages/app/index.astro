@@ -3,6 +3,7 @@ import WalletInstall from "../../components/WalletInstall.astro";
 import WalletProfileDrawer from "../../components/WalletProfileDrawer.astro";
 import "../../styles/wallet-profile.css";
 import WalletHomePopups from "../../components/WalletHomePopups.astro";
+import BrandLogo from "../../components/BrandLogo.astro";
 import { env } from 'cloudflare:workers'
 import Icon from '../../components/Icon.astro'
 import WalletArt from '../../components/WalletArt.astro'
@@ -77,7 +78,7 @@ const slides=[
 <head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
 <meta name="theme-color" content="#e2136e"/><meta name="robots" content="noindex,nofollow"/>
-<title>{t('ওয়ালেট','Wallet')}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="ওয়ালেট"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline defer src="/wallet-install.js"></script>
+<title>{t('ওয়ালেট','Wallet')}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="preload" as="image" href="/images/banners/instant-bonus.webp" fetchpriority="high"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="ওয়ালেট"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline defer src="/wallet-install.js"></script>
 </head>
 <body data-wallet-mode={env.GP_WALLET_MODE==='manual'?'manual':'demo'} data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 <a class="skip" href="#services">{t('সেবায় যান','Skip to services')}</a>
@@ -111,11 +112,11 @@ const slides=[
 <button id="balance" aria-pressed="false" aria-busy="false" aria-label={t('ব্যালেন্স','Balance')}><i>৳</i><span aria-live="polite">{t('ব্যালেন্স দেখুন','Tap for balance')}</span></button></div></div>
 <a class="home-support-launch" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/></a>
 <a class="home-search-launch" href={en?'/app/search/?lang=en':'/app/search/'} aria-label={t('সার্চ','Search')}><Icon name="search"/></a>
-<button class="wallet-company-menu" id="wallet-menu-open" aria-label={t('গ্লোবাল পে মেনু খুলুন','Open Global Pay menu')} aria-controls="wallet-side-menu" aria-expanded="false"><img src="/images/global-pay-nav.svg" loading="eager" fetchpriority="high" decoding="sync" alt="Global Pay"/><span class="wallet-menu-bars" aria-hidden="true"><b></b><b></b><b></b></span></button>
+<button class="wallet-company-menu" id="wallet-menu-open" aria-label={t('গ্লোবাল পে মেনু খুলুন','Open Global Pay menu')} aria-controls="wallet-side-menu" aria-expanded="false"><BrandLogo width="36" height="24" label="Global Pay"/><span class="wallet-menu-bars" aria-hidden="true"><b></b><b></b><b></b></span></button>
 </header>
 <div class="wallet-menu-backdrop" id="wallet-menu-backdrop" hidden></div>
 <aside class="wallet-side-menu" id="wallet-side-menu" role="dialog" aria-modal="true" aria-labelledby="wallet-side-title" aria-hidden="true" inert>
- <div class="wallet-side-top"><img src="/images/global-pay-nav.svg" alt="" width="44" height="44"/><div><strong id="wallet-side-title">Global Pay</strong><small>{t('আপনার ওয়ালেট সেবাসমূহ','Your wallet services')}</small></div><button id="wallet-menu-close" aria-label={t('মেনু বন্ধ করুন','Close menu')}><Icon name="close"/></button></div>
+ <div class="wallet-side-top"><BrandLogo width="44" height="28" decorative={true}/><div><strong id="wallet-side-title">Global Pay</strong><small>{t('আপনার ওয়ালেট সেবাসমূহ','Your wallet services')}</small></div><button id="wallet-menu-close" aria-label={t('মেনু বন্ধ করুন','Close menu')}><Icon name="close"/></button></div>
  <nav class="wallet-side-links" aria-label={t('গ্লোবাল পে মেনু','Global Pay menu')}>
  <a href="/app/"><Icon name="home"/>{t('হোম','Home')}</a>
  <a href="/app/wallet/?mode=profile"><Icon name="users"/>{t('আমার প্রোফাইল ও নাম/ছবি পরিবর্তন','My profile · Edit name/photo')}</a>
@@ -146,7 +147,7 @@ const slides=[
 <section class="carousel gp-offer-carousel" aria-label={t('অফার ও ঘোষণা','Offers and updates')}>
 <div class="gp-offer-slider" data-offer-slider data-admin-banners={JSON.stringify(uploadedBanners.slice(0,3))}>
 {uploadedBanners.slice(0,3).map(b=><link rel="preload" as="image" href={'/app/banner/'+b.slot+'?v='+b.updated}/>)}
-<div class="gp-offer-viewport"><div class="gp-offer-track"><button type="button" class="gp-offer-slide" data-offer-index="0"><img src="/images/banners/instant-bonus.webp" width="1200" height="375" alt={t('লাখ টাকা পর্যন্ত ইনস্ট্যান্ট বোনাস! শুধু আপনি পাচ্ছেন','Up to ৳1 Lakh Instant Bonus! Exclusively for You')} decoding="async"/></button></div></div>
+<div class="gp-offer-viewport"><div class="gp-offer-track"><button type="button" class="gp-offer-slide" data-offer-index="0"><img src="/images/banners/instant-bonus.webp" width="1200" height="375" fetchpriority="high" loading="eager" alt={t('লাখ টাকা পর্যন্ত ইনস্ট্যান্ট বোনাস! শুধু আপনি পাচ্ছেন','Up to ৳1 Lakh Instant Bonus! Exclusively for You')} decoding="async"/></button></div></div>
 </div>
 </section>
 <section class="card my">

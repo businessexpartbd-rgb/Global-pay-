@@ -716,7 +716,7 @@ header.landscape-header .cloud-two{top:48%;opacity:.075;animation-duration:31s;a
 
 /* Reference-style Global Pay company button and right-to-left side drawer. */
 .landscape-header .wallet-company-menu{position:relative;z-index:3;display:grid;place-items:center;flex:none;width:43px;height:43px;min-width:43px;background:white;border-radius:50%;box-shadow:0 1px 4px #6d004020}
-.wallet-company-menu>img{width:29px;height:29px;object-fit:contain}
+.wallet-company-menu>img,.wallet-company-menu>svg{width:29px;height:29px;object-fit:contain}
 .wallet-menu-bars{position:absolute;right:-2px;bottom:-2px;width:17px;height:17px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 1px 4px #0002}
 .wallet-menu-bars b{display:block;width:8px;height:1px;background:#666;border-radius:1px}
 .wallet-menu-bars b:nth-child(2){width:6px}.wallet-menu-bars b:nth-child(3){width:4px}

@@ -342,10 +342,18 @@ function makeSlide(item, index, clone) {
     b.setAttribute('aria-label', pick(item.title) + ' — ' + t('বিস্তারিত দেখুন', 'view details'));
   }
   const img = document.createElement('img');
-  img.src = item.src;
+  const eager = index === 0 && !clone;
+  if (eager) {
+    img.src = item.src;
+    img.setAttribute('fetchpriority', 'high');
+    img.loading = 'eager';
+  } else {
+    img.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 375"%3E%3C/svg%3E';
+    img.dataset.src = item.src;
+    img.loading = 'lazy';
+  }
   img.alt = item.alt || pick(item.title);
   img.decoding = 'async';
-  img.loading = index === 0 && !clone ? 'eager' : 'lazy';
   img.width = item.w || 1200;
   img.height = item.h || 375;
   img.draggable = false;
@@ -404,6 +412,22 @@ export function mountOfferSlider(root, items) {
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const realIndex = () => (!loop ? 0 : (pos - 1 + n) % n);
 
+  function hydrateSlide(elSlide) {
+    const img = elSlide?.querySelector?.('img[data-src]');
+    if (img && img.dataset.src) {
+      img.src = img.dataset.src;
+      delete img.dataset.src;
+    }
+  }
+
+  function hydrateAround(r) {
+    const targets = new Set([r, (r + 1) % n, (r - 1 + n) % n]);
+    for (const sEl of track.children) {
+      const idx = Number(sEl.dataset.offerIndex);
+      if (targets.has(idx)) hydrateSlide(sEl);
+    }
+  }
+
   function paint() {
     const r = realIndex();
     [...dots.children].forEach((d, i) => d.setAttribute('aria-pressed', String(i === r)));
@@ -425,6 +449,7 @@ export function mountOfferSlider(root, items) {
 
   function step(delta) {
     if (!loop) return;
+    hydrateAround((realIndex() + delta + n) % n);
     if (animating) snap();
     pos += delta;
     animating = !reduce();
@@ -436,6 +461,7 @@ export function mountOfferSlider(root, items) {
 
   function goToReal(idx) {
     if (!loop) return;
+    hydrateAround(((idx % n) + n) % n);
     snap();
     pos = ((idx % n) + n) % n + 1;
     animating = !reduce();
@@ -449,9 +475,11 @@ export function mountOfferSlider(root, items) {
     if (timer) { clearInterval(timer); timer = null; }
   }
 
+  let prewarmTimer = null;
   function start() {
     stop();
     if (!loop || reduce() || popupOpen || touching || document.hidden || !visible) return;
+    if (!prewarmTimer) prewarmTimer = setTimeout(() => { hydrateAround(realIndex()); }, 2000);
     timer = setInterval(() => step(1), SLIDE_MS);
   }
 
@@ -463,6 +491,7 @@ export function mountOfferSlider(root, items) {
   let sx = 0, sy = 0, dx = 0, dragging = false, moved = false;
   viewport.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.gp-offer-dots')) return;
+    hydrateAround(realIndex());
     touching = true;
     stop();
     sx = e.clientX; sy = e.clientY; dx = 0; dragging = true; moved = false;
@@ -520,6 +549,7 @@ export function mountOfferSlider(root, items) {
   root._gpSliderCleanup = () => {
     stop();
     clearTimeout(fallback);
+    if (prewarmTimer) { clearTimeout(prewarmTimer); prewarmTimer = null; }
     sliders.delete(ctrl);
     document.removeEventListener('visibilitychange', onVis);
     if (io) io.disconnect();
