@@ -1,5 +1,6 @@
 import {mobilePacks,rechargeNetworks} from './mobile-pack-catalog.js';
 import {icons} from './brands.js';
+import {validateTrx} from './trx-validate.js';
 
 export function wireMobilePackUI({api,t,money,normalizeNumber}){
  const $=id=>document.getElementById(id);
@@ -13,7 +14,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
  const prefixes={gp:['017','013'],robi:['018'],airtel:['016'],banglalink:['019','014'],teletalk:['015']};
  const labels={checkout:t('পেমেন্ট বাকি','Payment pending'),pending:t('পেন্ডিং','Pending'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('কনফার্মড','Confirmed'),rejected:t('বাতিল','Rejected')};
  const providers={bkash:'bKash',nagad:t('নগদ','Nagad'),rocket:t('রকেট','Rocket'),upay:t('উপায়','Upay')};
- let packs=[],orders=[],gateways=[],selectedChannel='',order=null,busy=false,timer,mismatchOk='';
+ let packs=[],orders=[],gateways=[],selectedChannel='',selectedProvider='',order=null,busy=false,timer,mismatchOk='';
 
  const packOf=id=>packs.find(p=>p.id===id)||mobilePacks.find(p=>p.id===id);
  const packName=(id,row)=>{
@@ -168,7 +169,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   const box=$('recharge-pack-gateway');box.replaceChildren();
   const choices=gatewayChoices(row);
   let chosen=choices.find(g=>g.id&&g.id===selectedChannel)||choices.find(g=>g.provider===row.provider&&g.destination===row.destination)||choices[0];
-  selectedChannel=chosen.id||'';
+  selectedChannel=chosen.id||'';selectedProvider=chosen.provider||row.provider||'';
   const methodOf=g=>g.account_type==='agent'?t('ক্যাশ আউট','Cash Out'):t('সেন্ড মানি','Send Money');
   box.append(make('p',choices.length>1?t('যেকোনো একটি পেমেন্ট মাধ্যম বেছে নিন','Choose any payment method'):t('পেমেন্ট মাধ্যম','Payment method'),'recharge-pack-gateway-title'));
   const grid=make('div',undefined,'recharge-pack-gateway-choices');
@@ -195,21 +196,39 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
    if(icons[g.provider])chip.append(img(icons[g.provider]));
    const txt=make('span');txt.append(make('strong',providers[g.provider]||g.provider),make('small',methodOf(g)));
    chip.append(txt);
-   chip.onclick=()=>{chosen=g;selectedChannel=g.id||'';paint();};
+   chip.onclick=()=>{chosen=g;selectedChannel=g.id||'';selectedProvider=g.provider||row.provider||'';clearTrxError();paint();};
    grid.append(chip);
   }
   box.append(grid,detail);
   paint();
  }
 
+ const trxInput=$('recharge-pack-trx');
+ function clearTrxError(){
+  trxInput?.classList.remove('is-invalid');
+  payStatus.classList.remove('is-error');
+  payStatus.textContent='';
+ }
+ function showTrxError(msg){
+  payStatus.textContent=msg;
+  payStatus.classList.add('is-error');
+  if(trxInput){
+   trxInput.classList.remove('is-invalid');
+   void trxInput.offsetWidth;
+   trxInput.classList.add('is-invalid');
+   trxInput.focus();
+  }
+ }
+ trxInput?.addEventListener('input',clearTrxError);
+
  function showPayment(row){
-  order=row;selectedChannel='';
+  order=row;selectedChannel='';selectedProvider=row.provider||'';
   fillSummary(row,true);
   fillGateway(row);
   checkout.hidden=false;
   $('recharge-pack-pay-done').hidden=true;
-  $('recharge-pack-trx').value='';
-  payStatus.textContent='';
+  if(trxInput)trxInput.value='';
+  clearTrxError();
  }
  function openPayment(row){showPayment(row);if(!pay.open)pay.showModal();}
 
@@ -217,6 +236,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   order=row;
   checkout.hidden=true;
   const done=$('recharge-pack-pay-done');done.hidden=false;done.replaceChildren();
+  if(Number(row.sms_verified)===1){done.append(make('span',t('✓ SMS ভেরিফায়েড','✓ SMS Verified'),'recharge-pack-sms-badge'));}
   const st=make('strong',statusText(row));st.dataset.orderStatus=row.id;done.append(st);
   const note=make('span','','recharge-pack-wait-note');note.dataset.orderWaitNote=row.id;done.append(note);
   done.append(make('span',packName(row.pack)+' · '+row.phone));
@@ -259,14 +279,29 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
 
  $('recharge-pack-submit').onclick=async event=>{
   if(busy||!order)return;
-  const trx=$('recharge-pack-trx').value.trim();
-  if(!/^[a-z0-9]{5,40}$/i.test(trx)){payStatus.textContent=t('সঠিক ট্রানজ্যাকশন আইডি দিন।','Enter a valid transaction ID.');return;}
+  const rawTrx=trxInput?trxInput.value:'';
+  const check=validateTrx(rawTrx,selectedProvider||order.provider||'');
+  if(!check.ok){showTrxError(isEnglish()?check.message_en:check.message_bn);return;}
+  const trx=check.trx;
   const button=event.currentTarget,id=order.id;
-  busy=true;button.disabled=true;payStatus.textContent='';
+  busy=true;button.disabled=true;clearTrxError();
   try{
    const data=await api('wallet-mobile-pack-submit',selectedChannel?{id,trx,channel:selectedChannel}:{id,trx});
-   if(order?.id===id){order={...order,...data.order,trx:trx.toUpperCase()};showDone(order);void refresh().catch(()=>{});}
-  }catch(error){payStatus.textContent=error.code==='payment_used'?t('এই ট্রানজ্যাকশন আইডি আগে জমা হয়েছে।','This transaction ID has already been submitted.'):t('পেমেন্ট জমা হয়নি। আবার চেষ্টা করুন।','Payment could not be submitted. Try again.');}
+   if(order?.id===id){
+    order={...order,...data.order,trx,sms_verified:data.sms_verified?1:Number(data.order?.sms_verified||0)};
+    showDone(order);
+    void refresh().catch(()=>{});
+   }
+  }catch(error){
+   const code=error?.code||'';
+   let msg=t('পেমেন্ট জমা হয়নি। আবার চেষ্টা করুন।','Payment could not be submitted. Try again.');
+   if(code==='payment_used')msg=t('এই ট্রানজ্যাকশন আইডি আগেই ব্যবহার করা হয়েছে।','This Transaction ID has already been used.');
+   else if(code==='sms_not_found')msg=t('এই পেমেন্টের কোনো SMS পাওয়া যায়নি। পেমেন্ট করে কয়েক সেকেন্ড পর আবার সঠিক TrxID দিন।','No matching payment SMS was found yet. Complete payment and try again after a few seconds.');
+   else if(code==='amount_mismatch')msg=t('পেমেন্টের টাকার পরিমাণ প্যাকের দামের সাথে মেলেনি। সঠিক পরিমাণ পাঠিয়ে আবার চেষ্টা করুন।','Payment amount does not match the pack price.');
+   else if(code==='invalid_trx'||code==='trx_required')msg=(isEnglish()?error?.message_en:error?.message_bn)||t('সঠিক পেমেন্টের আসল ট্রানজ্যাকশন আইডি (TrxID) দিন।','Enter a valid payment Transaction ID (TrxID).');
+   else if(code==='channel_unavailable')msg=t('এই পেমেন্ট মাধ্যমটি এখন বন্ধ আছে। অন্য একটি মাধ্যম বেছে নিন।','This payment method is currently unavailable. Choose another one.');
+   showTrxError(msg);
+  }
   finally{busy=false;button.disabled=false;}
  };
 

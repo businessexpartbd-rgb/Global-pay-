@@ -178,7 +178,7 @@ assert.equal((await call('wallet-banners',{},aa)).banners.length,0);
 await call('ledger-list',{},aa,401);await call('wallet-state',{},owner,401);
 await call('wallet-state',{},aa,403,'https://example.org');
 await call('ledger-channel',{provider:'bkash',destination:'01700000001',enabled:true,accountType:'personal'},owner);
-const deposit={accountType:'personal',kind:'deposit',provider:'bkash',destination:'01700000001',sender:'01700000002',trx:'LOCAL1234',amount:10000,nonce:randomUUID(),pin:password};
+const deposit={accountType:'personal',kind:'deposit',provider:'bkash',destination:'01700000001',sender:'01700000002',trx:'BK7L9C4M2P',amount:10000,nonce:randomUUID(),pin:password};
 assert.equal((await call('wallet-state',{},aa)).providers[0].account_type,'personal');
 // Test a separate simulated client address so the original rate-limit coverage is unchanged.
 const channelCall=(action,data,cookie,status=200)=>call(action,data,cookie,status,base,'192.0.2.25');
@@ -216,8 +216,8 @@ assert.equal(packQuote.amount,140800);
 assert.equal(packQuote.destination,deposit.destination);
 assert.equal((await call('wallet-mobile-pack-checkout',packInput,aa)).order.id,packQuote.id);
 await call('wallet-mobile-pack-submit',{id:packQuote.id,trx:deposit.trx},aa,409);
-await call('wallet-mobile-pack-submit',{id:packQuote.id,trx:'PACKPAY01'},bb,409);
-const packPayment={id:packQuote.id,trx:'PACKPAY01'};
+await call('wallet-mobile-pack-submit',{id:packQuote.id,trx:'PK8N3Y6Q1R'},bb,409);
+const packPayment={id:packQuote.id,trx:'PK8N3Y6Q1R'};
 assert.equal((await call('wallet-mobile-pack-submit',packPayment,aa)).order.status,'pending');
 assert.equal((await call('wallet-mobile-pack-submit',packPayment,aa)).order.status,'pending');
 await call('wallet-order',{...deposit,trx:packPayment.trx,nonce:randomUUID()},aa,409);
@@ -244,10 +244,10 @@ assert.equal((await call('wallet-state',{},bb)).balance,0);
 // Duplicate trx with new nonce is rejected
 await call('wallet-order',{...deposit,nonce:randomUUID()},bb,409);
 // Admin verifies & approves real deposit -> NOW balance credits 10000!
-await call('ledger-action',{id:d.id,decision:'approve',reference:'LOCAL1234',amount:10000,confirmed:true},owner,200);
+await call('ledger-action',{id:d.id,decision:'approve',reference:'BK7L9C4M2P',amount:10000,confirmed:true},owner,200);
 assert.equal((await call('wallet-state',{},aa)).balance,10000);
 // 1-tap approval of a ৳10.00 deposit (1000 paisa) credits exactly ৳10.00 — never ৳1,000.
-const dTen=await call('wallet-order',{...deposit,trx:'TEN10TAKA',amount:1000,nonce:randomUUID()},aa);
+const dTen=await call('wallet-order',{...deposit,trx:'BK5T9W2K8J',amount:1000,nonce:randomUUID()},aa);
 assert.equal(dTen.status,'pending');assert.equal((await call('wallet-state',{},aa)).balance,10000);
 await call('ledger-action',{id:dTen.id,decision:'approve',amount:1000,confirmed:true},owner,200);
 assert.equal((await call('wallet-state',{},aa)).balance,11000);
@@ -255,7 +255,7 @@ assert((await call('ledger-queue',{},owner)).all.some(x=>x.id===dTen.id&&x.statu
 assert((await call('ledger-history',{search:dTen.id,status:'completed'},owner)).rows.some(x=>x.id===dTen.id));
 assert.equal((await call('ledger-history',{search:dTen.id,status:'rejected'},owner)).rows.length,0);
 // Already approved order cannot be re-approved
-await call('ledger-action',{id:d.id,decision:'approve',reference:'LOCAL1234',amount:10000,confirmed:true},owner,409);
+await call('ledger-action',{id:d.id,decision:'approve',reference:'BK7L9C4M2P',amount:10000,confirmed:true},owner,409);
 assert((await call('ledger-list',{},owner)).orders.some(x=>x.id===d.id&&x.status==='completed'));
 const recipient=(await call('wallet-recipient',{destination:b.id},aa)).recipient;
 assert.equal(recipient.name,'Test Two');assert.equal(recipient.phoneVerified,true);
@@ -581,7 +581,7 @@ await call('ledger-channel-delete',{id:additionalNagad.id},owner);
 assert(!(await call('wallet-state',{},aa)).providers.some(p=>p.destination==='01700000014'));
 await call('ledger-channel',{provider:'nagad',destination:'985600000000000',enabled:true,accountType:'personal'},owner,400);
 await call('ledger-channel',{provider:'bkash',destination:nagadVirtualFixture,enabled:true,accountType:'personal'},owner,400);
-const virtualDeposit=await call('wallet-order',{...deposit,provider:'nagad',destination:nagadVirtualFixture,trx:'NAGADVC0001',nonce:randomUUID(),pin:'654321'},aa);
+const virtualDeposit=await call('wallet-order',{...deposit,provider:'nagad',destination:nagadVirtualFixture,trx:'NG7V4C8M',nonce:randomUUID(),pin:'654321'},aa);
 assert.equal(virtualDeposit.status,'pending');
 await call('wallet-order',{kind:'external',provider:'nagad',destination:nagadVirtualFixture,amount:100,nonce:randomUUID(),pin:password},aa,400);
 console.log('Nagad virtual-number admin -> Wallet -> pending deposit and payout validation passed');

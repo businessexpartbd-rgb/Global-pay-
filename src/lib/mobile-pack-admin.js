@@ -88,7 +88,8 @@ export function wireMobilePackAdmin({api,t,isActive}){
     const name=(row.title?row.title+' · ':'')+(row.days!=null?((row.gb?row.gb+t(' জিবি',' GB'):t('আনলিমিটেড','Unlimited'))+' · '+row.days+t(' দিন',' days')):row.pack);
     card.append(make('strong',name+' · ৳'+(row.amount/100)+' · '+labels[row.status]),
      make('p',(networks[row.network]||row.network)+' · '+row.phone),
-     make('p',row.provider+' · '+row.destination+' · TrxID: '+row.trx));
+     make('p',row.provider+' · '+row.destination+' · TrxID: '+row.trx),
+     make('span',Number(row.sms_verified)===1?t('✓ SMS ভেরিফায়েড','✓ SMS Verified'):t('ম্যানুয়াল চেক','Manual check'),Number(row.sms_verified)===1?'sms-tag is-used':'sms-tag is-manual'));
     if(row.provider_ref)card.append(make('p',row.provider_ref));
     if(row.status==='pending'){
      const claim=make('button',t('যাচাই শুরু করুন','Start review'));claim.type='button';

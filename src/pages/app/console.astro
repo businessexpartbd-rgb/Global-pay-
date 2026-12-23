@@ -211,6 +211,7 @@ Astro.response.headers.set(
         <a href="#offer-push-admin" data-admin-nav="offer-push-admin"><span aria-hidden="true">🎁</span><strong>{t('অফার ও পুশ','Offers & push')}</strong></a>
         <a href="#manual-credit-admin" data-admin-nav="manual-credit-admin"><span aria-hidden="true">🪙</span><strong>{t('ওয়ালেট ক্রেডিট','Wallet credits')}</strong></a>
         <a href="#mobile-pack-admin" data-admin-nav="mobile-pack-admin"><span aria-hidden="true">📶</span><strong>{t('মোবাইল ইন্টারনেট প্যাক','Mobile internet packs')}</strong></a>
+        <a href="#sms-verify-admin" data-admin-nav="sms-verify-admin"><span aria-hidden="true">📩</span><strong>{t('SMS অটো-ভেরিফাই','SMS Auto-Verify')}</strong></a>
         <a href="#bill-pay-admin" data-admin-nav="bill-pay-admin"><span aria-hidden="true">🧾</span><strong>{t('বিল পে','Bill Pay')}</strong></a>
         <a href="#banner-admin" data-admin-nav="banner-admin"><span aria-hidden="true">🖼️</span><strong>{t('ওয়ালেট ব্যানার','Wallet banners')}</strong></a>
         <a href="#live-notifs" data-admin-nav="live-notifs"><span aria-hidden="true">🔔</span><strong>{t('নোটিফিকেশন','Notifications')}</strong></a>
@@ -386,6 +387,61 @@ Astro.response.headers.set(
       <p>{t('প্রকৃত পেমেন্ট মিলিয়ে গ্রাহকের SIM-এ প্যাক চালু করুন। অপারেটরের রেফারেন্স দিয়ে তারপর কনফার্ম করুন।','Verify the received payment, activate the pack on the customer’s SIM, then confirm with the carrier reference.')}</p>
       <button id="mobile-pack-admin-refresh" type="button">{t('রিফ্রেশ','Refresh')}</button>
       <div id="mobile-pack-admin-orders" class="arb-list"></div>
+    </section>
+    <section id="sms-verify-admin" hidden>
+      <p id="sms-verify-status" role="status" aria-live="polite"></p>
+      <div class="sms-admin-card">
+        <div class="sms-admin-row">
+          <span id="sms-verify-mode-badge" class="sms-mode-pill is-off">{t('কড়া যাচাই বন্ধ (OFF)','Strict mode OFF')}</span>
+          <small id="sms-verify-counts"></small>
+        </div>
+        <p class="sms-admin-hint">{t('কড়া যাচাই চালু থাকলে শুধুমাত্র অ্যাডমিন ফোনে আসা রিয়েল পেমেন্ট SMS-এর TrxID ও সঠিক টাকার পরিমাণ মিললেই অর্ডার গ্রহণ হবে। আগে Android ফোনে SMS ফরোয়ার্ডার যুক্ত করে টেস্ট করে তারপর চালু করুন।','When Strict mode is ON, orders are only accepted if a real incoming payment SMS with matching TrxID and exact amount was received. Connect and test your Android SMS forwarder first.')}</p>
+        <button id="sms-verify-toggle" type="button">{t('কড়া SMS যাচাই চালু করুন (ON)','Turn Strict SMS Verify ON')}</button>
+      </div>
+
+      <div class="sms-admin-card">
+        <label>{t('ওয়েবহুক URL','Webhook URL')}
+          <div class="sms-copy-row">
+            <input id="sms-verify-webhook-url" type="text" readonly value="https://globalpay.agency/api/sms-verify/ingest"/>
+            <button id="sms-verify-copy-url" type="button">{t('কপি','Copy')}</button>
+          </div>
+        </label>
+        <p id="sms-verify-secret-hint" class="sms-admin-hint"></p>
+        <button id="sms-verify-rotate-secret" type="button">{t('নতুন সিক্রেট তৈরি করুন (Generate / Rotate)','Generate / Rotate Secret')}</button>
+        <div id="sms-verify-new-secret-box" class="sms-new-secret" hidden>
+          <p>{t('এই সিক্রেটটি শুধু একবারই দেখানো হচ্ছে — এখনই কপি করে Android অ্যাপে দিন:','Shown only once — copy this secret into your Android app now:')}</p>
+          <div class="sms-copy-row">
+            <input id="sms-verify-new-secret" type="text" readonly/>
+            <button id="sms-verify-copy-secret" type="button">{t('কপি','Copy')}</button>
+          </div>
+        </div>
+      </div>
+
+      <details class="sms-admin-card">
+        <summary><strong>{t('Android SMS ফরোয়ার্ডার সেটআপ গাইড (ফ্রি)','Free Android SMS Forwarder Setup Guide')}</strong></summary>
+        <ol class="sms-guide-list">
+          <li>{t('অ্যাডমিন ফোনে MacroDroid, SMS Forwarder অথবা PayTrace SxR ইনস্টল করুন।','Install MacroDroid, SMS Forwarder, or PayTrace SxR on the admin phone.')}</li>
+          <li>{t('ফিল্টার Sender ID দিন: bKash, NAGAD, 16216, upay','Filter Sender IDs: bKash, NAGAD, 16216, upay')}</li>
+          <li>{t('Method: POST · URL: https://globalpay.agency/api/sms-verify/ingest','Method: POST · URL: https://globalpay.agency/api/sms-verify/ingest')}</li>
+          <li>{t('Header: X-SMS-Secret: <আপনার তৈরি করা সিক্রেট> এবং Content-Type: application/json','Header: X-SMS-Secret: <your-secret> and Content-Type: application/json')}</li>
+          <li>{t('JSON Body: {"from":"{from}","text":"{message}"}','JSON Body: {"from":"{from}","text":"{message}"}')}</li>
+        </ol>
+      </details>
+
+      <div class="sms-admin-card">
+        <div class="sms-copy-row">
+          <select id="sms-verify-test-provider" aria-label={t('টেস্ট মাধ্যম','Test provider')}>
+            <option value="bkash">bKash</option>
+            <option value="nagad">{t('নগদ','Nagad')}</option>
+            <option value="rocket">{t('রকেট','Rocket')}</option>
+            <option value="upay">{t('উপায়','Upay')}</option>
+          </select>
+          <button id="sms-verify-send-test" type="button">{t('টেস্ট SMS পাঠান','Send test SMS')}</button>
+          <button id="sms-verify-clear-tests" type="button">{t('টেস্ট মুছুন','Clear tests')}</button>
+          <button id="sms-verify-refresh" type="button">{t('রিফ্রেশ','Refresh')}</button>
+        </div>
+        <div id="sms-verify-list" class="arb-list"></div>
+      </div>
     </section>
     <section id="ledger-admin">
       <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
@@ -1351,4 +1407,23 @@ body.unlocked{background:#f6f4f7}
 #admin-section-dialog .admin-dialog-header{background:#f6f4f7;font-size:16px}
 #admin-dialog-content>section,#admin-dialog-content>details{border-radius:18px}
 #admin-section-dialog .sec-card{border-radius:14px}
+
+  .sms-admin-card { display: grid; gap: 8px; padding: 12px; margin: 10px 0; border-radius: 12px; border: 1px solid #e5d5de; background: #fff; }
+  .sms-admin-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .sms-admin-hint { margin: 0; font-size: 12.5px; color: #5b4553; line-height: 1.45; }
+  .sms-copy-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sms-copy-row input { flex: 1 1 180px; min-width: 0; font-family: monospace; font-size: 12px; }
+  .sms-new-secret { padding: 10px; border-radius: 10px; background: #fef9c3; border: 1px solid #facc15; display: grid; gap: 6px; }
+  .sms-new-secret p { margin: 0; font-size: 12px; font-weight: 700; color: #854d0e; }
+  .sms-guide-list { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #3d2231; }
+  .sms-mode-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+  .sms-mode-pill.is-on { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+  .sms-mode-pill.is-off { background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
+  .sms-log-card { padding: 10px; border-radius: 10px; border: 1px solid #edd9e5; background: #fffafc; display: grid; gap: 4px; }
+  .sms-log-head, .sms-log-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+  .sms-tag { display: inline-flex; align-items: center; width: fit-content; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .sms-tag.is-used { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+  .sms-tag.is-free { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
+  .sms-tag.is-test { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  .sms-tag.is-manual { background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
 </style>

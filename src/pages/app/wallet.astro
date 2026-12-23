@@ -277,6 +277,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
   <div id="recharge-pack-checkout">
     <div id="recharge-pack-gateway" class="recharge-pack-gateway"></div>
     <strong id="recharge-pack-payment" hidden></strong>
+    <p id="recharge-pack-trx-notice" class="recharge-pack-trx-notice" role="note">{t('সফল পেমেন্ট ও সঠিক ট্রানজ্যাকশন আইডি (TrxID) দিলেই আপনি প্যাকেজটি নিতে পারবেন। অনুগ্রহ করে সঠিক পেমেন্ট করে আসল TrxID দিন—পরপর ৩ বার ভুল TrxID দিলে এই প্যাকটি নেওয়ার জন্য ২৪ ঘণ্টা ব্লক করা হতে পারে।','Your package activates only after a successful payment with a valid Transaction ID (TrxID). Submitting a wrong TrxID 3 times in a row may block this pack for 24 hours.')}</p>
     <label>{t('ট্রানজ্যাকশন আইডি','Transaction ID')}<input id="recharge-pack-trx" maxlength="40" autocomplete="off" placeholder={t('পেমেন্টের TrxID লিখুন','Enter payment TrxID')}/></label>
     <button id="recharge-pack-submit" type="button">{t('পেমেন্ট জমা দিন','Submit payment')}</button>
   </div>
@@ -665,6 +666,12 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
   .recharge-pack-gateway-detail { display: grid; gap: 6px; padding-top: 4px; border-top: 1px dashed #f1c6da; }
   .recharge-pack-wait-note { font-weight: 700; color: #a16207; font-variant-numeric: tabular-nums; }
   .recharge-pack-wait-note[hidden] { display: none; }
+  .recharge-pack-trx-notice { margin: 8px 0 4px; padding: 9px 11px; border-radius: 10px; border: 1px solid #f5d0a9; border-left: 3.5px solid #d97706; background: #fffbeb; color: #78350f; font-size: 12px; line-height: 1.48; }
+  @keyframes gp-trx-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  #recharge-pack-trx.is-invalid { border-color: #dc2626 !important; background: #fef2f2; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); animation: gp-trx-shake 400ms ease-in-out; }
+  @media (prefers-reduced-motion: reduce) { #recharge-pack-trx.is-invalid { animation: none; } }
+  #recharge-pack-pay-status.is-error { color: #b91c1c; font-weight: 700; font-size: 13px; margin-top: 6px; }
+  .recharge-pack-sms-badge { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 3px 10px; border-radius: 999px; background: #dcfce7; border: 1px solid #86efac; color: #15803d; font-size: 12px; font-weight: 800; }
   .recharge-pack-gateway-row { display: grid; grid-template-columns: 36px minmax(0,1fr) auto; gap: 10px; align-items: center; }
   .recharge-pack-gateway-row img { width: 36px; height: 36px; border-radius: 9px; object-fit: contain; background: #fff; }
   .recharge-pack-gateway-number { font-size: 17px; font-weight: 800; letter-spacing: .3px; overflow-wrap: anywhere; }

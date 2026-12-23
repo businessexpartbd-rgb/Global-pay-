@@ -270,6 +270,7 @@ export async function POST({ request, cookies, locals }) {
         ip,
         push,
         request,
+        waitUntil: (job) => (locals.cfContext ? locals.cfContext.waitUntil(job) : undefined),
       });
 
     if (["demo", "submit", "mine"].includes(a)) {

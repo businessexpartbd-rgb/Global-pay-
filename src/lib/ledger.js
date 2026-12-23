@@ -1,3 +1,5 @@
+import { validateTrx } from './trx-validate.js';
+import { smsVerifyAdmin, checkCrossOrderDuplicate } from './sms-verify.js';
 import {mobilePackCustomer,mobilePackAdmin} from './mobile-packs.js';
 import {billCustomer,billAdmin} from './bill-pay.js';
 import mfsChannelMigration from '../../migrations/0026_multi_mfs_channels.sql?raw';
@@ -43,7 +45,7 @@ function maskPhone(p){
  return clean.length>=7?clean.slice(0,3)+'••••'+clean.slice(-3):clean;
 }
 export async function customerLedger(c) {
- const {b,env,sql,db,cookies,now,reply,digest,random,limited,push}=c;
+ const {b,env,sql,db,cookies,now,reply,digest,random,limited,push,waitUntil=null}=c;
  const a=b.action;
  if (!mode(env)) return reply(503,{code:'not_enabled'});
  // Enforce Cloudflare Turnstile on auth AND every transaction action.
@@ -100,7 +102,7 @@ export async function customerLedger(c) {
  if(['wallet-notice-status','wallet-notice-read'].includes(a)){if(await limited('wallet-notice:'+uid,60,60000))return reply(429);return manualCustomer({b,db,sql,uid,reply,now});}
  if(a==='wallet-mobile-packs'){
   await ensureMfsChannelSchema(db);
-  return mobilePackCustomer({b,db,sql,uid,now,reply,limited});
+  return mobilePackCustomer({b,db,sql,uid,now,reply,limited,env,waitUntil});
  }
  // Sliding 5-minute inactivity window (throttled write every 15s)
  if(now - Number(user.pin_unlocked_at||0) > 15000){
@@ -190,7 +192,7 @@ export async function customerLedger(c) {
  }
  if(['wallet-mobile-pack-checkout','wallet-mobile-pack-submit'].includes(a)){
   await ensureMfsChannelSchema(db);
-  return mobilePackCustomer({b,db,sql,uid,now,reply,limited});
+  return mobilePackCustomer({b,db,sql,uid,now,reply,limited,env,waitUntil});
  }
  if(a!=='wallet-order')return reply(400);
  if(b.kind==='deposit')await ensureMfsChannelSchema(db);
@@ -207,7 +209,8 @@ export async function customerLedger(c) {
    if(!accountTypes.includes(destination_type)||!channels.includes(provider)||!depositDestination(destination,provider)||!phone(sender,provider)||plan!=='')return reply(400);
    // Transaction ID is MANDATORY: strict format & DB uniqueness (gp_wallet_unique_deposit). No auto-generated tags.
    if(!rawTrx)return reply(400,{code:'trx_required'});
-   if(!/^[A-Z0-9]{5,40}$/.test(rawTrx))return reply(400,{code:'invalid_trx'});
+   const trxCheck=validateTrx(rawTrx,provider);
+   if(!trxCheck.ok)return reply(400,{code:trxCheck.code,message_bn:trxCheck.message_bn,message_en:trxCheck.message_en});
  }else if(kind==='internal'){
    // Send Money: 0% fee (free), instant verified-balance transfer, zero overdraft.
    fee=0;
@@ -235,6 +238,7 @@ export async function customerLedger(c) {
  const payoutSelect="SELECT s.*, coalesce(m.flow,'') AS flow, coalesce(m.account_type,'') AS payout_type FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta m ON m.order_id=s.id";
  const previous=await sql(payoutSelect+' WHERE s.uid=? AND s.nonce=?',uid,nonce).first();
  if(previous)return sameOrder(previous)?result(previous):reply(409,{code:'conflict'});
+ if(kind==='deposit'&&await checkCrossOrderDuplicate({sql,trx}))return reply(409,{code:'payment_used'});
  const id=crypto.randomUUID();
  try {
    const inserted=await sql(`INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,fee,destination_type)
@@ -268,6 +272,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
  if(['ledger-support-list','ledger-support-thread','ledger-support-reply','ledger-support-handoff'].includes(a))return adminSupport({b,sql,db,now,reply,hash,limited});
  if(['ledger-bill-list','ledger-bill-biller','ledger-bill-review'].includes(a))return billAdmin({b,sql,now,reply,hash,limited});
  if(['ledger-offer-push-send','ledger-offer-push-list','ledger-offer-push-delete'].includes(a))return offerPushAdmin({b,env,db,sql,now,reply,hash,limited,waitUntil});
+ if(['ledger-sms-status','ledger-sms-toggle','ledger-sms-secret-rotate','ledger-sms-test','ledger-sms-clear-tests'].includes(a))return smsVerifyAdmin({b,db,sql,now,reply,hash});
  if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message','ledger-manual-balance','ledger-manual-users','ledger-user-history'].includes(a))return manualAdmin({b,sql,db,now,reply,hash,limited});
  if(['ledger-bank-rates','ledger-bank-rate-save','ledger-bank-receipts','ledger-bank-review'].includes(a))return adminBank({b,sql,now,reply,hash,limited});
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';

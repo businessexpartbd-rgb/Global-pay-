@@ -3,6 +3,8 @@ import catalogSchema from '../../migrations/0036_mobile_pack_catalog.sql?raw';
 
 import {mobilePacks,rechargeNetworks as networks} from './mobile-pack-catalog.js';
 import {notifyWalletUsers} from './wallet-push.js';
+import {validateTrx,normalizeTrx} from './trx-validate.js';
+import {ensureSmsSchema,getSmsSettings,recordTrxFailure,resetTrxFailure,checkCrossOrderDuplicate,receiverMatchesChannels} from './sms-verify.js';
 const channelsSql="SELECT id,provider,destination,account_type FROM gp_wallet_channel_entries WHERE enabled=1 AND account_type IN ('personal','agent') AND destination<>'' ORDER BY CASE provider WHEN 'bkash' THEN 1 WHEN 'nagad' THEN 2 WHEN 'rocket' THEN 3 WHEN 'upay' THEN 4 ELSE 5 END, destination";
 const channels="SELECT id,provider,destination,account_type FROM gp_wallet_channel_entries WHERE enabled=1 AND account_type IN ('personal','agent') AND destination<>''";
 const validRef=value=>typeof value==='string'&&/^[A-Z0-9]{5,40}$/.test(value);
@@ -14,6 +16,7 @@ async function ensureSchema(db){
   await db.batch(schema.split('-- statement').map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));
  if(!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='gp_mobile_pack_catalog'").first())
   await db.batch(catalogSchema.split('-- statement').map(x=>x.trim()).filter(Boolean).map(x=>db.prepare(x)));
+ await ensureSmsSchema(db);
 }
 const catalogCols='id,title,gb,days,price,network,logo,sort,enabled';
 async function findPack(sql,id){
@@ -24,13 +27,13 @@ async function findPack(sql,id){
 }
 const logoOK=v=>v===''||(/^\/images\/[A-Za-z0-9_./-]{1,160}$/.test(v)&&!v.includes('..'));
 
-export async function mobilePackCustomer({b,db,sql,uid,now,reply,limited}){
+export async function mobilePackCustomer({b,db,sql,uid,now,reply,limited,env=null,waitUntil=null}){
  if(await limited('mobile-pack:'+uid,60,60000))return reply(429);
  await ensureSchema(db);
  if(b.action==='wallet-mobile-packs'){
   const [packs,orders,gateways]=await Promise.all([
    sql('SELECT c.'+catalogCols.split(',').join(',c.')+' FROM gp_mobile_pack_catalog c JOIN gp_mobile_pack_config p ON p.pack=c.id JOIN ('+channels+') ch ON p.channel=ch.id WHERE c.deleted=0 AND c.enabled=1 ORDER BY c.sort,c.id').all(),
-   sql('SELECT id,pack,network,phone,amount,provider,destination,account_type,submitted,status,created,trx FROM gp_mobile_pack_orders WHERE uid=? ORDER BY created DESC LIMIT 30',uid).all(),
+   sql('SELECT id,pack,network,phone,amount,provider,destination,account_type,submitted,status,created,trx,sms_verified FROM gp_mobile_pack_orders WHERE uid=? ORDER BY created DESC LIMIT 30',uid).all(),
    sql(channelsSql).all()
   ]);
   const list=packs.results;
@@ -51,8 +54,15 @@ export async function mobilePackCustomer({b,db,sql,uid,now,reply,limited}){
   return reply(200,{order:existing,channels:gateways.results});
  }
  if(!validOrder(b.id)||typeof b.trx!=='string')return reply(400);
- const trx=b.trx.trim().toUpperCase();
- if(!validRef(trx))return reply(400,{code:'invalid_trx'});
+ const existing=await sql('SELECT id,pack,amount,provider,destination,account_type,status,trx,submitted,sms_verified FROM gp_mobile_pack_orders WHERE id=? AND uid=?',b.id,uid).first();
+ if(!existing)return reply(409);
+ const trx=normalizeTrx(b.trx);
+ if(existing.status!=='checkout'){
+  if(existing.trx&&existing.trx===trx){
+   return reply(200,{order:{id:existing.id,status:existing.status,submitted:existing.submitted,provider:existing.provider,destination:existing.destination,account_type:existing.account_type,sms_verified:Number(existing.sms_verified||0)},sms_verified:Boolean(existing.sms_verified)});
+  }
+  return reply(409);
+ }
  try{
   // The customer may pay through any currently enabled admin gateway.
   let chosen=null;
@@ -61,13 +71,54 @@ export async function mobilePackCustomer({b,db,sql,uid,now,reply,limited}){
    chosen=await sql('SELECT provider,destination,account_type FROM ('+channelsSql+') WHERE id=?',b.channel).first();
    if(!chosen)return reply(409,{code:'channel_unavailable'});
   }
+  const effectiveProvider=chosen?chosen.provider:existing.provider;
+  const check=validateTrx(trx,effectiveProvider);
+  if(!check.ok){
+   const strike=await recordTrxFailure({db,sql,env,uid,pack:existing.pack,now,waitUntil});
+   return reply(400,{code:check.code,message_bn:check.message_bn,message_en:check.message_en,fail_count:strike.fail_count,warned:strike.warned});
+  }
+  const dup=await checkCrossOrderDuplicate({sql,trx,excludePackOrderId:existing.id});
+  if(dup){
+   const strike=await recordTrxFailure({db,sql,env,uid,pack:existing.pack,now,waitUntil});
+   return reply(409,{code:'payment_used',fail_count:strike.fail_count,warned:strike.warned});
+  }
+  const [settings,smsRow,activeChannels]=await Promise.all([
+   getSmsSettings(db),
+   sql('SELECT id,amount,receiver FROM gp_sms_transactions WHERE is_test=0 AND provider=? AND trx=? AND used_order_id IS NULL LIMIT 1',effectiveProvider,trx).first(),
+   sql(channelsSql).all(),
+  ]);
+  let smsVerified=0,smsTxId=null;
+  if(smsRow){
+   const channelDests=(activeChannels.results||[]).map(c=>c.destination);
+   if(Number(smsRow.amount)!==Number(existing.amount)||!receiverMatchesChannels(smsRow.receiver,channelDests)){
+    const strike=await recordTrxFailure({db,sql,env,uid,pack:existing.pack,now,waitUntil});
+    return reply(409,{code:'amount_mismatch',fail_count:strike.fail_count,warned:strike.warned});
+   }
+   const claimed=await sql("UPDATE gp_sms_transactions SET used_order_type='mobile_pack',used_order_id=?,used_at=? WHERE id=? AND used_order_id IS NULL RETURNING id",existing.id,now,smsRow.id).first();
+   if(!claimed){
+    const strike=await recordTrxFailure({db,sql,env,uid,pack:existing.pack,now,waitUntil});
+    return reply(409,{code:'payment_used',fail_count:strike.fail_count,warned:strike.warned});
+   }
+   smsVerified=1;
+   smsTxId=smsRow.id;
+  }else if(settings.enforce_mode==='strict'){
+   const strike=await recordTrxFailure({db,sql,env,uid,pack:existing.pack,now,waitUntil});
+   return reply(422,{code:'sms_not_found',fail_count:strike.fail_count,warned:strike.warned});
+  }
   const order=chosen
-   ?await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,status='pending',provider=?,destination=?,account_type=? WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted,provider,destination,account_type",trx,now,chosen.provider,chosen.destination,chosen.account_type,b.id,uid).first()
-   :await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,status='pending' WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted,provider,destination,account_type",trx,now,b.id,uid).first();
-  const result=order||await sql('SELECT id,status,submitted,provider,destination,account_type FROM gp_mobile_pack_orders WHERE id=? AND uid=? AND trx=?',b.id,uid,trx).first();
-  return result?reply(200,{order:result}):reply(409);
+   ?await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,status='pending',sms_verified=?,sms_tx_id=?,provider=?,destination=?,account_type=? WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted,provider,destination,account_type,sms_verified",trx,now,smsVerified,smsTxId,chosen.provider,chosen.destination,chosen.account_type,b.id,uid).first()
+   :await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,status='pending',sms_verified=?,sms_tx_id=? WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted,provider,destination,account_type,sms_verified",trx,now,smsVerified,smsTxId,b.id,uid).first();
+  if(!order){
+   if(smsTxId)await sql('UPDATE gp_sms_transactions SET used_order_type=NULL,used_order_id=NULL,used_at=NULL WHERE id=? AND used_order_id=?',smsTxId,existing.id).run().catch(()=>{});
+   return reply(409);
+  }
+  await resetTrxFailure(sql,uid,existing.pack);
+  return reply(200,{order,sms_verified:Boolean(smsVerified)});
  }catch(e){
-  if(/mobile_pack_payment_used|UNIQUE constraint/.test(String(e)))return reply(409,{code:'payment_used'});
+  if(/mobile_pack_payment_used|UNIQUE constraint/.test(String(e))){
+   const strike=await recordTrxFailure({db,sql,env,uid,pack:existing.pack,now,waitUntil});
+   return reply(409,{code:'payment_used',fail_count:strike.fail_count,warned:strike.warned});
+  }
   throw e;
  }
 }
@@ -78,7 +129,7 @@ export async function mobilePackAdmin({b,db,sql,now,reply,hash,adminId,env,waitU
   const [config,numbers,orders,catalog]=await Promise.all([
    sql('SELECT * FROM gp_mobile_pack_config').all(),
    sql(channels+' ORDER BY provider,destination').all(),
-   sql("SELECT o.id,o.uid,o.pack,o.network,o.phone,o.amount,o.provider,o.destination,o.account_type,o.trx,o.status,o.provider_ref,o.submitted,o.reviewed_by,coalesce(c.title,'') AS title,c.gb,c.days FROM gp_mobile_pack_orders o LEFT JOIN gp_mobile_pack_catalog c ON c.id=o.pack WHERE o.status<>'checkout' ORDER BY CASE o.status WHEN 'processing' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,o.submitted DESC LIMIT 100").all(),
+   sql("SELECT o.id,o.uid,o.pack,o.network,o.phone,o.amount,o.provider,o.destination,o.account_type,o.trx,o.status,o.provider_ref,o.submitted,o.reviewed_by,coalesce(o.sms_verified,0) AS sms_verified,coalesce(c.title,'') AS title,c.gb,c.days FROM gp_mobile_pack_orders o LEFT JOIN gp_mobile_pack_catalog c ON c.id=o.pack WHERE o.status<>'checkout' ORDER BY CASE o.status WHEN 'processing' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,o.submitted DESC LIMIT 100").all(),
    sql('SELECT '+catalogCols+',deleted FROM gp_mobile_pack_catalog WHERE deleted=0 ORDER BY sort,id').all()
   ]);
   return reply(200,{config:config.results,channels:numbers.results,catalog:catalog.results,orders:orders.results.map(({reviewed_by,...row})=>({...row,canReview:reviewed_by===reviewer||reviewer==='owner'}))});
