@@ -1,26 +1,44 @@
+import { ensureWalletPushSchema, computeUnreadCounts } from './wallet-offers-push.js';
 const uuid=()=>crypto.randomUUID();
 const clean=s=>typeof s==='string'?s.trim():'';
 export async function ensureNameHistory(sql){
  await sql('CREATE TABLE IF NOT EXISTS gp_wallet_name_history (seq INTEGER PRIMARY KEY AUTOINCREMENT,uid TEXT NOT NULL,old_name TEXT NOT NULL,new_name TEXT NOT NULL,changed INTEGER NOT NULL)').run();
  await sql("CREATE TRIGGER IF NOT EXISTS gp_wallet_name_history_update AFTER UPDATE OF name ON gp_wallet_profiles WHEN OLD.name<>NEW.name BEGIN INSERT INTO gp_wallet_name_history(uid,old_name,new_name,changed) VALUES(NEW.uid,OLD.name,NEW.name,CAST(strftime('%s','now') AS INTEGER)*1000); END").run();
 }
-export async function manualCustomer({b,sql,uid,reply,now}){
+export async function manualCustomer({b,db,sql,uid,reply,now}){
  const action=b.action;
+ if(db)await ensureWalletPushSchema(db);
+ else await sql('CREATE TABLE IF NOT EXISTS gp_wallet_notice_reads (uid TEXT NOT NULL, message_id TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY(uid,message_id))').run();
  if(action==='wallet-notice-status'||action==='wallet-notice-read'){
-  await sql('CREATE TABLE IF NOT EXISTS gp_wallet_notice_reads (uid TEXT NOT NULL, message_id TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY(uid,message_id))').run();
   if(action==='wallet-notice-read'){
-   if(!Array.isArray(b.ids)||b.ids.length>50||b.ids.some(id=>typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)))return reply(400);
-   if(b.ids.length)await sql('INSERT OR IGNORE INTO gp_wallet_notice_reads(uid,message_id,seen) SELECT uid,id,? FROM gp_wallet_messages WHERE uid=? AND id IN ('+b.ids.map(()=>'?').join(',')+')',now,uid,...b.ids).run();
+   const ids=Array.isArray(b.ids)?b.ids:[];
+   const notificationIds=Array.isArray(b.notificationIds)?b.notificationIds:[];
+   if(ids.length>50||ids.some(id=>typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)))return reply(400);
+   if(notificationIds.length>50||notificationIds.some(id=>typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)))return reply(400);
+   if(ids.length)await sql('INSERT OR IGNORE INTO gp_wallet_notice_reads(uid,message_id,seen) SELECT uid,id,? FROM gp_wallet_messages WHERE uid=? AND id IN ('+ids.map(()=>'?').join(',')+')',now,uid,...ids).run();
+   if(notificationIds.length)await sql('UPDATE gp_wallet_notifications SET read_at=CASE WHEN read_at=0 THEN ? ELSE read_at END, delivered=CASE WHEN delivered=0 THEN ? ELSE delivered END WHERE uid=? AND id IN ('+notificationIds.map(()=>'?').join(',')+')',now,now,uid,...notificationIds).run();
   }
-  const row=await sql('SELECT EXISTS(SELECT 1 FROM (SELECT uid,id FROM gp_wallet_messages WHERE uid=? ORDER BY created DESC,id DESC LIMIT 50) m WHERE NOT EXISTS(SELECT 1 FROM gp_wallet_notice_reads r WHERE r.uid=m.uid AND r.message_id=m.id)) AS unread',uid).first();
-  return reply(200,{unread:!!row?.unread});
+  const status=await computeUnreadCounts(sql,uid);
+  return reply(200,{unread:status.unread,count:status.count,counts:status.counts});
  }
  if(action!=='wallet-manual-history')return reply(400);
- const [credits,messages]=await Promise.all([
+ const section=typeof b.section==='string'?b.section.trim().toLowerCase():'';
+ const [credits,messages,notifications,status]=await Promise.all([
   sql('SELECT id,amount,status,note,created,reviewed FROM gp_manual_credits WHERE uid=? ORDER BY created DESC LIMIT 50',uid).all(),
-  sql('SELECT id,credit_id,message,created FROM gp_wallet_messages WHERE uid=? ORDER BY created DESC,id DESC LIMIT 50',uid).all()
+  sql('SELECT m.id,m.credit_id,m.message,m.created,EXISTS(SELECT 1 FROM gp_wallet_notice_reads r WHERE r.uid=m.uid AND r.message_id=m.id) AS is_read FROM gp_wallet_messages m WHERE m.uid=? ORDER BY m.created DESC,m.id DESC LIMIT 50',uid).all(),
+  section
+   ? sql('SELECT id,section,title,summary,details,category,cta_label,cta_url,created,delivered,read_at FROM gp_wallet_notifications WHERE uid=? AND section=? ORDER BY created DESC,id DESC LIMIT 50',uid,section).all()
+   : sql('SELECT id,section,title,summary,details,category,cta_label,cta_url,created,delivered,read_at FROM gp_wallet_notifications WHERE uid=? ORDER BY created DESC,id DESC LIMIT 50',uid).all(),
+  computeUnreadCounts(sql,uid)
  ]);
- return reply(200,{credits:credits.results,messages:messages.results});
+ return reply(200,{
+  credits:credits.results,
+  messages:messages.results,
+  notifications:notifications.results||[],
+  unread:status.unread,
+  count:status.count,
+  counts:status.counts
+ });
 }
 export async function manualAdmin({b,sql,db,now,reply,hash,limited}){
  if(await limited('manual-credit:'+hash,30,60000))return reply(429);

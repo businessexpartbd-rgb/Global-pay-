@@ -3,6 +3,7 @@ import {billCustomer,billAdmin} from './bill-pay.js';
 import mfsChannelMigration from '../../migrations/0026_multi_mfs_channels.sql?raw';
 import {customerSupport,adminSupport} from './support-tickets.js';
 import {manualCustomer,manualAdmin} from './manual-credit.js';
+import {walletPushCustomer,offerPushAdmin} from './wallet-offers-push.js';
 import {customerBank,adminBank} from "./bank-wallet.js";
 import {customerDashboard,ownerBanners,validImage} from "./wallet-dashboard.js";
 import {BANK_CURRENCIES,isValidLogoKey,matchBankLogoKey} from "./bank-logos.js";
@@ -71,6 +72,11 @@ export async function customerLedger(c) {
    await (a==='wallet-revoke'?sql('DELETE FROM gp_wallet_sessions WHERE uid=?',uid):sql('DELETE FROM gp_wallet_sessions WHERE hash=?',token)).run();
    setCookie('');return reply(200);
  }
+ // Web Push key/subscription/pending checks work even when PIN-locked so minimized/offline
+ // devices always receive OS push notifications. Never touches money or extends PIN lease.
+ if(['wallet-push-key','wallet-push-subscribe','wallet-push-unsubscribe','wallet-push-pending','wallet-push-delivered'].includes(a)){
+   return walletPushCustomer({b,env,db,sql,uid,now,reply,limited});
+ }
  // bKash-style 5-minute server-side PIN lock enforcement (keeps session logged in, never logs out)
  if(now - Number(user.pin_unlocked_at||0) > PIN_LOCK_MS){
    const [prof,disp,pk]=await db.batch([
@@ -91,7 +97,7 @@ export async function customerLedger(c) {
    });
  }
  // Background notification badge checks never extend the authenticated PIN lease.
- if(['wallet-notice-status','wallet-notice-read'].includes(a)){if(await limited('wallet-notice:'+uid,30,60000))return reply(429);return manualCustomer({b,sql,uid,reply,now});}
+ if(['wallet-notice-status','wallet-notice-read'].includes(a)){if(await limited('wallet-notice:'+uid,60,60000))return reply(429);return manualCustomer({b,db,sql,uid,reply,now});}
  if(a==='wallet-mobile-packs'){
   await ensureMfsChannelSchema(db);
   return mobilePackCustomer({b,db,sql,uid,now,reply,limited});
@@ -156,7 +162,7 @@ export async function customerLedger(c) {
   });
  }
  if(['wallet-support-list','wallet-support-send','wallet-support-ai-reply','wallet-support-close'].includes(a))return customerSupport({b,env,sql,db,uid,now,reply,limited});
- if(a==='wallet-manual-history')return manualCustomer({b,sql,uid,reply,now});
+ if(a==='wallet-manual-history')return manualCustomer({b,db,sql,uid,reply,now});
  if(a==='wallet-state'){
    await ensureMfsChannelSchema(db);
    const [balance,reserved,orders,incoming,providers,pk]=await db.batch([
@@ -251,7 +257,7 @@ function ledgerError(e,reply){
  if(/unknown_recipient|channel_changed|invalid_transition|mobile_pack_payment_used|UNIQUE constraint/.test(error))return reply(409,{code:'conflict'});
  throw e;
 }
-export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId}){
+export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,waitUntil=null}){
  if(!mode(env))return reply(503,{code:'not_enabled'});
  if(await limited('wallet-owner:'+hash,120,60000))return reply(429);
  const a=b.action;
@@ -261,6 +267,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId})
  }
  if(['ledger-support-list','ledger-support-thread','ledger-support-reply','ledger-support-handoff'].includes(a))return adminSupport({b,sql,db,now,reply,hash,limited});
  if(['ledger-bill-list','ledger-bill-biller','ledger-bill-review'].includes(a))return billAdmin({b,sql,now,reply,hash,limited});
+ if(['ledger-offer-push-send','ledger-offer-push-list','ledger-offer-push-delete'].includes(a))return offerPushAdmin({b,env,db,sql,now,reply,hash,limited,waitUntil});
  if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message','ledger-manual-balance','ledger-manual-users','ledger-user-history'].includes(a))return manualAdmin({b,sql,db,now,reply,hash,limited});
  if(['ledger-bank-rates','ledger-bank-rate-save','ledger-bank-receipts','ledger-bank-review'].includes(a))return adminBank({b,sql,now,reply,hash,limited});
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';

@@ -208,6 +208,7 @@ Astro.response.headers.set(
         <a href="#user-directory-admin" data-admin-nav="user-directory-admin"><span aria-hidden="true">👤</span><strong>{t('ইউজার তালিকা','Users')}</strong></a>
         <a href="#user-history-admin" data-admin-nav="user-history-admin"><span aria-hidden="true">📄</span><strong>{t('লেনদেন হিস্ট্রি','Transactions')}</strong></a>
         <a href="#admin-review-board" data-admin-nav="admin-review-board"><span aria-hidden="true">📋</span><strong>{t('লেনদেন যাচাই','Review transactions')}</strong></a>
+        <a href="#offer-push-admin" data-admin-nav="offer-push-admin"><span aria-hidden="true">🎁</span><strong>{t('অফার ও পুশ','Offers & push')}</strong></a>
         <a href="#manual-credit-admin" data-admin-nav="manual-credit-admin"><span aria-hidden="true">🪙</span><strong>{t('ওয়ালেট ক্রেডিট','Wallet credits')}</strong></a>
         <a href="#mobile-pack-admin" data-admin-nav="mobile-pack-admin"><span aria-hidden="true">📶</span><strong>{t('মোবাইল ইন্টারনেট প্যাক','Mobile internet packs')}</strong></a>
         <a href="#bill-pay-admin" data-admin-nav="bill-pay-admin"><span aria-hidden="true">🧾</span><strong>{t('বিল পে','Bill Pay')}</strong></a>
@@ -332,6 +333,51 @@ Astro.response.headers.set(
       <h3>{t('বিল পরিশোধের অনুরোধ','Bill payment requests')}</h3><div id="bill-admin-orders"></div>
     </section>
     <!-- Wallet Settlement & Channels & Banks & Banners (preserved 100%) -->
+    <section id="offer-push-admin" hidden>
+      <p id="offer-push-sub-count" class="small"></p>
+      <p id="offer-push-status" role="status" aria-live="polite"></p>
+      <h3>{t('নতুন অফার বা পুশ নোটিফিকেশন পাঠান','Send new offer or push notification')}</h3>
+      <form id="offer-push-form" method="post">
+        <label>{t('প্রাপক','Target')}
+          <select id="offer-push-target-mode" name="targetMode">
+            <option value="all">{t('সকল ওয়ালেট ইউজার (সবাইকে)','All wallet users (broadcast)')}</option>
+            <option value="single">{t('নির্দিষ্ট ইউজার (UID / ৮ সংখ্যার সাপোর্ট কোড)','Specific user (UID / 8-digit support code)')}</option>
+          </select>
+        </label>
+        <label id="offer-push-uid-wrap" hidden>{t('ইউজার আইডি বা ৮ সংখ্যার সাপোর্ট কোড','User ID or 8-digit support code')}
+          <input id="offer-push-uid" name="uid" maxlength="40" autocomplete="off" placeholder={t('যেমন: 12345678 বা UUID','e.g. 12345678 or UUID')}/>
+        </label>
+        <label>{t('ওয়ালেট সেকশন','Wallet section')}
+          <select name="section">
+            <option value="offers">{t('অফার (Offers)','Offers')}</option>
+            <option value="mobile">{t('মোবাইল রিচার্জ ও প্যাক','Mobile recharge & packs')}</option>
+            <option value="deposit">{t('অ্যাড মানি','Add Money')}</option>
+            <option value="withdraw">{t('ক্যাশ আউট','Cash Out')}</option>
+            <option value="send">{t('সেন্ড মানি','Send Money')}</option>
+            <option value="payment">{t('পেমেন্ট','Payment')}</option>
+            <option value="bill">{t('বিল পে','Bill Pay')}</option>
+            <option value="bank">{t('ব্যাংক ট্রান্সফার','Bank transfer')}</option>
+            <option value="history">{t('হিসাব / লেনদেন','History')}</option>
+            <option value="support">{t('সাপোর্ট','Support')}</option>
+          </select>
+        </label>
+        <label>{t('ক্যাটাগরি / ধরন (ঐচ্ছিক)','Category / tag (optional)')}
+          <input name="category" maxlength="40" autocomplete="off" placeholder={t('যেমন: অফার, ক্যাশব্যাক, বোনাস','e.g. Offer, Cashback, Bonus')}/>
+        </label>
+        <label>{t('শিরোনাম (পুশ ও প্রিভিউ)','Title (push & preview)')}
+          <input name="title" required maxlength="120" autocomplete="off" placeholder={t('সংক্ষিপ্ত শিরোনাম লিখুন','Enter concise title')}/>
+        </label>
+        <label>{t('ছোট প্রিভিউ (কোনটা কীসের)','Short preview (what it is about)')}
+          <input name="summary" required maxlength="240" autocomplete="off" placeholder={t('নোটিফিকেশন ও ছোট প্রিভিউতে দেখাবে','Shown in push toast & preview card')}/>
+        </label>
+        <label>{t('বিস্তারিত (পপ-আপে দেখাবে)','Full details (shown in wallet popup)')}
+          <textarea name="details" required maxlength="2000" rows="4" placeholder={t('বিস্তারিত অপশনে টাচ করলে এই লেখাটি পপ-আপে দেখাবে','Shown when customer taps Details')}/>
+        </label>
+        <button type="submit">{t('অফার ও পুশ পাঠান','Send Offer & Push')}</button>
+      </form>
+      <div class="arb-head"><h3>{t('সাম্প্রতিক পাঠানো অফার ও পুশ','Recently sent offers & push')}</h3><button id="offer-push-refresh" type="button">{t('রিফ্রেশ','Refresh')}</button></div>
+      <div id="offer-push-list" class="arb-list"></div>
+    </section>
     <section id="mobile-pack-admin" hidden>
       <p id="mobile-pack-admin-status" role="status" aria-live="polite"></p>
       <h3>{t('প্যাক প্রকাশ','Publish packs')}</h3>

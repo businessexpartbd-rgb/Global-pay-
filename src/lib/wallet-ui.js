@@ -357,6 +357,7 @@ window.addEventListener("pagehide",()=>homeNotices.dismiss(true));
 document.addEventListener("visibilitychange",()=>{if(document.hidden)homeNotices.dismiss(true);else void homeNotices.refreshBadge()});
 setInterval(()=>void homeNotices.refreshBadge(),30000);
 void homeNotices.refreshBadge();
+homeNotices.checkUrlNotice();
 function openPanel(id) {
   if(id==="gift"){if(sheet?.open)sheet.close();void homeNotices.open();return;}
   // Homepage "অ্যাড মানি" and "ব্যাংক" tiles open popup modals right over the homepage.

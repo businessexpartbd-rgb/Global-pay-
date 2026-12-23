@@ -168,7 +168,7 @@ async function api(action,body={}){
  const data=await r.json();
  if(r.status===423&&data.code==='pin_locked'){showPinLock(data);throw {status:423,code:'pin_locked'}}
  if(!r.ok)throw {status:r.status,code:data.code};
- if(state&&!pinLocked&&!['wallet-pin-lock','wallet-notice-status','wallet-mobile-packs'].includes(action))resetPinIdleTimer();
+ if(state&&!pinLocked&&!['wallet-pin-lock','wallet-notice-status','wallet-mobile-packs','wallet-push-key','wallet-push-subscribe','wallet-push-pending','wallet-push-delivered'].includes(action))resetPinIdleTimer();
  return data;
 }
 function fail(e){if(e?.code==='pin_locked')return;msg(e.code==='pin_required'||e.code==='invalid_pin'?t('সঠিক ৬ সংখ্যার শুধু নাম্বার পিন দিন।','Enter a valid 6-digit numeric PIN.'):e.code==='wrong_pin'||e.code==='wrong_password'?t('পিন সঠিক নয়। আবার চেষ্টা করুন।','Incorrect PIN. Try again.'):e.code==='pin_setup_required'?t('প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।','Set a 6-digit PIN from your Profile first.'):e.code==='not_enabled'?t('ওয়ালেট এখনো চালু হয়নি।','Wallet is not enabled yet.'):e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient balance.'):e.status===409?t('অনুরোধটি দ্বন্দ্বপূর্ণ। হিসাব যাচাই করুন।','Request conflict. Check your history.'):e.status===429?t('কিছুক্ষণ পর আবার চেষ্টা করুন।','Try again later.'):e.status===401?t('লগইন প্রয়োজন বা তথ্য ভুল।','Sign in required or incorrect credentials.'):t('কাজটি হয়নি। সংযোগ ও তথ্য যাচাই করুন।','Unable to continue. Check details and connection.'))}
@@ -868,6 +868,7 @@ $('manual-wallet-message-open')?.addEventListener('click',()=>void openWalletNot
 window.addEventListener('pagehide',()=>notices.dismiss(true));
 window.addEventListener('online',()=>void loadWalletNoticeBadge());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)notices.dismiss(true);else void loadWalletNoticeBadge()});
+notices.checkUrlNotice();
 
 const billSection=$('bill-pay-section'),billStatus=$('bill-pay-status');
 let billCatalog=null,billNonce=null;

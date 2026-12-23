@@ -316,10 +316,10 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 </div>
 <nav class="dash-nav" aria-label={t('ওয়ালেট নেভিগেশন','Wallet navigation')}>
 <button data-view="home" type="button" aria-current="page"><Icon name="home"/>{t('হোম','Home')}</button>
-<button data-view="history" type="button"><Icon name="history"/>{t('হিসাব','History')}</button>
+<button data-view="history" type="button" data-wallet-notice-trigger><Icon name="history"/><span data-wallet-notice-badge data-wallet-section-badge="history" hidden></span>{t('হিসাব','History')}</button>
 <button id="open-qr" class="dash-primary-qr" type="button"><span class="dash-qr-circle"><Icon name="qr"/></span>{t('QR স্ক্যান','QR scan')}</button>
 <button data-view="offers" type="button" data-wallet-notice-trigger><Icon name="gift"/><span data-wallet-notice-badge hidden aria-label={t("নতুন বার্তা","New notification")}></span>{t('অফার','Offers')}</button>
-<button type="button" id="open-wallet-support-nav"><Icon name="chat"/>{t('সাপোর্ট','Support')}</button>
+<button type="button" id="open-wallet-support-nav" data-wallet-notice-trigger><Icon name="chat"/><span data-wallet-notice-badge data-wallet-section-badge="support" hidden></span>{t('সাপোর্ট','Support')}</button>
 </nav>
 </div>
 <WalletProfileDrawer en={en}/>

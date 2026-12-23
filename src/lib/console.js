@@ -1,4 +1,5 @@
 import {wireMobilePackAdmin} from './mobile-pack-admin.js';
+import {wireOfferPushAdmin} from './offer-push-admin.js';
 import { createLedgerAdmin } from "./ledger-admin.js";
 import { initPrivacyShield } from "./privacy-shield.js";
 import { record, summary } from "./request-view.js";
@@ -1422,6 +1423,7 @@ function restorePopup(){
  if(target.id==="team-section")$("admin-invite-result").textContent="";
  if(target.id==="manual-credit-admin")resetManualSelection(true);
  if(target.id==="mobile-pack-admin"){target.hidden=true;mobilePackAdmin.clear();}
+ if(target.id==="offer-push-admin"){target.hidden=true;offerPushAdmin.clear();}
  marker.replaceWith(target);
  popupRestore=null;
 }
@@ -1441,13 +1443,15 @@ function openAdminPopup(id,title){
  popupRestore={target,marker};
  $("admin-dialog-title").textContent=title;
  $("admin-dialog-content").append(target);
- if(id==="mobile-pack-admin")target.hidden=false;
+ if(id==="mobile-pack-admin"||id==="offer-push-admin")target.hidden=false;
  adminDialog.showModal();
  if(id==="user-directory-admin")void refreshUserDirectory(true);
  if(id==="user-history-admin")void refreshUserHistory(true);
  if(id==="mobile-pack-admin")void mobilePackAdmin.refresh();
+ if(id==="offer-push-admin")void offerPushAdmin.refresh();
 }
 const mobilePackAdmin=wireMobilePackAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="mobile-pack-admin"});
+const offerPushAdmin=wireOfferPushAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="offer-push-admin"});
 document.querySelectorAll("[data-admin-nav]").forEach(link=>{
  link.addEventListener("click",event=>{
   event.preventDefault();

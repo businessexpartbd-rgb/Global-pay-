@@ -136,7 +136,7 @@ const slides=[
 <main>
 <section class="card" id="services" aria-label={t('সেবা','Services')}>
 <div class="grid">{homeGrid.map(({id,name,icon},i)=>
-<button class="gp-service" data-kind={id} data-open={id} hidden={i>=8}><i><Icon name={icon}/></i>{name}</button>)}</div>
+<button class="gp-service" data-kind={id} data-open={id} data-wallet-notice-trigger hidden={i>=8}><i><Icon name={icon}/></i><span data-wallet-notice-badge data-wallet-section-badge={id} hidden></span>{name}</button>)}</div>
 <button id="more" type="button" aria-expanded="false"><span>{t('আরও দেখুন','Show more')}</span><Icon name="right"/></button>
 <div class="grid wallet-home-service-preview" aria-hidden="true">
   {homeGrid.slice(8,12).map(({icon})=><span><Icon name={icon}/></span>)}
@@ -155,18 +155,18 @@ const slides=[
 </section>
 <section class="card extras"><h2>{t('আরও সেবা','Explore more')}</h2>
 <div class="grid">{services.slice(12,16).map(({id,icon,name})=><button class="gp-extra" data-kind={id} data-open={id}><i><Icon name={icon}/></i>{name}</button>)}</div></section>
-<button class="offer card" data-open="gift"><i><Icon name="gift"/></i><span>{t('অফার ও ভাউচার','Offers & vouchers')}<small>{t('নতুন অফার শিগগিরই আসছে','New offers coming soon')}</small></span><Icon name="right"/></button>
+<button class="offer card" data-open="gift" data-wallet-notice-trigger><i><Icon name="gift"/></i><span data-wallet-notice-badge data-wallet-section-badge="offers" hidden></span><span>{t('অফার ও ভাউচার','Offers & vouchers')}<small>{t('নতুন অফার ও নোটিফিকেশন দেখুন','View latest offers & notifications')}</small></span><Icon name="right"/></button>
 <WalletInstall/>
 </main>
 <nav class="wallet-home-bottom-nav" aria-label={t('নেভিগেশন','Navigation')}>
   <div class="wallet-home-nav-group wallet-home-nav-left">
     <a href="#top" aria-current="page"><Icon name="home"/>{t('হোম','Home')}</a>
-    <button type="button" data-open="history"><Icon name="history"/>{t('হিসাব','History')}</button>
+    <button type="button" data-open="history" data-wallet-notice-trigger><Icon name="history"/><span data-wallet-notice-badge data-wallet-section-badge="history" hidden></span>{t('হিসাব','History')}</button>
   </div>
   <button type="button" id="all" aria-label={t('QR স্ক্যান','QR scan')}><i><Icon name="qr"/></i>{t('QR স্ক্যান','QR scan')}</button>
   <div class="wallet-home-nav-group wallet-home-nav-right">
     <button type="button" data-open="gift" data-wallet-notice-trigger><Icon name="gift"/><span data-wallet-notice-badge hidden aria-label={t("নতুন বার্তা","New notification")}></span>{t('অফার','Offers')}</button>
-    <a class="wallet-home-nav-support" href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/>{t('সাপোর্ট','Support')}</a>
+    <a class="wallet-home-nav-support" data-wallet-notice-trigger href={en?'/app/wallet/?mode=support&lang=en':'/app/wallet/?mode=support'} aria-label={t('লাইভ সাপোর্ট চ্যাট','Live Support Chat')}><Icon name="chat"/><span data-wallet-notice-badge data-wallet-section-badge="support" hidden></span>{t('সাপোর্ট','Support')}</a>
   </div>
 </nav>
 </div>

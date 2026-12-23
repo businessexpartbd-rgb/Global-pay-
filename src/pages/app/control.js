@@ -249,6 +249,7 @@ export async function POST({ request, cookies, locals }) {
         "wallet-display-save",
         "ledger-bank-save",
         "ledger-banner-save",
+        "ledger-offer-push-send",
       ].includes(a)
     )
       return reply(413);
@@ -581,7 +582,7 @@ export async function POST({ request, cookies, locals }) {
     if (a === "team-add" || a === "team-remove") return reply(403);
 
     if (typeof a === "string" && a.startsWith("ledger-"))
-      return await ownerLedger({ b, env, sql, db, now, reply, hash, limited, adminId:session.team_admin_id });
+      return await ownerLedger({ b, env, sql, db, now, reply, hash, limited, adminId:session.team_admin_id, waitUntil: (job) => (locals.cfContext ? locals.cfContext.waitUntil(job) : undefined) });
 
     // Owner account & security settings (change code, change email, verify email)
     if (a === "owner-change-calculator-code") {
