@@ -89,8 +89,15 @@ assert.ok(sliderJs.includes("e.target === track && e.propertyName === 'transform
 assert.ok(!sliderJs.includes('.slice(0, 10)'), 'No 10-card cap on slider');
 assert.ok(sliderJs.includes("fetch('/api/banners', { cache: 'no-store' })"), 'Live no-store banners fetch');
 assert.ok(sliderJs.includes("fetch('/api/wallet-terms', { cache: 'no-store' })"), 'Live no-store terms fetch');
-assert.ok(appCss.includes('background:rgba(255,255,255,.22)') && appCss.includes('backdrop-filter:blur(10px)'), 'Transparent frosted-glass capsule CSS');
-assert.ok(appCss.includes('width:20px;height:6px;background:rgba(255,255,255,.96)'), 'Elongated white active dot CSS');
+assert.ok(appCss.includes('background:rgba(255,255,255,.16)') && appCss.includes('backdrop-filter:blur(8px) saturate(140%)'), 'Micro transparent frosted-glass capsule CSS');
+assert.ok(appCss.includes('bottom:5px') && appCss.includes('gap:3.5px;padding:3px 6px;width:max-content'), 'Micro capsule bottom-center compact sizing');
+assert.ok(appCss.includes('.gp-offer-dots button,.gp-offer-carousel .gp-offer-dots button{all:unset;'), 'Dot buttons reset global button styles');
+assert.ok(appCss.includes('width:12px;height:4px;background:rgba(255,255,255,.96)'), 'Micro elongated white active dot CSS');
+for (const f of ['src/styles/app.css','src/styles/wallet-dashboard.css','src/pages/app/index.astro','src/pages/app/wallet.astro']) {
+  const t = fs.readFileSync(f,'utf8');
+  assert.ok(!/#35212e/i.test(t) && !t.includes('clamp(24px, 6vw, 34px)') && !t.includes('clamp(20px, 6vw, 26px)'), 'No legacy dark dot bar rule in ' + f);
+  assert.ok(!/\.gp-offer-carousel \.gp-offer-dots\s*\{/.test(t) || f.includes('styles/'), 'No page-level .gp-offer-carousel .gp-offer-dots override in ' + f);
+}
 
 // 3. Binary image validator: accept valid WebP, reject SVG & oversized & fake magic bytes
 const sampleWebpB64 = fs.readFileSync('public/images/banners/invite-10-bonus.webp').toString('base64');

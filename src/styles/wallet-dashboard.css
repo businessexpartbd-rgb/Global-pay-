@@ -234,13 +234,14 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 .gp-offer-track{display:flex;width:100%;align-items:center;will-change:transform}
 .gp-offer-slide{flex:0 0 100%;width:100%;min-width:0;display:block;padding:0;margin:0;border:0;border-radius:16px;overflow:hidden;background:#fff;cursor:pointer;line-height:0}
 .gp-offer-slide img{display:block;width:100%;aspect-ratio:32/10;height:auto;object-fit:cover;max-width:100%;border-radius:16px;pointer-events:none;-webkit-user-drag:none}
-.gp-offer-dots{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:3;display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:calc(100% - 16px);padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.36);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.gp-offer-dots,.gp-offer-carousel .gp-offer-dots{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);z-index:4;display:inline-flex;align-items:center;justify-content:center;gap:3.5px;padding:3px 6px;width:max-content;min-width:0;min-height:0;max-width:calc(100% - 24px);border-radius:999px;box-sizing:border-box;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%);border:.5px solid rgba(255,255,255,.34);box-shadow:0 1px 4px rgba(0,0,0,.14)}
 .gp-offer-dots[hidden]{display:none!important}
 .gp-offer-slider.many-dots .gp-offer-dots{justify-content:flex-start;overflow-x:auto;scrollbar-width:none}
 .gp-offer-slider.many-dots .gp-offer-dots::-webkit-scrollbar{display:none}
-.gp-offer-dots button{flex:none;height:14px;min-width:8px;padding:0 1px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.gp-offer-dots button:after{content:"";display:block;width:6px;height:6px;border-radius:999px;background:rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(0,0,0,.22);transition:width 300ms ease,background 300ms ease,box-shadow 300ms ease}
-.gp-offer-dots button[aria-pressed="true"]:after{width:20px;height:6px;background:rgba(255,255,255,.96);box-shadow:0 1px 5px rgba(0,0,0,.26)}
+.gp-offer-dots button,.gp-offer-carousel .gp-offer-dots button{all:unset;box-sizing:border-box;flex:0 0 auto;cursor:pointer;display:block;width:4px;height:4px;min-width:0;min-height:0;max-width:none;max-height:none;padding:0;margin:0;border:0;border-radius:999px;background:rgba(255,255,255,.52);box-shadow:0 0 2px rgba(0,0,0,.28);-webkit-tap-highlight-color:transparent;transition:width 280ms cubic-bezier(.22,.9,.32,1),background-color 280ms ease}
+.gp-offer-dots button::before,.gp-offer-dots button::after,.gp-offer-carousel .gp-offer-dots button::before,.gp-offer-carousel .gp-offer-dots button::after{content:none!important;display:none!important}
+.gp-offer-dots button[aria-pressed="true"],.gp-offer-dots button[aria-selected="true"],.gp-offer-dots button.is-active,.gp-offer-carousel .gp-offer-dots button[aria-pressed="true"]{width:12px;height:4px;background:rgba(255,255,255,.96);box-shadow:0 0 3px rgba(0,0,0,.24)}
+.gp-offer-dots button:focus-visible,.gp-offer-carousel .gp-offer-dots button:focus-visible{outline:1px solid rgba(255,255,255,.9);outline-offset:1px}
 .carousel.gp-offer-carousel{overflow:hidden}
 #offers-promo-slider{margin-top:8px}
 #offers-banner-host[hidden]{display:none!important}
@@ -290,7 +291,7 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 .gp-terms-updated{font-size:11.5px;color:#7a5c70;text-align:center}
 .gp-home-terms-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:10px 0 4px;padding:10px 14px;border:1px solid #ebd0df;border-radius:12px;background:#fff9fc;color:#8c124c;font-size:13px;font-weight:700;cursor:pointer}
 @media(min-width:600px){.gp-offer-popup[open]{align-items:center}.gp-offer-sheet{border-radius:22px}.gp-offer-popup-img{border-radius:22px 22px 0 0}}
-@media(prefers-reduced-motion:reduce){.gp-offer-sheet{animation:none}.gp-offer-dots button:after{transition:none}}
+@media(prefers-reduced-motion:reduce){.gp-offer-sheet{animation:none}.gp-offer-dots button{transition:none}}
 
 
 /* Single-field bKash-style 6-digit masked PIN input */
