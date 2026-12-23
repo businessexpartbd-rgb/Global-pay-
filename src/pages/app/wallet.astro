@@ -613,6 +613,13 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
   .recharge-offer-logos img + img { margin-left: -9px; }
   .recharge-offer-price { color: #fde047; font-size: 22px; font-weight: 900; line-height: 1; white-space: nowrap; text-shadow: 0 1px 3px rgba(60,0,30,.35); }
   .recharge-offer-cta { display: inline-flex; align-items: center; gap: 4px; padding: 6px 13px; border-radius: 999px; background: #fff; color: #b30d57; font-size: 13px; font-weight: 800; box-shadow: 0 2px 8px rgba(60,0,30,.25); white-space: nowrap; }
+  /* Keep the slide grid even though generic button rules set display:flex. */
+  button.recharge-offer-slide { display: grid; flex: 0 0 100%; align-items: center; justify-content: normal; gap: 10px; padding: 14px 14px 14px 16px; min-height: 128px; color: #fff; }
+  .recharge-offer-copy, .recharge-offer-side { position: relative; z-index: 1; }
+  .recharge-offer-logos img { width: 24px; height: 24px; }
+  .recharge-offer-logos img + img { margin-left: -7px; }
+  .recharge-offer-title { font-size: 17px; }
+  .recharge-offer-price { font-size: 21px; }
   .recharge-offer-dots { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 9px; }
   .recharge-offer-dots button { width: 8px; height: 8px; min-height: 8px; padding: 0; border: 0; border-radius: 999px; background: #f3bfd6; cursor: pointer; transition: width 240ms ease, background 240ms ease; }
   .recharge-offer-dots button[aria-current="true"] { width: 22px; background: #e2136e; }
