@@ -47,6 +47,10 @@ try {
  globalThis.__expireAdminLease=async cookie=>db.prepare('UPDATE gp_admin_calc_lease SET unlock_until=? WHERE session_hash=?').bind(Date.now()-1,createHash('sha256').update(cookie.split('=')[1]).digest('hex')).run();
  globalThis.__setOwnerGate=async gate=>db.prepare('UPDATE gp_owner SET gate=? WHERE id=1').bind(gate).run();
  globalThis.__getOwnerGate=async()=>(await db.prepare('SELECT gate FROM gp_owner WHERE id=1').first()).gate;
+ // The one-time owner PIN reset starts out used; ledger-api re-arms it to test it.
+ await db.prepare('CREATE TABLE IF NOT EXISTS gp_admin_pin_reset (id INTEGER PRIMARY KEY, done INTEGER NOT NULL)').run();
+ await db.prepare('INSERT INTO gp_admin_pin_reset(id,done) VALUES(1,0)').run();
+ globalThis.__armPinReset=async()=>db.prepare('DELETE FROM gp_admin_pin_reset').run();
  await import('./ledger-api.mjs');
  const assert=(await import('node:assert/strict')).default;
  for(const lang of ['bn','en']){

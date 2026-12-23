@@ -129,6 +129,15 @@ async function ensureAdminContacts(db){
 async function ensureAdminInvites(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_invites (digest TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)").run();
 }
+// One-time recovery for the primary owner's forgotten calculator PIN. The first
+// 12345 from the owner's own signed-in session clears the stored PIN (12345 then
+// works until a new one is saved). The marker row stops it from ever repeating.
+async function resetOwnerPinOnce(db, now) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS gp_admin_pin_reset (id INTEGER PRIMARY KEY, done INTEGER NOT NULL)").run();
+  const first = await db.prepare("INSERT OR IGNORE INTO gp_admin_pin_reset(id,done) VALUES(1,?) RETURNING id").bind(now).first();
+  if (first) await db.prepare("UPDATE gp_owner SET gate='' WHERE id=1").run();
+  return !!first;
+}
 async function grantCalcLease(db, sessionHash, now) {
   const unlockUntil = now + CALC_UNLOCK_MS;
   await ensureCalcReload(db);
@@ -318,6 +327,7 @@ export async function POST({ request, cookies, locals }) {
           const hash = await digest(sid);
           const session = await sql("SELECT team_admin_id FROM gp_sessions WHERE hash=? AND expires>?", hash, now).first();
           if (session) {
+            if (code === "12345" && session.team_admin_id == null && await resetOwnerPinOnce(db, now)) owner.gate = "";
             const account = session.team_admin_id == null
               ? owner
               : await sql("SELECT salt,gate FROM gp_team_admins WHERE id=? AND enabled=1", session.team_admin_id).first();
