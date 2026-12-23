@@ -197,6 +197,10 @@ function inputDigit(d) {
     else if (calcCur === "12345" && !authenticatedSession) {
       // A brief grace period permits personal six-digit PINs beginning with 12345.
       void handleEquals();
+    } else if (calcCur === "12345") {
+      // Signed in: submit after a pause, so a sixth digit can still be typed.
+      // Every further key press clears this timer.
+      calcAutoTimer = setTimeout(handleEquals, 1200);
     }
   }
 }
