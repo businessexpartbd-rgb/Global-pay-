@@ -475,6 +475,22 @@ Astro.response.headers.set(
         <label>{t('CTA বাটন টেক্সট (ঐচ্ছিক)','CTA Button Label (optional)')}
           <input id="hb-cta" type="text" maxlength="80" placeholder={t('অ্যাড মানি / ডিপোজিট করুন →','Add Money / Deposit →')}/>
         </label>
+        <details id="hb-en-fields" class="hb-en-fields">
+          <summary>{t('English Fields (Optional) · ইংরেজি লেখা (ঐচ্ছিক)','English Fields (Optional)')}</summary>
+          <p class="hb-en-hint">{t('ইংরেজি ভাষায় ওয়ালেট দেখলে এই লেখাগুলো দেখাবে। খালি রাখলে ডিফল্ট ইংরেজি লেখা দেখাবে।','Shown when the wallet is viewed in English. Leave empty to use the default English text.')}</p>
+          <label>{t('শিরোনাম — English (Title)','Title (English)')}
+            <input id="hb-title-en" type="text" maxlength="180" lang="en"/>
+          </label>
+          <label>{t('বিস্তারিত বিবরণ — English (Description)','Description (English)')}
+            <textarea id="hb-desc-en" rows="3" maxlength="1600" lang="en"></textarea>
+          </label>
+          <label>{t('এই অফারের নিয়মাবলি — English (Offer Rules)','Offer Rules (English)')}
+            <textarea id="hb-terms-en" rows="3" maxlength="3000" lang="en"></textarea>
+          </label>
+          <label>{t('CTA বাটন টেক্সট — English','CTA Button Label (English)')}
+            <input id="hb-cta-en" type="text" maxlength="80" lang="en" placeholder="Add Money / Deposit →"/>
+          </label>
+        </details>
         <label>{t('ট্যাপ করলে কোথায় যাবে (Tap Action)','Tap Action')}
           <select id="hb-action-type">
             <option value="none">{t('কোনোটি নয়','None')}</option>
@@ -1527,6 +1543,11 @@ body.unlocked{background:#f6f4f7}
 
   .hb-preview-wrap { display: grid; gap: 4px; padding: 8px; border-radius: 10px; background: #fdf2f8; border: 1px solid #f5d0e3; }
   .hb-preview-wrap img { width: 100%; aspect-ratio: 32 / 10; object-fit: cover; border-radius: 8px; }
+  .hb-en-fields { display: grid; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px dashed #e4b8cf; background: #fff7fb; }
+  .hb-en-fields[open] { gap: 10px; }
+  .hb-en-fields summary { cursor: pointer; font-weight: 700; color: #9b104c; }
+  .hb-en-fields label { display: grid; gap: 4px; }
+  .hb-en-hint { margin: 6px 0 0; font-size: 12px; color: #7a5468; }
   .hb-list-card { display: grid; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid #edd9e5; background: #fffafc; }
   .hb-list-thumb { width: 100%; aspect-ratio: 32 / 10; object-fit: cover; border-radius: 8px; }
   .hb-list-info { display: grid; gap: 4px; }

@@ -47,6 +47,11 @@ export function wireHomeBannersAdmin({ api, t, isActive }) {
   const descInput = $('hb-desc');
   const termsInput = $('hb-terms');
   const ctaInput = $('hb-cta');
+  const titleEnInput = $('hb-title-en');
+  const descEnInput = $('hb-desc-en');
+  const termsEnInput = $('hb-terms-en');
+  const ctaEnInput = $('hb-cta-en');
+  const enFields = $('hb-en-fields');
   const actionSelect = $('hb-action-type');
   const actionUrlWrap = $('hb-action-url-wrap');
   const actionUrlInput = $('hb-action-url');
@@ -135,6 +140,11 @@ export function wireHomeBannersAdmin({ api, t, isActive }) {
     if (descInput) descInput.value = b.description || '';
     if (termsInput) termsInput.value = b.terms || '';
     if (ctaInput) ctaInput.value = b.cta_label || '';
+    if (titleEnInput) titleEnInput.value = b.title_en || '';
+    if (descEnInput) descEnInput.value = b.description_en || '';
+    if (termsEnInput) termsEnInput.value = b.terms_en || '';
+    if (ctaEnInput) ctaEnInput.value = b.cta_label_en || '';
+    if (enFields) enFields.open = Boolean(b.title_en || b.description_en || b.terms_en || b.cta_label_en);
     if (actionSelect) actionSelect.value = b.action_type || 'none';
     if (actionUrlInput) actionUrlInput.value = b.action_url || '';
     if (sortInput) sortInput.value = String(b.sort_order ?? 0);
@@ -237,6 +247,10 @@ export function wireHomeBannersAdmin({ api, t, isActive }) {
         description: descInput?.value || '',
         terms: termsInput?.value || '',
         cta_label: ctaInput?.value || '',
+        title_en: titleEnInput?.value || '',
+        description_en: descEnInput?.value || '',
+        terms_en: termsEnInput?.value || '',
+        cta_label_en: ctaEnInput?.value || '',
         action_type: actionSelect?.value || 'none',
         action_url: actionUrlInput?.value || '',
         sort_order: Number(sortInput?.value || 0),

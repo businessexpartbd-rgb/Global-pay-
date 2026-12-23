@@ -235,14 +235,14 @@ function ensureDetailPopup() {
   const detailsWrap = el('div', 'gp-offer-popup-details');
 
   const termsDetails = el('details', 'gp-offer-terms');
-  const termsSummary = el('summary', '', t('বিস্তারিত শর্তাবলি (Terms & Conditions)', 'Terms & Conditions'));
+  const termsSummary = el('summary', '', t('এই অফারের নিয়মাবলি', 'Offer Rules'));
   const termsBody = el('div', 'gp-offer-terms-body');
   termsDetails.append(termsSummary, termsBody);
 
   const actionsRow = el('div', 'gp-offer-popup-actions');
   const ctaBtn = el('button', 'gp-offer-cta-btn');
   ctaBtn.type = 'button';
-  const fullTermsBtn = el('button', 'gp-offer-terms-link', t('শর্তাবলি ও নীতিমালা', 'Terms & Conditions'));
+  const fullTermsBtn = el('button', 'gp-offer-terms-link', t('সম্পূর্ণ শর্তাবলি ও নীতিমালা', 'Full Terms & Conditions'));
   fullTermsBtn.type = 'button';
   fullTermsBtn.onclick = () => void openWalletTermsModal();
   const closeBottom = el('button', 'gp-offer-popup-dismiss', t('বন্ধ করুন', 'Close'));
@@ -282,7 +282,7 @@ export function openOfferPopup(offer) {
   } else {
     termsDetails.hidden = true;
   }
-  fullTermsBtn.textContent = t('শর্তাবলি ও নীতিমালা', 'Terms & Conditions');
+  fullTermsBtn.textContent = t('সম্পূর্ণ শর্তাবলি ও নীতিমালা', 'Full Terms & Conditions');
   const actionType = offer.action_type || 'none';
   const ctaText = pick(offer.cta) || defaultCtaFor(actionType);
   if (actionType !== 'none' && ctaText) {

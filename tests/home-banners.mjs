@@ -7,6 +7,8 @@ import {
   listEnabledHomeBanners,
   homeBannerAdmin,
   validateBannerImage,
+  DEFAULT_TERMS_BN,
+  DEFAULT_TERMS_EN,
 } from '../src/lib/home-banners.js';
 import {
   ensureWalletTermsSchema,
@@ -70,7 +72,7 @@ for (const b of SEEDED_HOME_BANNERS) {
   assert.ok(b.description.length > 20 && b.terms.length > 50 && b.cta_label.length > 3, 'Rich metadata: ' + b.id);
   // Strict compliance: never claim to be operated/regulated by Bangladesh Bank
   assert.ok(!/বাংলাদেশ ব্যাংকের অধীনস্থ|under Bangladesh Bank|regulated by Bangladesh Bank/i.test(b.description + ' ' + b.terms), 'No false regulatory claim: ' + b.id);
-  assert.ok(b.terms.includes('অধীনস্থ, অনুমোদিত বা অফিসিয়াল সহযোগী প্রতিষ্ঠান নয়'), 'Honest independent disclaimer present');
+  assert.ok(b.terms.includes('অধীনস্থ, লাইসেন্সপ্রাপ্ত বা অফিসিয়াল সহযোগী নয়'), 'Honest independent disclaimer present');
 }
 
 // Verify CTA routing per banner
@@ -110,6 +112,7 @@ const rawDb = new DatabaseSync(':memory:');
 rawDb.exec('CREATE TABLE gp_sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
 rawDb.exec("INSERT INTO gp_sessions(hash, expires) VALUES ('admin-ok', 9999999999999)");
 rawDb.exec(read('migrations/0038_home_banners.sql').replaceAll('-- statement', ''));
+for (const stmt of read('migrations/0039_polish_banner_copy.sql').split('-- statement')) rawDb.exec(stmt);
 const db = wrapD1(rawDb);
 const sql = (q, ...args) => db.prepare(q).bind(...args);
 const reply = (status, body = {}) => ({ status, body });
@@ -159,6 +162,57 @@ await homeBannerAdmin({ b: { action: 'ledger-banner-reorder', id: 'invite-10-bon
 await homeBannerAdmin({ b: { action: 'ledger-banner-delete', id: c1.body.banner.id }, db, sql, now, reply, hash: 'admin-ok' });
 assert.equal((await homeBannerAdmin({ b: { action: 'ledger-banner-list' }, db, sql, now, reply, hash: 'admin-ok' })).body.banners.length, 9);
 
+// 4b. Polished customer copy: zero admin-approval / admin-review jargon; per-banner offer rules; English fields persist
+{
+  const banned = ['অ্যাডমিন অনুমোদন', 'অ্যাডমিন রিভিউ', 'অ্যাডমিনের অনুমোদন', 'অ্যাডমিন যাচাই', 'নিজস্ব অ্যাডমিন', 'admin approval', 'admin review', 'admin verification'];
+  const feed = await listEnabledHomeBanners(db);
+  assert.equal(feed.length, 9);
+  const gt = await getWalletTerms(db);
+  const texts = [gt.body_bn, gt.body_en, DEFAULT_TERMS_BN, DEFAULT_TERMS_EN];
+  for (const b of feed) texts.push(b.title, b.title_en, b.description, b.description_en, b.terms, b.terms_en, b.cta_label, b.cta_label_en);
+  for (const t of texts) for (const w of banned) assert.ok(!String(t || '').toLowerCase().includes(w.toLowerCase()), 'No admin jargon in customer copy: ' + w);
+  for (const f of ['src/lib/home-banners.js', 'src/lib/wallet-terms.js', 'src/lib/offer-slider.js', 'migrations/0039_polish_banner_copy.sql']) {
+    const src = read(f);
+    for (const w of banned) assert.ok(!src.toLowerCase().includes(w.toLowerCase()), f + ' free of: ' + w);
+  }
+  assert.equal(new Set(feed.map((b) => b.terms)).size, 9, 'Each banner has its own offer rules (bn)');
+  assert.equal(new Set(feed.map((b) => b.terms_en)).size, 9, 'Each banner has its own offer rules (en)');
+  for (const b of feed) {
+    assert.ok(b.description_en && b.description_en !== b.description, 'English description present: ' + b.id);
+    assert.ok(b.terms.startsWith('এই অফারের নিয়মাবলি'), 'Offer rules heading bn: ' + b.id);
+    assert.ok(/not under, licensed by, or officially affiliated with Bangladesh Bank/.test(b.terms_en), 'Honest disclaimer in offer rules: ' + b.id);
+  }
+  assert.ok(gt.body_bn.includes('বাংলাদেশ ব্যাংক') && gt.body_bn.includes('প্রতিষ্ঠান নয়'), 'Global bn disclaimer intact');
+  const enSave = await homeBannerAdmin({
+    b: { action: 'ledger-banner-save', id: 'invite-10-bonus', title: feed.find((b) => b.id === 'invite-10-bonus').title, description: 'bn desc', terms: 'bn rules', cta_label: 'ইনভাইট করুন →', title_en: 'Edited EN title', description_en: 'Edited EN description', terms_en: 'Edited EN rules', cta_label_en: 'Invite EN →', action_type: 'invite', sort_order: feed.find((b) => b.id === 'invite-10-bonus').sort_order, enabled: true },
+    db, sql, now, reply, hash: 'admin-ok',
+  });
+  assert.equal(enSave.status, 200);
+  const after = (await listEnabledHomeBanners(db)).find((b) => b.id === 'invite-10-bonus');
+  assert.equal(after.title_en, 'Edited EN title');
+  assert.equal(after.description_en, 'Edited EN description');
+  assert.equal(after.terms_en, 'Edited EN rules');
+  assert.equal(after.cta_label_en, 'Invite EN →');
+  assert.equal(after.image_url, '/images/banners/invite-10-bonus.webp', 'English edit keeps image');
+  const keepEn = await homeBannerAdmin({
+    b: { action: 'ledger-banner-save', id: 'invite-10-bonus', title: 'শুধু বাংলা বদল', action_type: 'invite', sort_order: after.sort_order, enabled: true },
+    db, sql, now, reply, hash: 'admin-ok',
+  });
+  assert.equal(keepEn.body.banner.title_en, 'Edited EN title', 'Omitting English fields keeps stored English');
+  const seedInvite = SEEDED_HOME_BANNERS.find((b) => b.id === 'invite-10-bonus');
+  await homeBannerAdmin({
+    b: { action: 'ledger-banner-save', id: 'invite-10-bonus', title: seedInvite.title, description: seedInvite.description, terms: seedInvite.terms, cta_label: seedInvite.cta_label, title_en: seedInvite.title_en, description_en: seedInvite.description_en, terms_en: seedInvite.terms_en, cta_label_en: seedInvite.cta_label_en, action_type: 'invite', sort_order: seedInvite.sort_order, enabled: true },
+    db, sql, now, reply, hash: 'admin-ok',
+  });
+  const restored = (await listEnabledHomeBanners(db)).find((b) => b.id === 'invite-10-bonus');
+  assert.equal(restored.description_en, seedInvite.description_en);
+  const sliderSrc = read('src/lib/offer-slider.js');
+  assert.ok(sliderSrc.includes("t('এই অফারের নিয়মাবলি', 'Offer Rules')"), 'Accordion label differentiated');
+  assert.ok(sliderSrc.includes("t('সম্পূর্ণ শর্তাবলি ও নীতিমালা', 'Full Terms & Conditions')"), 'Full terms button label differentiated');
+  const consoleSrc = read('src/pages/app/console.astro');
+  for (const id of ['hb-en-fields', 'hb-title-en', 'hb-desc-en', 'hb-terms-en', 'hb-cta-en']) assert.ok(consoleSrc.includes('id="' + id + '"'), 'Admin English field ' + id);
+}
+
 // 5. Wallet Terms: default custom_* MUST be strictly empty, bilingual save & XSS-safe auto-formatter
 const defTerms = await getWalletTerms(db);
 assert.equal(hasCustomTerms(defTerms), false, 'Custom section is strictly EMPTY by default');
@@ -166,7 +220,7 @@ assert.equal(defTerms.custom_title_bn, '');
 assert.equal(defTerms.custom_body_bn, '');
 assert.equal(defTerms.custom_badge_bn, '');
 assert.equal(defTerms.custom_ref, '');
-assert.ok(defTerms.body_bn.includes('অধীনস্থ, অনুমোদিত বা অফিসিয়াল সহযোগী প্রতিষ্ঠান নয়'));
+assert.ok(defTerms.body_bn.includes('অধীনস্থ, লাইসেন্সপ্রাপ্ত, নিয়ন্ত্রিত বা অফিসিয়াল সহযোগী প্রতিষ্ঠান নয়'));
 assert.ok(defTerms.body_en.includes('NOT operated under, licensed by, regulated by'));
 
 // Save bilingual + custom section including XSS payload & verify plain-text storage
