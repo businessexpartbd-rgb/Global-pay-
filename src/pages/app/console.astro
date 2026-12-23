@@ -1269,3 +1269,40 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 <style is:global>
 #manual-customer-details[hidden]{display:none} #manual-credit-preview,#manual-note-preview{background:#fff0f6;border-radius:9px;padding:8px;font-size:13px;margin:6px 0;overflow-wrap:anywhere} #manual-customer-history p{font-size:13px;padding:5px 0;margin:0;border-bottom:1px solid #f0dce7;overflow-wrap:anywhere} #manual-credit-admin h3{margin:12px 0 6px;font-size:15px}
 </style>
+
+<style is:global>
+/* Visual polish for the signed-in admin screens only. CSS only; the calculator cover is untouched. */
+body.unlocked{background:#f6f4f7}
+#panel .admin-main{color:#221c2b}
+/* Header: brand on its own row, actions in an even grid. */
+#panel .admin-topbar{display:block;padding:14px;border:0;border-radius:20px;background:linear-gradient(135deg,#a50d51,#6d1140);box-shadow:0 8px 22px #6d114030}
+#panel .admin-topbar .admin-brand{color:#fff;font-size:17px;margin-bottom:12px}
+#panel .admin-top-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#panel .admin-top-actions .btn-chip{display:flex;align-items:center;justify-content:center;min-height:40px;margin:0;border:1px solid #ffffff38;border-radius:12px;background:#ffffff1f;color:#fff;font-size:12px;font-weight:650;text-align:center;text-decoration:none}
+#panel .admin-top-actions #open-number-settings{background:#fff;color:#8a0c48;border-color:#fff}
+#panel .admin-top-actions #top-unread,#panel .admin-top-actions .admin-unlock-note{display:flex;align-items:center;justify-content:center;border:0;background:#00000026;color:#ffe3f0;border-radius:12px;min-height:30px}
+#panel .admin-top-actions .admin-unlock-note{grid-column:span 2}
+/* Cards share one soft surface. */
+#panel #admin-support-section,#panel .admin-quicknav,#panel #admin-review-board,#panel #live-notifs{border:1px solid #ece6ee;border-radius:20px;background:#fff;box-shadow:0 2px 10px #2b17320d}
+#panel .admin-summary-strip{gap:9px}
+#panel .admin-summary-strip .sum-card,#admin-section-dialog .sum-card{border:1px solid #ece6ee;border-radius:16px;background:#fff;padding:12px}
+#panel .admin-summary-strip .sum-card strong{font-size:18px;color:#7a1045}
+/* Control center tiles: icon above label. */
+#panel .admin-quicknav{padding:14px}
+#panel .admin-nav-grid{gap:9px}
+#panel .admin-nav-grid a{flex-direction:column;justify-content:center;text-align:center;gap:6px;min-height:84px;padding:10px 6px;border:1px solid #eee8f0;border-radius:16px;background:#faf8fb;color:#2b2233}
+#panel .admin-nav-grid a>span{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#fdeaf3;font-size:20px}
+#panel .admin-nav-grid a strong{line-height:1.35}
+#panel .admin-nav-grid a:active{transform:scale(.97)}
+#panel .admin-nav-grid a:focus-visible,#panel .admin-top-actions .btn-chip:focus-visible{outline:3px solid #e0679f;outline-offset:2px}
+/* Lists, forms and dialogs. */
+#panel .arb-tabs button{min-height:44px;border-radius:12px;font-size:12.5px}
+#panel .arb-card{border-radius:16px;padding:12px}
+#panel .arb-line{padding:5px 0;border-bottom:1px solid #f3eef5}
+#panel .arb-actions button{min-height:46px;border-radius:12px}
+#panel input:not([type=checkbox]):not([type=radio]),#panel select,#panel textarea{border-radius:12px}
+#admin-section-dialog{background:#f6f4f7;border:0;border-radius:22px;box-shadow:0 20px 60px #0004}
+#admin-section-dialog .admin-dialog-header{background:#f6f4f7;font-size:16px}
+#admin-dialog-content>section,#admin-dialog-content>details{border-radius:18px}
+#admin-section-dialog .sec-card{border-radius:14px}
+</style>
