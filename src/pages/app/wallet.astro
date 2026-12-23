@@ -15,11 +15,11 @@ import {mobilePacks as rechargePacks,rechargeNetworks} from "../../lib/mobile-pa
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string,english:string)=>en?english:bn
 const carrierOffers=[
-  ['গ্রামীণফোন','Grameenphone','https://www.grameenphone.com/personal/plans-offers/internet-packages'],
-  ['রবি','Robi','https://www.robi.com.bd/en/recharge'],
-  ['এয়ারটেল','Airtel','https://www.bd.airtel.com/en/auth/login'],
-  ['বাংলালিংক','Banglalink','https://d2c.banglalink.net/prepaid/internet'],
-  ['টেলিটক','Teletalk','https://www.teletalk.com.bd/en/internet/regular-data-packs'],
+  ['গ্রামীণফোন','Grameenphone'],
+  ['রবি','Robi'],
+  ['এয়ারটেল','Airtel'],
+  ['বাংলালিংক','Banglalink'],
+  ['টেলিটক','Teletalk'],
 ]
 const rechargeNumber=new Intl.NumberFormat(en?'en-BD':'bn-BD',{useGrouping:false})
 Astro.response.headers.set('Cache-Control','private, no-store')
@@ -241,20 +241,24 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
     <button id="recharge-offers-close" type="button" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button>
   </div>
   <h3>{t('Global Pay ইন্টারনেট প্যাক','Global Pay internet packs')}</h3>
-  <label>{t('অপারেটর','Operator')}<select id="recharge-pack-network" required>
-    <option value="">{t('অপারেটর বাছুন','Choose an operator')}</option>
-    {rechargeNetworks.map((network,i)=><option value={network}>{t(carrierOffers[i][0],carrierOffers[i][1])}</option>)}
-  </select></label>
-  <label>{t('প্রাপকের নম্বর','Recipient number')}<input id="recharge-pack-phone" type="tel" inputmode="tel"/></label>
+  <div class="recharge-pack-field">
+    <span id="recharge-pack-network-label">{t('অপারেটর','Operator')}</span>
+    <div class="recharge-operator-chips" id="recharge-operator-chips" role="radiogroup" aria-labelledby="recharge-pack-network-label">
+      {rechargeNetworks.map((network,i)=><button type="button" role="radio" aria-checked="false" class="recharge-operator-chip" data-operator={network}><img src={'/images/operators/'+network+'.png'} width="28" height="28" alt="" loading="lazy" decoding="async"/><span>{t(carrierOffers[i][0],carrierOffers[i][1])}</span></button>)}
+    </div>
+    <select id="recharge-pack-network" hidden aria-hidden="true" tabindex="-1">
+      <option value="">{t('অপারেটর বাছুন','Choose an operator')}</option>
+      {rechargeNetworks.map((network,i)=><option value={network}>{t(carrierOffers[i][0],carrierOffers[i][1])}</option>)}
+    </select>
+  </div>
+  <label>{t('প্রাপকের নম্বর','Recipient number')}<input id="recharge-pack-phone" type="tel" inputmode="tel" maxlength="14" placeholder="01XXXXXXXXX"/></label>
   <p id="recharge-pack-status" role="status" aria-live="polite"></p>
-  <section id="recharge-pack-checkout" hidden>
-    <strong id="recharge-pack-payment"></strong>
-    <label>{t('ট্রানজ্যাকশন আইডি','Transaction ID')}<input id="recharge-pack-trx" maxlength="40" autocomplete="off"/></label>
-    <button id="recharge-pack-submit" type="button">{t('পেমেন্ট জমা দিন','Submit payment')}</button>
-  </section>
-  <div id="recharge-pack-history"></div>
-  <div class="recharge-packs">
-    {rechargePacks.map(({id,gb,days,price})=><article>
+  <details id="recharge-pack-orders" class="recharge-pack-orders" hidden>
+    <summary><span id="recharge-pack-orders-title">{t('আমার অর্ডার','My orders')}</span></summary>
+    <div id="recharge-pack-history"></div>
+  </details>
+  <div class="recharge-packs" id="recharge-packs">
+    {rechargePacks.map(({id,gb,days,price})=><article data-pack-card={id} data-gb={gb} data-days={days} hidden>
       <span class="recharge-pack-icon" aria-hidden="true"><Icon name="mobile"/></span>
       <div><strong>{gb ? rechargeNumber.format(gb)+t(' জিবি',' GB') : t('আনলিমিটেড','Unlimited')}</strong>
       <small>{rechargeNumber.format(days)+t(' দিন',' days')}</small></div>
@@ -262,9 +266,24 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
       <button type="button" data-recharge-pack={id} hidden>{t('কিনুন','Buy')}</button>
     </article>)}
   </div>
-  <h3>{t('অপারেটরের অফিসিয়াল অফার','Official carrier offers')}</h3>
-  <ul>{carrierOffers.map(([bn,english,href])=><li><a href={href} target="_blank" rel="noopener noreferrer">{t(bn,english)} ↗</a></li>)}</ul>
 </dialog>
+
+<dialog id="recharge-pack-pay" class="recharge-pack-pay" aria-labelledby="recharge-pack-pay-title">
+  <div class="recharge-offers-head">
+    <h2 id="recharge-pack-pay-title">{t('পেমেন্ট','Payment')}</h2>
+    <button id="recharge-pack-pay-close" type="button" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button>
+  </div>
+  <div id="recharge-pack-pay-summary" class="recharge-pack-pay-summary"></div>
+  <div id="recharge-pack-checkout">
+    <div id="recharge-pack-gateway" class="recharge-pack-gateway"></div>
+    <strong id="recharge-pack-payment" hidden></strong>
+    <label>{t('ট্রানজ্যাকশন আইডি','Transaction ID')}<input id="recharge-pack-trx" maxlength="40" autocomplete="off" placeholder={t('পেমেন্টের TrxID লিখুন','Enter payment TrxID')}/></label>
+    <button id="recharge-pack-submit" type="button">{t('পেমেন্ট জমা দিন','Submit payment')}</button>
+  </div>
+  <div id="recharge-pack-pay-done" class="recharge-pack-pay-done" hidden></div>
+  <p id="recharge-pack-pay-status" role="status" aria-live="polite"></p>
+</dialog>
+
 
 <section id="payment-view" hidden class="payment-screen"><div class="payment-top"><button id="payment-back" type="button" aria-label="Back">←</button><h2>{t('পেমেন্ট','Payment')}</h2><img src="/images/global-pay-nav.svg" width="38" height="38" alt="Global Pay"/></div><label class="payment-search"><input id="payment-query" type="search" placeholder={t('মার্চেন্টের নম্বর বা নাম দিন','Enter merchant number or name')}/></label><button id="payment-qr-button" class="payment-qr-cta" type="button"><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h10v10H3zM19 3h10v10H19zM3 19h10v10H3zM19 19h4v4h-4zM26 19h3v4h-3zM19 26h3m4 0h3v3h-3M7 7h2m14 0h2M7 23h2"/></svg> {t('QR কোড স্ক্যান করতে ট্যাপ করুন','Tap to scan QR code')}</button><div class="payment-feature-row"><div><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="22" height="20" rx="2"/><path d="M5 11h22M10 17h5m-5 4h10"/><circle cx="23" cy="7" r="5"/><path d="m21 7 2 2 3-4"/></svg><small>{t('সাবস্ক্রিপশন','Subscriptions')}</small></div><div><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 27V7l11-4 11 4v20M2 27h28M11 27v-9h10v9M10 11h2m8 0h2"/></svg><small>{t('হোটেল বুকিং','Hotel booking')}</small></div><div><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="16" height="24" rx="2"/><path d="M12 9h8M12 23h8"/><circle cx="24" cy="11" r="6"/><path d="M24 8v6m-2-4h4"/></svg><small>{t('পেমেন্ট রিকোয়েস্ট','Payment request')}</small></div></div><section class="payment-list"><h3>{t('সাম্প্রতিক','Recent')}</h3><div id="payment-recent"></div></section><section class="payment-list"><h3>{t('সেভ করে রাখা পেমেন্ট','Saved payments')}</h3><div id="payment-saved"></div></section><p id="payment-message" role="status"></p></section>
 <section id="offers-view" hidden><h2>{t('অফার ও ঘোষণা','Offers and updates')}</h2><button type="button" id="manual-wallet-message-open" class="wallet-notice-button" data-wallet-notice-trigger>{t("নোটিফিকেশন","Notifications")} <span data-wallet-notice-badge hidden aria-label={t("নতুন বার্তা","New notification")}></span></button><p id="offers-empty">{t('নতুন অফার এখানে দেখা যাবে।','New offers will appear here.')}</p><div id="offers-banner-host"></div><div id="offers-promo-slider" class="gp-offer-slider" data-offer-slider></div></section>
@@ -564,6 +583,35 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
   .recharge-packs [data-recharge-pack] { grid-column: 2 / -1; justify-self: end; min-height: 44px; }
   #recharge-pack-checkout { padding: 12px; border-radius: 12px; background: #fff1f7; }
   #recharge-pack-history { display: grid; gap: 5px; margin-block: 8px; }
+  .recharge-pack-field { display: grid; gap: 6px; margin-block: 6px; }
+  .recharge-operator-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+  .recharge-operator-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 5px 11px 5px 6px; border: 1.5px solid #f1d4e2; border-radius: 999px; background: #fff; color: #4a2a3b; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .recharge-operator-chip img { width: 28px; height: 28px; border-radius: 8px; object-fit: contain; background: #fff; }
+  .recharge-operator-chip[aria-checked="true"] { border-color: #e2136e; background: #fff0f6; color: #9f124e; box-shadow: 0 0 0 1px #e2136e inset; }
+  .recharge-packs article[hidden] { display: none; }
+  .recharge-pack-icon img, .recharge-pack-logo { width: 34px; height: 34px; border-radius: 9px; object-fit: contain; background: #fff; }
+  .recharge-pack-orders { margin-block: 8px; border: 1px solid #f1d4e2; border-radius: 12px; background: #fffafd; }
+  .recharge-pack-orders > summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 700; color: #8c124c; }
+  .recharge-pack-orders #recharge-pack-history { padding: 0 8px 8px; margin: 0; }
+  .recharge-pack-order { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid #f3ddea; border-radius: 10px; background: #fff; color: #3d2231; font-size: 12.5px; text-align: left; }
+  button.recharge-pack-order { background: #fff; color: #3d2231; cursor: pointer; }
+  .recharge-pack-order small { color: #74556a; }
+  .recharge-pack-order b { flex: none; font-size: 11.5px; color: #9f124e; }
+  #recharge-pack-pay { width: min(calc(100% - 24px), 440px); max-height: min(88dvh, 700px); box-sizing: border-box; padding: 16px; border: 0; border-radius: 20px; background: #fff; color: #301d29; }
+  #recharge-pack-pay::backdrop { background: #24131dcc; }
+  #recharge-pack-pay label { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; }
+  #recharge-pack-pay input { width: 100%; box-sizing: border-box; }
+  .recharge-pack-pay-summary { display: grid; grid-template-columns: 44px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid #f2d9e6; border-radius: 12px; background: #fff8fb; margin-top: 8px; }
+  .recharge-pack-pay-summary img { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: #fff; }
+  .recharge-pack-pay-summary small { display: block; color: #644958; }
+  .recharge-pack-pay-summary button { min-height: 36px; padding: 4px 10px; font-size: 12px; }
+  .recharge-pack-gateway { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: #fff1f7; margin-top: 10px; }
+  .recharge-pack-gateway-row { display: grid; grid-template-columns: 36px minmax(0,1fr) auto; gap: 10px; align-items: center; }
+  .recharge-pack-gateway-row img { width: 36px; height: 36px; border-radius: 9px; object-fit: contain; background: #fff; }
+  .recharge-pack-gateway-number { font-size: 17px; font-weight: 800; letter-spacing: .3px; overflow-wrap: anywhere; }
+  .recharge-pack-gateway button { min-height: 36px; padding: 4px 12px; font-size: 12px; }
+  .recharge-pack-gateway p { margin: 0; font-size: 12.5px; color: #644958; }
+  .recharge-pack-pay-done { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: #f0fdf4; color: #166534; margin-top: 10px; overflow-wrap: anywhere; }
   #recharge-offers input, #recharge-offers select { max-width: 100%; }
 
   @media (prefers-reduced-motion: no-preference) {
