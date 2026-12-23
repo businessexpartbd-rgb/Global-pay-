@@ -326,7 +326,9 @@ export async function POST({ request, cookies, locals }) {
             // An administrator can explicitly switch accounts with a password.
             // A valid session must NEVER be sent back or replaced server-side.
             if (!account) return reply(401, { code: "account_unavailable" });
-            if (code !== "12345" && await matchesCalculatorGate(account, code)) {
+            // 12345 unlocks only the primary owner's own signed-in session, and
+            // only while it is still that account's PIN (or a legacy empty gate).
+            if ((code !== "12345" || session.team_admin_id == null) && await matchesCalculatorGate(account, code)) {
               return reply(200, { state: "unlocked", unlockUntil: await grantCalcLease(db,hash,now) });
             }
             return reply(200, { state: "none" });
