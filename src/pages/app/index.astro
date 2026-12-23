@@ -146,7 +146,7 @@ const slides=[
 <section class="carousel gp-offer-carousel" aria-label={t('অফার ও ঘোষণা','Offers and updates')}>
 <div class="gp-offer-slider" data-offer-slider data-admin-banners={JSON.stringify(uploadedBanners.slice(0,3))}>
 {uploadedBanners.slice(0,3).map(b=><link rel="preload" as="image" href={'/app/banner/'+b.slot+'?v='+b.updated}/>)}
-<div class="gp-offer-viewport"><div class="gp-offer-track"><button type="button" class="gp-offer-slide" data-offer-index="0"><img src="/images/offers/offer-01.webp" width="960" height="347" alt={t('স্বল্প মূল্যে ৫% ক্যাশ আউট ও ০% ইন্টারেস্ট অ্যাড মানি','Low-Cost 5% Cash Out & 0% Interest Add Money')} decoding="async"/></button></div></div>
+<div class="gp-offer-viewport"><div class="gp-offer-track"><button type="button" class="gp-offer-slide" data-offer-index="0"><img src="/images/banners/instant-bonus.webp" width="1200" height="375" alt={t('লাখ টাকা পর্যন্ত ইনস্ট্যান্ট বোনাস! শুধু আপনি পাচ্ছেন','Up to ৳1 Lakh Instant Bonus! Exclusively for You')} decoding="async"/></button></div></div>
 </div>
 </section>
 <section class="card my">
@@ -156,6 +156,7 @@ const slides=[
 <section class="card extras"><h2>{t('আরও সেবা','Explore more')}</h2>
 <div class="grid">{services.slice(12,16).map(({id,icon,name})=><button class="gp-extra" data-kind={id} data-open={id}><i><Icon name={icon}/></i>{name}</button>)}</div></section>
 <button class="offer card" data-open="gift" data-wallet-notice-trigger><i><Icon name="gift"/></i><span data-wallet-notice-badge data-wallet-section-badge="offers" hidden></span><span>{t('অফার ও ভাউচার','Offers & vouchers')}<small>{t('নতুন অফার ও নোটিফিকেশন দেখুন','View latest offers & notifications')}</small></span><Icon name="right"/></button>
+<button type="button" id="wallet-home-terms-open" class="gp-home-terms-btn">{t('📄 শর্তাবলি ও নীতিমালা (Terms & Conditions)','📄 Terms & Conditions')}</button>
 <WalletInstall/>
 </main>
 <nav class="wallet-home-bottom-nav" aria-label={t('নেভিগেশন','Navigation')}>

@@ -236,7 +236,7 @@ export async function POST({ request, cookies, locals }) {
     }
     if (
       received > 32768 &&
-      !["wallet-display-save", "ledger-banner-save", "ledger-bank-save"].includes(a)
+      !["wallet-display-save", "ledger-banner-save", "ledger-bank-save", "ledger-terms-save"].includes(a)
     )
       return reply(413);
     if (
@@ -250,6 +250,7 @@ export async function POST({ request, cookies, locals }) {
         "ledger-bank-save",
         "ledger-banner-save",
         "ledger-offer-push-send",
+        "ledger-terms-save",
       ].includes(a)
     )
       return reply(413);

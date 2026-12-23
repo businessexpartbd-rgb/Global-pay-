@@ -1,199 +1,543 @@
-// Global Pay offer banners: seamless infinite right-to-left slider (every 3s) + tap-to-open offer detail popup.
-// Used by the shared Wallet Home (guest + signed-in) and the Offers tab.
-const en = () => document.documentElement.lang === "en";
+// Global Pay homepage banner slider: 3s continuous one-way seamless infinite loop,
+// frosted-glass white elongated indicator dots, #home-banner-detail popup & #wallet-terms-dialog bilingual modal.
+import { SEEDED_HOME_BANNERS, DEFAULT_TERMS_BN, DEFAULT_TERMS_EN } from './home-banners.js';
+import { renderSafeTermsText, renderTermsContent } from './terms-format.js';
+
+const en = () => document.documentElement.lang === 'en';
 const t = (bn, english) => (en() ? english : bn);
-const langQ = () => (en() ? "en" : "bn");
+const langQ = () => (en() ? 'en' : 'bn');
 
-export const GP_OFFERS = [
-  { id: 1, src: "/images/offers/offer-01.webp", w: 960, h: 347, action: "add-money", mode: "deposit",
-    title: ["স্বল্প মূল্যে ৫% ক্যাশ আউট ও ০% ইন্টারেস্ট অ্যাড মানি", "Low-Cost 5% Cash Out & 0% Interest Add Money"],
-    details: ["গ্লোবাল পে ওয়ালেটে এখন পাচ্ছেন মাত্র ৫% চার্জে দ্রুত ক্যাশ আউট এবং ০% ইন্টারেস্টে অ্যাড মানি সুবিধা। বিকাশ, নগদ, রকেট বা ব্যাংক দিয়ে অ্যাড মানি করলে কোনো অতিরিক্ত ইন্টারেস্ট বা লুকানো চার্জ নেই। ক্যাশ আউট করার আগে মোট ৫% চার্জ ও কর্তন অঙ্ক স্পষ্টভাবে দেখতে পারবেন।", "Global Pay wallet now gives you fast cash out at only a 5% charge and add money with 0% interest. Adding money through bKash, Nagad, Rocket or bank has no extra interest or hidden charge. Before you cash out, the total 5% charge and the deducted amount are shown clearly."],
-    cta: ["অ্যাড মানি / ক্যাশ আউট করুন", "Add Money / Cash Out"] },
-  { id: 2, src: "/images/offers/offer-02.webp", w: 960, h: 322, action: "add-money", mode: "deposit",
-    title: ["৳১,০০০ টাকা অ্যাড মানিতে অবিশ্বাস্য ধামাকা", "৳1,000 Add Money Dhamaka Offer"],
-    details: ["মিস করবেন না! আপনার ওয়ালেটে অনুমোদিত যেকোনো মাধ্যমে (বিকাশ, নগদ, রকেট বা ব্যাংক) ৳১,০০০ টাকা অ্যাড মানি করলেই থাকছে স্পেশাল ধামাকা অফার। টাকা পাঠিয়ে আসল ট্রানজ্যাকশন আইডি জমা দিন, যাচাই সম্পন্ন হলেই ব্যালেন্স ও অফারের সুবিধা উপভোগ করুন।", "Don't miss it! Add ৳1,000 to your wallet through any approved method (bKash, Nagad, Rocket or bank) and get the special dhamaka offer. Send the money and submit the real transaction ID; once verification is complete, enjoy your balance and the offer benefit."],
-    cta: ["এখনই অ্যাড মানি করুন", "Add Money Now"] },
-  { id: 3, src: "/images/offers/offer-03.webp", w: 960, h: 336, action: "add-money", mode: "deposit",
-    title: ["অ্যাড মানি Friday Special — ৳৫,০০০ টাকায় ২০% অফার*", "Add Money Friday Special — 20% Offer on ৳5,000*"],
-    details: ["প্রতি শুক্রবারের স্পেশাল অ্যাড মানি অফার! ৳৫,০০০ টাকা অ্যাড মানি করলে ২০% স্পেশাল বোনাসসহ মোট ৳৬,০০০ টাকা পাওয়ার দারুণ সুযোগ। শর্তাবলি: অফারটি শুধুমাত্র শুক্রবারের নির্ধারিত ক্যাম্পেইন সময়ে যাচাইকৃত ৳৫,০০০ টাকা অ্যাড মানির ক্ষেত্রে প্রযোজ্য (*শর্ত প্রযোজ্য)।", "The special add money offer every Friday! Add ৳5,000 and get a great chance to receive ৳6,000 in total, including a 20% special bonus. Terms: the offer applies only to a verified ৳5,000 add money made during the scheduled Friday campaign time (*terms apply)."],
-    cta: ["অ্যাড মানি করুন", "Add Money"] },
-  { id: 4, src: "/images/offers/offer-04.webp", w: 960, h: 325, action: "add-money", mode: "deposit",
-    title: ["উইকলি অ্যাড মানি গোল্ডেন ফ্ল্যাশ অফার", "Weekly Add Money Golden Flash Offer"],
-    details: ["সাপ্তাহিক গোল্ডেন ফ্ল্যাশ অফার! সপ্তাহজুড়ে নির্ধারিত অ্যাড মানি ক্যাম্পেইনে অংশ নিয়ে আকর্ষণীয় গোল্ডেন রিওয়ার্ড ও স্পেশাল বোনাস জেতার সুযোগ। ক্যাম্পেইন চলাকালীন প্রতিটি যাচাইকৃত অ্যাড মানি স্বয়ংক্রিয়ভাবে হিসাবভুক্ত হবে।", "The weekly golden flash offer! Join the scheduled add money campaign during the week for a chance to win attractive golden rewards and special bonuses. Every verified add money during the campaign is counted automatically."],
-    cta: ["অ্যাড মানি করুন", "Add Money"] },
-  { id: 5, src: "/images/offers/offer-05.webp", w: 960, h: 326, action: "add-money", mode: "deposit",
-    title: ["সহজ প্রক্রিয়ায় সরাসরি মূল ওয়ালেটে ব্যালেন্স যুক্ত (২৪/৭ আনলিমিটেড)", "Easy Direct Balance Credit to Main Wallet (24/7 Unlimited)"],
-    details: ["দিন-রাত ২৪ ঘণ্টা, সপ্তাহে ৭ দিন আনলিমিটেড লেনদেন সুবিধা। অনুমোদিত বিকাশ, নগদ, রকেট বা ব্যাংক নম্বরে টাকা পাঠিয়ে আসল ট্রানজ্যাকশন আইডি জমা দিলেই যাচাই শেষে সরাসরি আপনার মূল ওয়ালেটে ব্যালেন্স যুক্ত হবে (*শর্ত প্রযোজ্য)।", "Unlimited transactions 24 hours a day, 7 days a week. Send money to an approved bKash, Nagad, Rocket or bank number and submit the real transaction ID; after verification the balance is credited directly to your main wallet (*terms apply)."],
-    cta: ["অ্যাড মানি করুন", "Add Money"] },
-  { id: 6, src: "/images/offers/offer-06.webp", w: 960, h: 324, action: "profile", mode: "profile",
-    title: ["ইনভাইটে অ্যাকাউন্ট খুললেই ১০% অফার*", "10% Offer on Invited Account Sign-Up*"],
-    details: ["আপনার বন্ধু বা পরিচিতজনকে ইনভাইট করে গ্লোবাল পে ওয়ালেটে নতুন অ্যাকাউন্ট খোলালেই পাচ্ছেন ১০% স্পেশাল রেফারেল অফার। আমন্ত্রিত নতুন ইউজার অ্যাকাউন্ট খুলে প্রথম যাচাইকৃত লেনদেন সম্পন্ন করলে অফারটি কার্যকর হবে (*শর্ত প্রযোজ্য)।", "Invite a friend or someone you know to open a new Global Pay wallet account and get a 10% special referral offer. The offer becomes effective when the invited new user opens an account and completes their first verified transaction (*terms apply)."],
-    cta: ["অ্যাকাউন্ট / প্রোফাইল দেখুন", "View Account / Profile"] },
-  { id: 7, src: "/images/offers/offer-07.webp", w: 960, h: 324, action: "recharge", mode: "recharge",
-    title: ["আজকের স্পেশাল — ৳৫০০ রিচার্জে ৳৫০ ইনস্ট্যান্ট ক্যাশব্যাক", "Today's Special — ৳50 Instant Cashback on ৳500 Recharge"],
-    details: ["আজকের স্পেশাল মোবাইল রিচার্জ অফার! একবারে কিংবা কয়েকবারে সর্বমোট ৳৫০০ বা তার বেশি মোবাইল রিচার্জ করলেই পাচ্ছেন ৳৫০ তাৎক্ষণিক ক্যাশব্যাক। শর্তাবলি: অফারটি সীমিত সময়ের জন্য প্রযোজ্য, সর্বমোট ৳৫০০ বা বেশি রিচার্জে ৳৫০ ক্যাশব্যাক সরাসরি ওয়ালেটে যুক্ত হবে এবং নীতিমালা প্রযোজ্য।", "Today's special mobile recharge offer! Recharge a total of ৳500 or more, in one go or over several recharges, and get ৳50 instant cashback. Terms: the offer is valid for a limited time; on a total recharge of ৳500 or more, the ৳50 cashback is added directly to the wallet, and terms and conditions apply."],
-    cta: ["মোবাইল রিচার্জ করুন", "Mobile Recharge"] },
-];
+export const GP_OFFERS = SEEDED_HOME_BANNERS.map((b) => ({
+  id: b.id,
+  src: b.image_url,
+  w: 1200,
+  h: 375,
+  action_type: b.action_type,
+  action_url: b.action_url || '',
+  mode: b.action_type === 'invite' ? 'profile' : b.action_type === 'recharge' || b.action_type === 'offers' ? 'recharge' : 'deposit',
+  title: [b.title, b.title_en || b.title],
+  alt: b.alt_text || b.title,
+  details: [b.description, b.description_en || b.description],
+  terms: [b.terms || DEFAULT_TERMS_BN, b.terms_en || DEFAULT_TERMS_EN],
+  cta: [b.cta_label, b.cta_label_en || b.cta_label],
+}));
 
-const INTERVAL = 3000, ANIM = 500;
-const pick = (pair) => (Array.isArray(pair) ? pair[en() ? 1 : 0] : String(pair || ""));
+const SLIDE_MS = 3000;
+const ANIM_MS = 460;
 const sliders = new Set();
-let popup = null, popupOpen = false, lastFocus = null;
+let detailPopup = null;
+let termsPopup = null;
+let popupOpen = false;
+let lastFocus = null;
+let cachedTerms = null;
 
-function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
 
-function ensurePopup() {
-  if (popup) return popup;
-  popup = el("dialog", "gp-offer-popup");
-  popup.id = "gp-offer-popup";
-  popup.setAttribute("aria-labelledby", "gp-offer-popup-title");
-  const sheet = el("div", "gp-offer-sheet");
-  const close = el("button", "gp-offer-close", "✕");
-  close.type = "button"; close.setAttribute("aria-label", t("বন্ধ করুন", "Close"));
-  close.onclick = () => popup.close();
-  const img = el("img", "gp-offer-popup-img"); img.decoding = "async"; img.alt = "";
-  const body = el("div", "gp-offer-popup-body");
-  const badge = el("small", "gp-offer-popup-badge", t("অফারের বিস্তারিত", "Offer details"));
-  const title = el("h2", "gp-offer-popup-title"); title.id = "gp-offer-popup-title";
-  const details = el("p", "gp-offer-popup-details");
-  // The banner artwork already carries its own "ট্যাপ করুন" button, so the popup image itself is the link to the offer action (no extra CTA button or hint text).
-  const cta = el("a", "gp-offer-popup-imglink");
-  const closeBottom = el("button", "gp-offer-popup-dismiss", t("বন্ধ করুন", "Close")); closeBottom.type = "button";
-  closeBottom.onclick = () => popup.close();
-  body.append(badge, title, details, closeBottom);
-  cta.append(img);
-  sheet.append(close, cta, body);
-  popup.append(sheet);
-  popup.addEventListener("click", (e) => { if (e.target === popup) popup.close(); });
-  popup.addEventListener("close", () => { popupOpen = false; for (const s of sliders) s.resume(); try { lastFocus?.focus?.({ preventScroll: true }); } catch {} });
-  popup.addEventListener("cancel", () => {});
-  document.body.append(popup);
-  popup._parts = { img, title, details, cta, close };
-  return popup;
+function pick(v) {
+  return Array.isArray(v) ? (en() ? (v[1] || v[0] || '') : (v[0] || v[1] || '')) : (v || '');
+}
+
+function defaultCtaFor(actionType) {
+  switch (actionType) {
+    case 'deposit': return [t('অ্যাড মানি / ডিপোজিট করুন →', 'Add Money / Deposit →')][0];
+    case 'recharge':
+    case 'offers': return t('ইন্টারনেট প্যাক দেখুন →', 'View Internet Packs →');
+    case 'invite': return t('ইনভাইট করুন →', 'Invite Now →');
+    case 'send': return t('টাকা পাঠান →', 'Send Money →');
+    case 'withdraw': return t('ক্যাশ আউট করুন →', 'Cash Out →');
+    case 'support': return t('সাপোর্টে যোগাযোগ করুন →', 'Contact Support →');
+    case 'url': return t('বিস্তারিত দেখুন →', 'Open Link →');
+    default: return '';
+  }
+}
+
+function resolveActionUrl(item) {
+  const a = item.action_type || 'none';
+  const q = '?lang=' + langQ();
+  if (a === 'deposit') return '/app/wallet/' + q + '&mode=deposit';
+  if (a === 'recharge' || a === 'offers') return '/app/wallet/' + q + '&mode=recharge';
+  if (a === 'invite') return '/app/wallet/' + q + '&mode=profile#referral-card';
+  if (a === 'send') return '/app/wallet/' + q + '&mode=internal';
+  if (a === 'withdraw') return '/app/wallet/' + q + '&mode=external';
+  if (a === 'support') return '/app/wallet/' + q + '&mode=support';
+  if (a === 'url' && item.action_url) return item.action_url;
+  return '';
+}
+
+function navigateToAction(item) {
+  const a = item.action_type || 'none';
+  if (a === 'none') return;
+  const onWallet = location.pathname.startsWith('/app/wallet');
+  if (onWallet) {
+    if (a === 'deposit') { document.querySelector('[data-mode="deposit"]')?.click(); return; }
+    if (a === 'recharge') { document.querySelector('[data-mode="recharge"]')?.click(); return; }
+    if (a === 'offers') {
+      document.querySelector('[data-mode="recharge"]')?.click();
+      setTimeout(() => document.getElementById('recharge-offers-open')?.click(), 60);
+      return;
+    }
+    if (a === 'invite') {
+      const ref = document.getElementById('referral-card');
+      if (ref) { ref.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    }
+    if (a === 'send') { document.querySelector('[data-mode="internal"]')?.click(); return; }
+    if (a === 'withdraw') { document.querySelector('[data-mode="external"]')?.click(); return; }
+  }
+  const url = resolveActionUrl(item);
+  if (url) location.href = url;
+}
+
+function formatDhakaTime(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    return d.toLocaleString(en() ? 'en-BD' : 'bn-BD', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' }) + ' (UTC+6)';
+  } catch { return ''; }
+}
+
+// ============================================================
+// Global Bilingual Terms & Conditions Modal (#wallet-terms-dialog)
+// ============================================================
+function ensureTermsDialog() {
+  if (termsPopup) return termsPopup;
+  const existing = document.getElementById('wallet-terms-dialog');
+  if (existing) existing.remove();
+
+  termsPopup = el('dialog', 'gp-offer-popup gp-terms-popup');
+  termsPopup.id = 'wallet-terms-dialog';
+  termsPopup.setAttribute('aria-labelledby', 'gp-wallet-terms-title');
+
+  const sheet = el('div', 'gp-offer-sheet gp-terms-sheet');
+  const head = el('div', 'gp-terms-head');
+  const headLeft = el('div', 'gp-terms-head-left');
+  const brandPill = el('span', 'gp-terms-brand-pill', 'Global Pay · Beta');
+  const titleEl = el('h2', 'gp-terms-modal-title', t('শর্তাবলি ও নীতিমালা', 'Terms & Conditions'));
+  titleEl.id = 'gp-wallet-terms-title';
+  headLeft.append(brandPill, titleEl);
+
+  const closeBtn = el('button', 'gp-terms-close', '×');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', t('বন্ধ করুন', 'Close'));
+  closeBtn.onclick = () => termsPopup.close();
+  head.append(headLeft, closeBtn);
+
+  const langBar = el('div', 'gp-terms-lang-bar');
+  langBar.setAttribute('role', 'tablist');
+  const btnBn = el('button', 'gp-terms-lang-btn', 'বাংলা');
+  btnBn.type = 'button';
+  const btnEn = el('button', 'gp-terms-lang-btn', 'English');
+  btnEn.type = 'button';
+  langBar.append(btnBn, btnEn);
+
+  const contentEl = el('div', 'gp-terms-scroll-body');
+  const footerEl = el('div', 'gp-terms-footer');
+  const updatedEl = el('small', 'gp-terms-updated');
+  const doneBtn = el('button', 'gp-offer-cta-btn', t('বুঝেছি / বন্ধ করুন', 'Got it / Close'));
+  doneBtn.type = 'button';
+  doneBtn.onclick = () => termsPopup.close();
+  footerEl.append(updatedEl, doneBtn);
+
+  sheet.append(head, langBar, contentEl, footerEl);
+  termsPopup.append(sheet);
+
+  let activeLang = en() ? 'en' : 'bn';
+  const paintTerms = (data) => {
+    btnBn.setAttribute('aria-selected', String(activeLang === 'bn'));
+    btnEn.setAttribute('aria-selected', String(activeLang === 'en'));
+    const title = activeLang === 'en'
+      ? (data?.title_en || data?.title_bn || 'Terms & Conditions')
+      : (data?.title_bn || data?.title_en || 'শর্তাবলি ও নীতিমালা');
+    titleEl.textContent = title;
+    renderTermsContent(contentEl, data, activeLang);
+    const ts = formatDhakaTime(data?.updated_at);
+    updatedEl.textContent = ts ? (activeLang === 'en' ? 'Last updated: ' + ts : 'সর্বশেষ আপডেট: ' + ts) : '';
+  };
+
+  btnBn.onclick = () => { activeLang = 'bn'; paintTerms(cachedTerms); };
+  btnEn.onclick = () => { activeLang = 'en'; paintTerms(cachedTerms); };
+
+  termsPopup.addEventListener('click', (e) => { if (e.target === termsPopup) termsPopup.close(); });
+  termsPopup.addEventListener('close', () => {
+    if (!detailPopup?.open) {
+      popupOpen = false;
+      for (const s of sliders) s.resume();
+    }
+  });
+
+  document.body.append(termsPopup);
+  termsPopup._paint = paintTerms;
+  termsPopup._setLang = (l) => { activeLang = l === 'en' ? 'en' : 'bn'; };
+  return termsPopup;
+}
+
+export async function openWalletTermsModal(initialLang) {
+  const dlg = ensureTermsDialog();
+  dlg._setLang(initialLang || (en() ? 'en' : 'bn'));
+  const fallback = {
+    title_bn: 'শর্তাবলি ও নীতিমালা (Terms & Conditions)',
+    title_en: 'Terms & Conditions',
+    body_bn: DEFAULT_TERMS_BN,
+    body_en: DEFAULT_TERMS_EN,
+    custom_title_bn: '', custom_title_en: '',
+    custom_body_bn: '', custom_body_en: '',
+    custom_badge_bn: '', custom_badge_en: '',
+    custom_ref: '', updated_at: '',
+  };
+  cachedTerms = cachedTerms || fallback;
+  dlg._paint(cachedTerms);
+  popupOpen = true;
+  for (const s of sliders) s.pause();
+  if (!dlg.open) dlg.showModal();
+  try {
+    const res = await fetch('/api/wallet-terms', { cache: 'no-store' });
+    if (res.ok) {
+      const fresh = await res.json();
+      if (fresh && typeof fresh === 'object') {
+        cachedTerms = { ...fallback, ...fresh };
+        dlg._paint(cachedTerms);
+      }
+    }
+  } catch {}
+}
+
+// ============================================================
+// Banner Detail Popup (#home-banner-detail)
+// ============================================================
+function ensureDetailPopup() {
+  if (detailPopup) return detailPopup;
+  const existing = document.getElementById('home-banner-detail');
+  if (existing) existing.remove();
+
+  detailPopup = el('dialog', 'gp-offer-popup');
+  detailPopup.id = 'home-banner-detail';
+  detailPopup.setAttribute('aria-labelledby', 'gp-offer-popup-title');
+
+  const sheet = el('div', 'gp-offer-sheet');
+  const close = el('button', 'gp-offer-close', '×');
+  close.type = 'button';
+  close.setAttribute('aria-label', t('বন্ধ করুন', 'Close'));
+  close.onclick = () => detailPopup.close();
+
+  const img = document.createElement('img');
+  img.className = 'gp-offer-popup-img';
+  img.decoding = 'async';
+
+  const body = el('div', 'gp-offer-popup-body');
+  const badge = el('span', 'gp-offer-popup-badge', t('গ্লোবাল পে অফার · বিটা', 'Global Pay Offer · Beta'));
+  const title = el('h3', 'gp-offer-popup-title');
+  title.id = 'gp-offer-popup-title';
+  const detailsWrap = el('div', 'gp-offer-popup-details');
+
+  const termsDetails = el('details', 'gp-offer-terms');
+  const termsSummary = el('summary', '', t('বিস্তারিত শর্তাবলি (Terms & Conditions)', 'Terms & Conditions'));
+  const termsBody = el('div', 'gp-offer-terms-body');
+  termsDetails.append(termsSummary, termsBody);
+
+  const actionsRow = el('div', 'gp-offer-popup-actions');
+  const ctaBtn = el('button', 'gp-offer-cta-btn');
+  ctaBtn.type = 'button';
+  const fullTermsBtn = el('button', 'gp-offer-terms-link', t('শর্তাবলি ও নীতিমালা', 'Terms & Conditions'));
+  fullTermsBtn.type = 'button';
+  fullTermsBtn.onclick = () => void openWalletTermsModal();
+  const closeBottom = el('button', 'gp-offer-popup-dismiss', t('বন্ধ করুন', 'Close'));
+  closeBottom.type = 'button';
+  closeBottom.onclick = () => detailPopup.close();
+
+  actionsRow.append(ctaBtn, fullTermsBtn, closeBottom);
+  body.append(badge, title, detailsWrap, termsDetails, actionsRow);
+  sheet.append(close, img, body);
+  detailPopup.append(sheet);
+
+  detailPopup.addEventListener('click', (e) => { if (e.target === detailPopup) detailPopup.close(); });
+  detailPopup.addEventListener('close', () => {
+    if (!termsPopup?.open) {
+      popupOpen = false;
+      for (const s of sliders) s.resume();
+    }
+    try { lastFocus?.focus?.({ preventScroll: true }); } catch {}
+  });
+  document.body.append(detailPopup);
+  detailPopup._parts = { img, title, detailsWrap, termsDetails, termsBody, ctaBtn, fullTermsBtn, close };
+  return detailPopup;
 }
 
 export function openOfferPopup(offer) {
-  const p = ensurePopup();
-  const { img, title, details, cta } = p._parts;
-  img.src = offer.src; img.alt = pick(offer.title);
-  if (offer.w && offer.h) { img.width = offer.w; img.height = offer.h; }
+  const p = ensureDetailPopup();
+  const { img, title, detailsWrap, termsDetails, termsBody, ctaBtn, fullTermsBtn, close } = p._parts;
+  img.src = offer.src || offer.image_url;
+  img.alt = offer.alt || pick(offer.title);
   title.textContent = pick(offer.title);
-  details.textContent = pick(offer.details);
-  cta.setAttribute("aria-label", pick(offer.title) + " — " + pick(offer.cta));
-  cta.href = "/app/wallet/?lang=" + langQ() + "&mode=" + (offer.mode || "deposit");
+  renderSafeTermsText(detailsWrap, pick(offer.details));
+  const bannerTerms = pick(offer.terms);
+  if (bannerTerms) {
+    termsDetails.hidden = false;
+    termsDetails.open = false;
+    renderSafeTermsText(termsBody, bannerTerms);
+  } else {
+    termsDetails.hidden = true;
+  }
+  fullTermsBtn.textContent = t('শর্তাবলি ও নীতিমালা', 'Terms & Conditions');
+  const actionType = offer.action_type || 'none';
+  const ctaText = pick(offer.cta) || defaultCtaFor(actionType);
+  if (actionType !== 'none' && ctaText) {
+    ctaBtn.hidden = false;
+    ctaBtn.textContent = ctaText;
+    ctaBtn.onclick = () => {
+      p.close();
+      navigateToAction(offer);
+    };
+  } else {
+    ctaBtn.hidden = true;
+  }
   lastFocus = document.activeElement;
   popupOpen = true;
   for (const s of sliders) s.pause();
   if (!p.open) p.showModal();
-  p._parts.close.focus({ preventScroll: true });
+  close.focus({ preventScroll: true });
 }
 
+// ============================================================
+// Normalize API banner rows into slider items
+// ============================================================
+export function normalizeBannerItems(rows) {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  return rows.map((b) => ({
+    id: b.id,
+    src: b.image_url || b.src,
+    w: 1200,
+    h: 375,
+    action_type: b.action_type || 'none',
+    action_url: b.action_url || '',
+    title: [b.title || '', b.title_en || b.title || ''],
+    alt: b.alt_text || b.title || '',
+    details: [b.description || '', b.description_en || b.description || ''],
+    terms: [b.terms || DEFAULT_TERMS_BN, b.terms_en || b.terms || DEFAULT_TERMS_EN],
+    cta: [b.cta_label || '', b.cta_label_en || b.cta_label || ''],
+  }));
+}
+
+export function buildOfferItems(banners) {
+  const normalized = normalizeBannerItems(banners);
+  return normalized.length ? normalized : GP_OFFERS;
+}
+
+// ============================================================
+// Continuous 3-second One-Direction Seamless Infinite Slider
+// ============================================================
 function makeSlide(item, index, clone) {
-  const b = el("button", "gp-offer-slide");
-  b.type = "button";
+  const b = el('button', 'gp-offer-slide');
+  b.type = 'button';
   b.dataset.offerIndex = String(index);
-  if (clone) { b.setAttribute("aria-hidden", "true"); b.tabIndex = -1; b.dataset.clone = "1"; }
-  else b.setAttribute("aria-label", pick(item.title) + " — " + t("বিস্তারিত দেখুন", "view details"));
-  const img = document.createElement("img");
-  img.src = item.src; img.alt = pick(item.title); img.decoding = "async";
-  img.loading = index === 0 && !clone ? "eager" : "lazy";
-  if (item.w && item.h) { img.width = item.w; img.height = item.h; }
+  if (clone) {
+    b.setAttribute('aria-hidden', 'true');
+    b.tabIndex = -1;
+    b.dataset.clone = '1';
+  } else {
+    b.setAttribute('aria-label', pick(item.title) + ' — ' + t('বিস্তারিত দেখুন', 'view details'));
+  }
+  const img = document.createElement('img');
+  img.src = item.src;
+  img.alt = item.alt || pick(item.title);
+  img.decoding = 'async';
+  img.loading = index === 0 && !clone ? 'eager' : 'lazy';
+  img.width = item.w || 1200;
+  img.height = item.h || 375;
   img.draggable = false;
   b.append(img);
   return b;
 }
 
 export function mountOfferSlider(root, items) {
-  if (!root || root.dataset.gpOfferMounted) return null;
-  root.dataset.gpOfferMounted = "1";
-  items = items.slice(0, 10);
-  const n = items.length;
-  root.classList.add("gp-offer-slider");
-  const viewport = el("div", "gp-offer-viewport");
-  const track = el("div", "gp-offer-track");
-  const loop = n > 1;
-  if (loop) track.append(makeSlide(items[n - 1], n - 1, true));
-  items.forEach((it, i) => track.append(makeSlide(it, i, false)));
-  if (loop) track.append(makeSlide(items[0], 0, true));
-  viewport.append(track);
-  const dots = el("div", "gp-offer-dots");
-  items.forEach((it, i) => { const d = el("button"); d.type = "button"; d.setAttribute("aria-label", pick(it.title)); d.setAttribute("aria-pressed", String(i === 0)); d.onclick = () => { goToReal(i); start(); }; dots.append(d); });
-  root.replaceChildren(viewport, dots);
-
-  let pos = loop ? 1 : 0, timer = null, animating = false, touching = false, fallback = null, visible = true;
-  const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const realIndex = () => (!loop ? 0 : (pos - 1 + n) % n);
-  function paint() { const r = realIndex(); [...dots.children].forEach((d, i) => d.setAttribute("aria-pressed", String(i === r))); }
-  function place(animate, dx = 0) {
-    track.style.transition = animate && !reduce() ? "transform " + ANIM + "ms ease" : "none";
-    track.style.transform = "translateX(calc(" + (-pos * 100) + "% + " + dx + "px))";
+  if (!root) return null;
+  if (root._gpSliderCleanup) {
+    root._gpSliderCleanup();
+    root._gpSliderCleanup = null;
   }
-  function settle() {
+  const list = Array.isArray(items) ? items : [];
+  const n = list.length;
+  if (!n) {
+    root.hidden = true;
+    root.replaceChildren();
+    return null;
+  }
+  root.hidden = false;
+  root.dataset.gpOfferMounted = '1';
+  root.classList.add('gp-offer-slider');
+  root.classList.toggle('many-dots', n > 10);
+
+  const viewport = el('div', 'gp-offer-viewport');
+  const track = el('div', 'gp-offer-track');
+  const loop = n > 1;
+  if (loop) track.append(makeSlide(list[n - 1], n - 1, true));
+  list.forEach((it, i) => track.append(makeSlide(it, i, false)));
+  if (loop) track.append(makeSlide(list[0], 0, true));
+
+  const dots = el('div', 'gp-offer-dots');
+  dots.setAttribute('role', 'tablist');
+  dots.setAttribute('aria-label', t('ব্যানার নির্বাচন', 'Choose banner'));
+  if (!loop) dots.hidden = true;
+  list.forEach((it, i) => {
+    const d = el('button');
+    d.type = 'button';
+    d.setAttribute('aria-label', pick(it.title));
+    d.setAttribute('aria-pressed', String(i === 0));
+    d.onclick = (e) => { e.stopPropagation(); goToReal(i); start(); };
+    dots.append(d);
+  });
+
+  viewport.append(track, dots);
+  root.replaceChildren(viewport);
+
+  let pos = loop ? 1 : 0;
+  let timer = null;
+  let animating = false;
+  let touching = false;
+  let fallback = null;
+  let visible = true;
+
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const realIndex = () => (!loop ? 0 : (pos - 1 + n) % n);
+
+  function paint() {
+    const r = realIndex();
+    [...dots.children].forEach((d, i) => d.setAttribute('aria-pressed', String(i === r)));
+  }
+
+  function place(animate, dx = 0) {
+    track.style.transition = animate && !reduce() ? 'transform ' + ANIM_MS + 'ms cubic-bezier(.22,.61,.36,1)' : 'none';
+    track.style.transform = dx ? 'translate3d(calc(' + (-pos * 100) + '% + ' + dx + 'px),0,0)' : 'translate3d(' + (-pos * 100) + '%,0,0)';
+  }
+
+  function snap() {
+    clearTimeout(fallback);
+    fallback = null;
+    animating = false;
     if (!loop) return;
     if (pos === n + 1) { pos = 1; place(false); }
     else if (pos === 0) { pos = n; place(false); }
-    animating = false; clearTimeout(fallback);
-    track.style.transition = "";
+  }
+
+  function step(delta) {
+    if (!loop) return;
+    if (animating) snap();
+    pos += delta;
+    animating = !reduce();
     paint();
+    place(true);
+    if (animating) fallback = setTimeout(snap, ANIM_MS + 100);
+    else snap();
   }
-  track.addEventListener("transitionend", (e) => { if (e.target === track && e.propertyName === "transform") settle(); });
-  function move(delta) {
-    if (!loop || animating) return;
-    pos += delta; animating = true; place(true);
-    clearTimeout(fallback); fallback = setTimeout(settle, ANIM + 120);
-  }
-  function goToReal(i) { if (!loop) return; pos = i + 1; animating = true; place(true); clearTimeout(fallback); fallback = setTimeout(settle, ANIM + 120); }
-  function canRun() { return loop && visible && !popupOpen && !touching && !document.hidden && !reduce() && root.offsetParent !== null; }
-  function stop() { clearInterval(timer); timer = null; }
-  function start() { stop(); if (canRun()) timer = setInterval(() => { if (canRun()) move(1); else stop(); }, INTERVAL); }
-  const api = { pause() { stop(); }, resume() { start(); } };
-  sliders.add(api);
 
-  // Touch / swipe: pause while held, swipe left/right to change slide, tap opens the popup.
-  let sx = 0, sy = 0, st = 0, dragged = false, pid = null;
-  viewport.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    touching = true; stop(); sx = e.clientX; sy = e.clientY; st = Date.now(); dragged = false; pid = e.pointerId;
-    if (animating) settle();
+  function goToReal(idx) {
+    if (!loop) return;
+    snap();
+    pos = ((idx % n) + n) % n + 1;
+    animating = !reduce();
+    paint();
+    place(true);
+    if (animating) fallback = setTimeout(snap, ANIM_MS + 100);
+    else snap();
+  }
+
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  function start() {
+    stop();
+    if (!loop || reduce() || popupOpen || touching || document.hidden || !visible) return;
+    timer = setInterval(() => step(1), SLIDE_MS);
+  }
+
+  track.addEventListener('transitionend', (e) => {
+    if (e.target === track && e.propertyName === 'transform') snap();
   });
-  viewport.addEventListener("pointermove", (e) => {
-    if (!touching || e.pointerId !== pid) return;
-    const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (!dragged && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { dragged = true; try { viewport.setPointerCapture(pid); } catch {} }
-    if (dragged && loop) place(false, dx);
+
+  // Swipe & tap handling
+  let sx = 0, sy = 0, dx = 0, dragging = false, moved = false;
+  viewport.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.gp-offer-dots')) return;
+    touching = true;
+    stop();
+    sx = e.clientX; sy = e.clientY; dx = 0; dragging = true; moved = false;
+    if (animating) snap();
   });
-  function release(e) {
-    if (!touching) return;
+  viewport.addEventListener('pointermove', (e) => {
+    if (!dragging || !loop) return;
+    const mx = e.clientX - sx, my = e.clientY - sy;
+    if (!moved && Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) moved = true;
+    if (moved) { dx = mx; place(false, dx); }
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
     touching = false;
-    if (dragged) {
-      const dx = e.clientX - sx, w = viewport.clientWidth || 1;
-      if (dx < -Math.min(50, w * 0.18)) move(1); else if (dx > Math.min(50, w * 0.18)) move(-1); else { place(true); }
-      suppressClick = true; setTimeout(() => (suppressClick = false), 350);
+    if (moved && loop) {
+      const w = viewport.clientWidth || 320;
+      if (dx < -Math.min(50, w * 0.14)) step(1);
+      else if (dx > Math.min(50, w * 0.14)) step(-1);
+      else place(true);
     }
-    pid = null; start();
-  }
-  let suppressClick = false;
-  viewport.addEventListener("pointerup", release);
-  viewport.addEventListener("pointercancel", (e) => { if (dragged) place(true); touching = false; dragged = false; pid = null; start(); });
-  viewport.addEventListener("click", (e) => {
-    const slide = e.target.closest(".gp-offer-slide");
-    if (!slide || suppressClick) { e.preventDefault(); return; }
-    const item = items[Number(slide.dataset.offerIndex)];
-    if (item) openOfferPopup(item);
+    start();
+  };
+  viewport.addEventListener('pointerup', endDrag);
+  viewport.addEventListener('pointercancel', endDrag);
+  viewport.addEventListener('mouseenter', () => { touching = true; stop(); });
+  viewport.addEventListener('mouseleave', () => { touching = false; start(); });
+
+  track.addEventListener('click', (e) => {
+    if (moved) { moved = false; return; }
+    const btn = e.target.closest('.gp-offer-slide');
+    if (!btn) return;
+    const idx = Number(btn.dataset.offerIndex);
+    if (Number.isInteger(idx) && list[idx]) openOfferPopup(list[idx]);
   });
-  viewport.addEventListener("mouseenter", () => stop());
-  viewport.addEventListener("mouseleave", () => { if (!touching) start(); });
-  document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
-  if ("IntersectionObserver" in window) new IntersectionObserver((es) => { visible = es.some((x) => x.isIntersecting); visible ? start() : stop(); }, { threshold: 0.05 }).observe(root);
-  place(false); paint(); start();
-  return api;
+
+  const onVis = () => { if (document.hidden) stop(); else start(); };
+  document.addEventListener('visibilitychange', onVis);
+
+  let io = null;
+  if (typeof IntersectionObserver === 'function') {
+    io = new IntersectionObserver((entries) => {
+      visible = entries[0]?.isIntersecting !== false;
+      if (visible) start(); else stop();
+    }, { threshold: 0.15 });
+    io.observe(root);
+  }
+
+  const ctrl = { pause: stop, resume: start };
+  sliders.add(ctrl);
+  place(false);
+  paint();
+  start();
+
+  root._gpSliderCleanup = () => {
+    stop();
+    clearTimeout(fallback);
+    sliders.delete(ctrl);
+    document.removeEventListener('visibilitychange', onVis);
+    if (io) io.disconnect();
+  };
+
+  return ctrl;
 }
 
-// Admin-added banners (gp_wallet_banners) extend the slider, up to 10 banners in total.
-export function adminBannerItems(banners) {
-  return (Array.isArray(banners) ? banners : []).map((b, i) => ({
-    id: "admin-" + (b.slot ?? i), src: b.image || ("/app/banner/" + b.slot + "?v=" + b.updated), title: [b.title, b.title],
-    details: [b.title, b.title], cta: ["অ্যাড মানি করুন", "Add Money"], mode: "deposit",
-  }));
+export async function syncLiveHomeBanners(root) {
+  if (!root) return;
+  try {
+    const res = await fetch('/api/banners', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!Array.isArray(data?.banners)) return;
+    const key = JSON.stringify(data.banners.map((b) => [b.id, b.updated_at, b.sort_order, b.image_url, b.title]));
+    if (root.dataset.gpBannersKey === key) return;
+    root.dataset.gpBannersKey = key;
+    mountOfferSlider(root, normalizeBannerItems(data.banners));
+  } catch {}
 }
-export function buildOfferItems(adminBanners) { return [...GP_OFFERS, ...adminBannerItems(adminBanners)].slice(0, 10); }

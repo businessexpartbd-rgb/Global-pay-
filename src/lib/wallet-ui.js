@@ -169,10 +169,15 @@ if (track) {
 {
   const host = document.querySelector("[data-offer-slider]");
   if (host) {
-    import("./offer-slider.js").then(({ mountOfferSlider, buildOfferItems }) => {
-      let admin = [];
-      try { admin = JSON.parse(host.dataset.adminBanners || "[]"); } catch {}
-      mountOfferSlider(host, buildOfferItems(admin));
+    import("./offer-slider.js").then(({ mountOfferSlider, GP_OFFERS, syncLiveHomeBanners, openWalletTermsModal }) => {
+      mountOfferSlider(host, GP_OFFERS);
+      void syncLiveHomeBanners(host);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) void syncLiveHomeBanners(host); });
+      document.getElementById("wallet-home-terms-open")?.addEventListener("click", () => void openWalletTermsModal());
+    });
+  } else {
+    document.getElementById("wallet-home-terms-open")?.addEventListener("click", () => {
+      import("./offer-slider.js").then(({ openWalletTermsModal }) => void openWalletTermsModal());
     });
   }
 }

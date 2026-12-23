@@ -1,5 +1,7 @@
 import { validateTrx } from './trx-validate.js';
 import { smsVerifyAdmin, checkCrossOrderDuplicate } from './sms-verify.js';
+import { homeBannerAdmin, listEnabledHomeBanners } from './home-banners.js';
+import { walletTermsAdmin } from './wallet-terms.js';
 import {mobilePackCustomer,mobilePackAdmin} from './mobile-packs.js';
 import {billCustomer,billAdmin} from './bill-pay.js';
 import mfsChannelMigration from '../../migrations/0026_multi_mfs_channels.sql?raw';
@@ -100,6 +102,7 @@ export async function customerLedger(c) {
  }
  // Background notification badge checks never extend the authenticated PIN lease.
  if(['wallet-notice-status','wallet-notice-read'].includes(a)){if(await limited('wallet-notice:'+uid,60,60000))return reply(429);return manualCustomer({b,db,sql,uid,reply,now});}
+ if(a==='wallet-home-banners'){return reply(200,{banners:await listEnabledHomeBanners(db)});}
  if(a==='wallet-mobile-packs'){
   await ensureMfsChannelSchema(db);
   return mobilePackCustomer({b,db,sql,uid,now,reply,limited,env,waitUntil});
@@ -278,6 +281,9 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
  if(['ledger-queue','ledger-list','ledger-channel','ledger-channel-delete','ledger-channel-toggle'].includes(a))
   await ensureMfsChannelSchema(db);
+ if(['ledger-banner-list','ledger-banner-toggle','ledger-banner-reorder'].includes(a))return homeBannerAdmin({b,db,sql,now,reply,hash});
+ if(['ledger-banner-save','ledger-banner-delete'].includes(a)&&b.slot===undefined)return homeBannerAdmin({b,db,sql,now,reply,hash});
+ if(['ledger-terms-get','ledger-terms-save'].includes(a))return walletTermsAdmin({b,db,sql,now,reply,hash,adminId});
  if(['ledger-banners','ledger-banner-save','ledger-banner-delete'].includes(a))return ownerBanners({b,sql,hash,now,reply});
  if(a==='ledger-bank-list'){
    const rows=await sql("SELECT * FROM gp_wallet_international_banks WHERE deleted=0 ORDER BY CASE WHEN country='BD' THEN 0 ELSE 1 END,country,bank_name").all();

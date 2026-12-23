@@ -1396,12 +1396,14 @@ if($('open-loan-tile')){
 
 
 // Offers tab: seamless 3-second offer banner slider (7 promo banners + admin banners, max 10).
-let gpOffersKey=null;
-async function mountOffersSlider(force=false){
+let gpOffersMounted=false;
+async function mountOffersSlider(){
  const host=$('offers-promo-slider');if(!host)return;
- const key=JSON.stringify((banners||[]).map(b=>[b.slot,b.title]));
- if(!force&&gpOffersKey===key)return;
- try{const m=await import('./offer-slider.js');delete host.dataset.gpOfferMounted;m.mountOfferSlider(host,m.buildOfferItems(banners||[]));gpOffersKey=key;}catch{}
+ try{
+  const m=await import('./offer-slider.js');
+  if(!gpOffersMounted){m.mountOfferSlider(host,m.GP_OFFERS);gpOffersMounted=true;}
+  void m.syncLiveHomeBanners(host);
+ }catch{}
 }
 if($('offers-banner-host')){$('offers-banner-host').hidden=true;mountOffersSlider();}
 
