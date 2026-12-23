@@ -430,6 +430,14 @@ if(globalThis.__setOwnerGate){
  assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'passcode');
  await globalThis.__setOwnerGate(savedGate);
  assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'none');
+ // The one-time reset ignores team and signed-out requests, then works once.
+ await globalThis.__armPinReset();
+ assert.equal((await call('calc-unlock',{code:'12345'},admin2Login.cookie)).state,'none');
+ assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'passcode');
+ assert.equal(await globalThis.__getOwnerGate(),savedGate);
+ assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'unlocked');
+ await globalThis.__setOwnerGate(savedGate);
+ assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'none');
 }
 assert.equal((await call('calc-unlock',{code:'12345'},admin2Login.cookie)).state,'none','Admin 2 stays logged in on wrong/initial code');
 assert.equal((await call('admin-session',{},admin2Login.cookie)).authenticated,true);
