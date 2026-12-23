@@ -3,6 +3,7 @@ import catalogSchema from '../../migrations/0036_mobile_pack_catalog.sql?raw';
 
 import {mobilePacks,rechargeNetworks as networks} from './mobile-pack-catalog.js';
 import {notifyWalletUsers} from './wallet-push.js';
+const channelsSql="SELECT id,provider,destination,account_type FROM gp_wallet_channel_entries WHERE enabled=1 AND account_type IN ('personal','agent') AND destination<>'' ORDER BY CASE provider WHEN 'bkash' THEN 1 WHEN 'nagad' THEN 2 WHEN 'rocket' THEN 3 WHEN 'upay' THEN 4 ELSE 5 END, destination";
 const channels="SELECT id,provider,destination,account_type FROM gp_wallet_channel_entries WHERE enabled=1 AND account_type IN ('personal','agent') AND destination<>''";
 const validRef=value=>typeof value==='string'&&/^[A-Z0-9]{5,40}$/.test(value);
 const validOrder=value=>typeof value==='string'&&/^[a-f0-9-]{36}$/.test(value);
@@ -27,12 +28,13 @@ export async function mobilePackCustomer({b,db,sql,uid,now,reply,limited}){
  if(await limited('mobile-pack:'+uid,60,60000))return reply(429);
  await ensureSchema(db);
  if(b.action==='wallet-mobile-packs'){
-  const [packs,orders]=await Promise.all([
+  const [packs,orders,gateways]=await Promise.all([
    sql('SELECT c.'+catalogCols.split(',').join(',c.')+' FROM gp_mobile_pack_catalog c JOIN gp_mobile_pack_config p ON p.pack=c.id JOIN ('+channels+') ch ON p.channel=ch.id WHERE c.deleted=0 AND c.enabled=1 ORDER BY c.sort,c.id').all(),
-   sql('SELECT id,pack,network,phone,amount,provider,destination,account_type,submitted,status,created,trx FROM gp_mobile_pack_orders WHERE uid=? ORDER BY created DESC LIMIT 30',uid).all()
+   sql('SELECT id,pack,network,phone,amount,provider,destination,account_type,submitted,status,created,trx FROM gp_mobile_pack_orders WHERE uid=? ORDER BY created DESC LIMIT 30',uid).all(),
+   sql(channelsSql).all()
   ]);
   const list=packs.results;
-  return reply(200,{available:list.map(row=>row.id),packs:list,orders:orders.results});
+  return reply(200,{available:list.map(row=>row.id),packs:list,orders:orders.results,channels:gateways.results});
  }
  if(b.action==='wallet-mobile-pack-checkout'){
   if(!validPackId(b.pack)||!networks.includes(b.network)||typeof b.phone!=='string'||!/^01[3-9][0-9]{8}$/.test(b.phone))return reply(400);
@@ -44,14 +46,25 @@ export async function mobilePackCustomer({b,db,sql,uid,now,reply,limited}){
   // admin has not changed it; refresh the amount from the live catalogue.
   if(!order)await sql("UPDATE gp_mobile_pack_orders SET amount=? WHERE uid=? AND pack=? AND network=? AND phone=? AND status='checkout'",pack.price*100,uid,pack.id,b.network,b.phone).run();
   const existing=order||await sql("SELECT * FROM gp_mobile_pack_orders WHERE uid=? AND pack=? AND network=? AND phone=? AND status='checkout'",uid,pack.id,b.network,b.phone).first();
-  return existing?reply(200,{order:existing}):reply(409,{code:'pack_unavailable'});
+  if(!existing)return reply(409,{code:'pack_unavailable'});
+  const gateways=await sql(channelsSql).all();
+  return reply(200,{order:existing,channels:gateways.results});
  }
  if(!validOrder(b.id)||typeof b.trx!=='string')return reply(400);
  const trx=b.trx.trim().toUpperCase();
  if(!validRef(trx))return reply(400,{code:'invalid_trx'});
  try{
-  const order=await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,status='pending' WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted",trx,now,b.id,uid).first();
-  const result=order||await sql('SELECT id,status,submitted FROM gp_mobile_pack_orders WHERE id=? AND uid=? AND trx=?',b.id,uid,trx).first();
+  // The customer may pay through any currently enabled admin gateway.
+  let chosen=null;
+  if(b.channel!==undefined&&b.channel!==null&&b.channel!==''){
+   if(typeof b.channel!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(b.channel))return reply(400,{code:'invalid_channel'});
+   chosen=await sql('SELECT provider,destination,account_type FROM ('+channelsSql+') WHERE id=?',b.channel).first();
+   if(!chosen)return reply(409,{code:'channel_unavailable'});
+  }
+  const order=chosen
+   ?await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,status='pending',provider=?,destination=?,account_type=? WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted,provider,destination,account_type",trx,now,chosen.provider,chosen.destination,chosen.account_type,b.id,uid).first()
+   :await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,status='pending' WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted,provider,destination,account_type",trx,now,b.id,uid).first();
+  const result=order||await sql('SELECT id,status,submitted,provider,destination,account_type FROM gp_mobile_pack_orders WHERE id=? AND uid=? AND trx=?',b.id,uid,trx).first();
   return result?reply(200,{order:result}):reply(409);
  }catch(e){
   if(/mobile_pack_payment_used|UNIQUE constraint/.test(String(e)))return reply(409,{code:'payment_used'});

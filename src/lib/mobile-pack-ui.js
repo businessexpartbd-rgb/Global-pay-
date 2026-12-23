@@ -13,7 +13,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
  const prefixes={gp:['017','013'],robi:['018'],airtel:['016'],banglalink:['019','014'],teletalk:['015']};
  const labels={checkout:t('পেমেন্ট বাকি','Payment pending'),pending:t('পেন্ডিং','Pending'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('কনফার্মড','Confirmed'),rejected:t('বাতিল','Rejected')};
  const providers={bkash:'bKash',nagad:t('নগদ','Nagad'),rocket:t('রকেট','Rocket'),upay:t('উপায়','Upay')};
- let packs=[],orders=[],order=null,busy=false,timer,mismatchOk='';
+ let packs=[],orders=[],gateways=[],selectedChannel='',order=null,busy=false,timer,mismatchOk='';
 
  const packOf=id=>packs.find(p=>p.id===id)||mobilePacks.find(p=>p.id===id);
  const packName=(id,row)=>{
@@ -52,6 +52,55 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   if(!visible.length)status.textContent=t('কেনার জন্য প্যাক এখনো চালু হয়নি।','Packs are currently unavailable for purchase.');
  }
 
+ // Waiting countdown: 5 minutes from the server submit timestamp (epoch ms, UTC-safe).
+ const WAIT_MS=5*60*1000;
+ let countdownTimer=null;
+ const isEnglish=()=>document.documentElement.lang==='en';
+ function toEpochMs(v){
+  if(v===null||v===undefined||v==='')return NaN;
+  if(typeof v==='number'||/^\d+$/.test(String(v))){const n=Number(v);return n<1e11?n*1000:n;}
+  let str=String(v).trim().replace(' ','T');
+  if(!/(Z|[+-]\d{2}:?\d{2})$/i.test(str))str+='Z';
+  return Date.parse(str);
+ }
+ function orderStartMs(row){const sub=toEpochMs(row?.submitted);return Number.isFinite(sub)?sub:toEpochMs(row?.created);}
+ function waitRemaining(row,now=Date.now()){const start=orderStartMs(row);return Number.isFinite(start)?WAIT_MS-(now-start):-1;}
+ function clockText(ms){
+  const total=Math.max(0,Math.ceil(ms/1000)),mm=String(Math.floor(total/60)).padStart(2,'0'),ss=String(total%60).padStart(2,'0');
+  const txt=mm+':'+ss;
+  return isEnglish()?txt:txt.replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+ }
+ function statusText(row,now=Date.now()){
+  if(row.status==='pending'&&waitRemaining(row,now)>0)return t('অপেক্ষমাণ','Waiting')+' · '+clockText(waitRemaining(row,now));
+  return labels[row.status]||row.status;
+ }
+ function countdownActive(){
+  const now=Date.now();
+  const live=row=>row&&row.status==='pending'&&waitRemaining(row,now)>0;
+  return (dialog.open&&orders.some(live))||(pay?.open&&live(order));
+ }
+ function stopCountdown(){if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null;}}
+ function tickCountdown(){
+  if(!countdownActive()){stopCountdown();}
+  const now=Date.now();
+  document.querySelectorAll('[data-order-status]').forEach(el=>{
+   const row=orders.find(o=>o.id===el.dataset.orderStatus)||(order&&order.id===el.dataset.orderStatus?order:null);
+   if(row)el.textContent=statusText(row,now);
+  });
+  document.querySelectorAll('[data-order-wait-note]').forEach(el=>{
+   const row=order&&order.id===el.dataset.orderWaitNote?order:orders.find(o=>o.id===el.dataset.orderWaitNote);
+   if(!row)return;
+   const rem=waitRemaining(row,now);
+   el.textContent=row.status==='pending'&&rem>0?t('৫ মিনিটের মধ্যে প্রসেস হচ্ছে · ','Processing · ')+clockText(rem)+t(' বাকি',' left'):'';
+   el.hidden=!el.textContent;
+  });
+ }
+ function syncCountdown(){
+  if(countdownActive()){if(!countdownTimer)countdownTimer=setInterval(tickCountdown,1000);}
+  else stopCountdown();
+  tickCountdown();
+ }
+
  function renderOrders(){
   history.replaceChildren();
   ordersBox.hidden=!orders.length;
@@ -61,16 +110,19 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
    const left=make('span');
    left.append(make('span',packName(row.pack,row)+' · '+row.phone));
    if(Number.isFinite(row.created)){left.append(document.createElement('br'),make('small',new Date(row.created).toLocaleString(document.documentElement.lang==='en'?'en-BD':'bn-BD')));}
-   line.append(left,make('b',row.status==='checkout'?t('পেমেন্ট দিন','Pay now'):labels[row.status]||row.status));
+   const badge=make('b',row.status==='checkout'?t('পেমেন্ট দিন','Pay now'):statusText(row));if(row.status!=='checkout')badge.dataset.orderStatus=row.id;
+   line.append(left,badge);
    if(row.status==='checkout'){line.type='button';line.onclick=()=>openPayment(row);}
    history.append(line);
   }
+  syncCountdown();
  }
 
  async function refresh(){
   const data=await api('wallet-mobile-packs');
   packs=Array.isArray(data.packs)?data.packs:(data.available||[]).map(id=>mobilePacks.find(p=>p.id===id)).filter(Boolean);
   orders=Array.isArray(data.orders)?data.orders:[];
+  if(Array.isArray(data.channels))gateways=data.channels;
   if(dialog.open){renderPacks();renderOrders();}
   if(order&&pay?.open){
    const latest=orders.find(row=>row.id===order.id);
@@ -107,23 +159,51 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   }else box.append(make('span'));
  }
 
+ function gatewayChoices(row){
+  const list=gateways.filter(g=>g&&g.id&&g.destination);
+  if(list.length)return list;
+  return [{id:'',provider:row.provider,destination:row.destination,account_type:row.account_type}];
+ }
  function fillGateway(row){
   const box=$('recharge-pack-gateway');box.replaceChildren();
-  const method=row.account_type==='agent'?t('ক্যাশ আউট','Cash Out'):t('সেন্ড মানি','Send Money');
-  const line=make('div',undefined,'recharge-pack-gateway-row');
-  const logo=icons[row.provider];
-  line.append(logo?img(logo):make('span'));
-  const info=make('div');
-  info.append(make('small',(providers[row.provider]||row.provider)+' · '+method),make('div',row.destination,'recharge-pack-gateway-number'));
-  const copy=make('button',t('কপি','Copy'));copy.type='button';
-  copy.onclick=async()=>{try{await navigator.clipboard.writeText(row.destination);copy.textContent=t('কপি হয়েছে','Copied');setTimeout(()=>{copy.textContent=t('কপি','Copy');},1500);}catch{copy.textContent=t('কপি করা যায়নি','Copy failed');}};
-  line.append(info,copy);
-  box.append(line,make('p',t('উপরের অ্যাডমিন নম্বরে ','Send exactly ')+money(row.amount)+t(' পাঠান (','  to the admin number above (')+method+t(')। তারপর নিচে ট্রানজ্যাকশন আইডি দিন।','), then enter the transaction ID below.')));
-  $('recharge-pack-payment').textContent=packName(row.pack)+' · '+row.phone+' · '+money(row.amount)+' · '+(providers[row.provider]||row.provider)+' · '+method+' · '+row.destination;
+  const choices=gatewayChoices(row);
+  let chosen=choices.find(g=>g.id&&g.id===selectedChannel)||choices.find(g=>g.provider===row.provider&&g.destination===row.destination)||choices[0];
+  selectedChannel=chosen.id||'';
+  const methodOf=g=>g.account_type==='agent'?t('ক্যাশ আউট','Cash Out'):t('সেন্ড মানি','Send Money');
+  box.append(make('p',choices.length>1?t('যেকোনো একটি পেমেন্ট মাধ্যম বেছে নিন','Choose any payment method'):t('পেমেন্ট মাধ্যম','Payment method'),'recharge-pack-gateway-title'));
+  const grid=make('div',undefined,'recharge-pack-gateway-choices');
+  grid.setAttribute('role','radiogroup');
+  const detail=make('div',undefined,'recharge-pack-gateway-detail');
+  const paint=()=>{
+   [...grid.children].forEach(ch=>ch.setAttribute('aria-checked',String(ch.dataset.channel===(chosen.id||chosen.destination))));
+   detail.replaceChildren();
+   const line=make('div',undefined,'recharge-pack-gateway-row');
+   const logo=icons[chosen.provider];
+   line.append(logo?img(logo):make('span'));
+   const info=make('div');
+   info.append(make('small',(providers[chosen.provider]||chosen.provider)+' · '+methodOf(chosen)),make('div',chosen.destination,'recharge-pack-gateway-number'));
+   const copy=make('button',t('কপি','Copy'));copy.type='button';
+   const number=chosen.destination;
+   copy.onclick=async()=>{try{await navigator.clipboard.writeText(number);copy.textContent=t('কপি হয়েছে','Copied');setTimeout(()=>{copy.textContent=t('কপি','Copy');},1500);}catch{copy.textContent=t('কপি করা যায়নি','Copy failed');}};
+   line.append(info,copy);
+   detail.append(line,make('p',t('উপরের অ্যাডমিন নম্বরে ','Send exactly ')+money(row.amount)+t(' পাঠান (','  to the admin number above (')+methodOf(chosen)+t(')। তারপর নিচে ট্রানজ্যাকশন আইডি দিন।','), then enter the transaction ID below.')));
+   $('recharge-pack-payment').textContent=packName(row.pack)+' · '+row.phone+' · '+money(row.amount)+' · '+(providers[chosen.provider]||chosen.provider)+' · '+methodOf(chosen)+' · '+chosen.destination;
+  };
+  for(const g of choices){
+   const chip=make('button',undefined,'recharge-pack-gateway-choice');chip.type='button';chip.setAttribute('role','radio');
+   chip.dataset.channel=g.id||g.destination;
+   if(icons[g.provider])chip.append(img(icons[g.provider]));
+   const txt=make('span');txt.append(make('strong',providers[g.provider]||g.provider),make('small',methodOf(g)));
+   chip.append(txt);
+   chip.onclick=()=>{chosen=g;selectedChannel=g.id||'';paint();};
+   grid.append(chip);
+  }
+  box.append(grid,detail);
+  paint();
  }
 
  function showPayment(row){
-  order=row;
+  order=row;selectedChannel='';
   fillSummary(row,true);
   fillGateway(row);
   checkout.hidden=false;
@@ -137,10 +217,12 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   order=row;
   checkout.hidden=true;
   const done=$('recharge-pack-pay-done');done.hidden=false;done.replaceChildren();
-  done.append(make('strong',labels[row.status]||row.status));
+  const st=make('strong',statusText(row));st.dataset.orderStatus=row.id;done.append(st);
+  const note=make('span','','recharge-pack-wait-note');note.dataset.orderWaitNote=row.id;done.append(note);
   done.append(make('span',packName(row.pack)+' · '+row.phone));
   if(row.trx)done.append(make('span','TrxID: '+row.trx));
   done.append(make('small',t('অর্ডার আইডি: ','Order ID: ')+String(row.id).slice(0,8).toUpperCase()));
+  syncCountdown();
   if(['pending','processing'].includes(row.status))done.append(make('span',t('অ্যাডমিন পেমেন্ট যাচাই করে প্যাক চালু করবেন।','The admin will verify the payment and activate the pack.')));
  }
 
@@ -154,6 +236,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   busy=true;
   try{
    const data=await api('wallet-mobile-pack-checkout',{pack:p.id,network:v.network,phone:v.phone});
+   if(Array.isArray(data.channels))gateways=data.channels;
    if(dialog.open){openPayment(data.order);void refresh().catch(()=>{});}
   }catch(e){
    status.textContent=e?.code==='pack_unavailable'?t('এই প্যাকটি এখন কেনা যাচ্ছে না।','This pack is not available right now.'):t('পেমেন্টের তথ্য পাওয়া যায়নি।','Payment details are unavailable.');
@@ -169,9 +252,10 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   void refresh().catch(()=>{status.textContent=t('অফার লোড হয়নি।','Could not load offers.');});
  };
  $('recharge-offers-close').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{if(!pay?.open)clearInterval(timer);});
+ dialog.addEventListener('close',()=>{if(!pay?.open)clearInterval(timer);syncCountdown();});
+ window.addEventListener('pagehide',stopCountdown);
  $('recharge-pack-pay-close').onclick=closePay;
- pay?.addEventListener('close',()=>{clearInterval(timer);if(dialog.open)void refresh().catch(()=>{});});
+ pay?.addEventListener('close',()=>{clearInterval(timer);syncCountdown();if(dialog.open)void refresh().catch(()=>{});});
 
  $('recharge-pack-submit').onclick=async event=>{
   if(busy||!order)return;
@@ -180,7 +264,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   const button=event.currentTarget,id=order.id;
   busy=true;button.disabled=true;payStatus.textContent='';
   try{
-   const data=await api('wallet-mobile-pack-submit',{id,trx});
+   const data=await api('wallet-mobile-pack-submit',selectedChannel?{id,trx,channel:selectedChannel}:{id,trx});
    if(order?.id===id){order={...order,...data.order,trx:trx.toUpperCase()};showDone(order);void refresh().catch(()=>{});}
   }catch(error){payStatus.textContent=error.code==='payment_used'?t('এই ট্রানজ্যাকশন আইডি আগে জমা হয়েছে।','This transaction ID has already been submitted.'):t('পেমেন্ট জমা হয়নি। আবার চেষ্টা করুন।','Payment could not be submitted. Try again.');}
   finally{busy=false;button.disabled=false;}
@@ -189,7 +273,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
  // ===== Mobile Recharge animated offer slider (admin-controlled pack catalogue) =====
  const slider=$('recharge-offer-slider'), viewport=$('recharge-offer-viewport'), track=$('recharge-offer-track'), dots=$('recharge-offer-dots');
  const rechargeView=$('recharge-view');
- const SLIDE_MS=2000;
+ const SLIDE_MS=3000;
  const bnDigits=v=>document.documentElement.lang==='en'?String(v):String(v).replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
  const motifs=[
   // rocket + speed lines
@@ -217,7 +301,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   ['🔥','হট ডিল','Hot deal'],['🎁','বোনাস অফার','Bonus offer'],['⚡','সুপার স্পিড','Super speed'],['🚀','আনলিমিটেড বুস্ট','Unlimited boost'],['💎','মেগা প্যাক','Mega pack'],
   ['📶','ডাটা ধামাকা','Data blast'],['🌟','বেস্ট ভ্যালু','Best value'],['🎯','স্পেশাল প্যাক','Special pack'],['👑','প্রিমিয়াম প্যাক','Premium pack'],['✨','এক্সক্লুসিভ','Exclusive'],
  ];
- let slideIndex=0,slideCount=0,slideTimer=null,slidePaused=false,slideStartX=null,slideMoved=false,slideLoading=false;
+ let slideCount=0,slideTimer=null,slidePaused=false,slideStartX=null,slideMoved=false,slideLoading=false;
 
  function slideArt(i){
   const flip=i%3===1;
@@ -230,53 +314,109 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   if(p.title)return p.title;
   return (p.gb?bnDigits(p.gb)+t(' জিবি',' GB'):t('আনলিমিটেড','Unlimited'))+' · '+bnDigits(p.days)+t(' দিন',' days');
  }
+ // Seamless one-direction loop: track = [cloneLast, ...real slides, cloneFirst] when n>1.
+ let trackPos=0,wrapTimer=null,looping=false;
+ function buildSlide(p,i,clone){
+  const slide=make('button');slide.type='button';
+  slide.className='recharge-offer-slide tone-'+(i%10)+(i%3===1?' layout-flip':'');
+  slide.dataset.pack=p.id;
+  slide.setAttribute('aria-roledescription','slide');
+  slide.setAttribute('aria-label',packTitle(p)+' · '+money(p.price*100));
+  if(clone){slide.setAttribute('aria-hidden','true');slide.tabIndex=-1;slide.dataset.clone='1';}
+  slide.insertAdjacentHTML('afterbegin',slideArt(i));
+  const copy=make('span',undefined,'recharge-offer-copy');
+  const [emoji,bn,en2]=badges[i%badges.length];
+  copy.append(make('span',emoji+' '+t(bn,en2),'recharge-offer-pill'));
+  copy.append(make('strong',packTitle(p),'recharge-offer-title'));
+  copy.append(make('span',p.network?(operatorNames[p.network]||p.network):t('সব অপারেটরে','All operators'),'recharge-offer-sub'));
+  const side=make('span',undefined,'recharge-offer-side');
+  const logos=make('span',undefined,'recharge-offer-logos');
+  if(p.logo&&p.logo.startsWith('/images/'))logos.append(img(p.logo));
+  else if(p.network)logos.append(img(operatorLogo(p.network)));
+  else for(const n of rechargeNetworks)logos.append(img(operatorLogo(n)));
+  side.append(logos,make('strong',money(p.price*100),'recharge-offer-price'),make('span',t('কিনুন →','Buy →'),'recharge-offer-cta'));
+  slide.append(copy,side);
+  slide.onclick=()=>{if(slideMoved){slideMoved=false;return;}void openPackFromSlider(p.id);};
+  return slide;
+ }
  function renderSlides(items){
   if(!slider)return;
+  clearWrap();
   track.replaceChildren();dots.replaceChildren();
   slideCount=items.length;
+  looping=slideCount>1;
   slider.hidden=!slideCount;
+  slider.classList.toggle('many-dots',slideCount>10);
+  if(looping)track.append(buildSlide(items[slideCount-1],slideCount-1,true));
   items.forEach((p,i)=>{
-   const slide=make('button');slide.type='button';
-   slide.className='recharge-offer-slide tone-'+(i%10)+(i%3===1?' layout-flip':'');
-   slide.dataset.pack=p.id;
-   slide.setAttribute('aria-roledescription','slide');
-   slide.setAttribute('aria-label',packTitle(p)+' · '+money(p.price*100));
-   slide.insertAdjacentHTML('afterbegin',slideArt(i));
-   const copy=make('span',undefined,'recharge-offer-copy');
-   const [emoji,bn,en2]=badges[i%badges.length];
-   copy.append(make('span',emoji+' '+t(bn,en2),'recharge-offer-pill'));
-   copy.append(make('strong',packTitle(p),'recharge-offer-title'));
-   copy.append(make('span',p.network?(operatorNames[p.network]||p.network):t('সব অপারেটরে','All operators'),'recharge-offer-sub'));
-   const side=make('span',undefined,'recharge-offer-side');
-   const logos=make('span',undefined,'recharge-offer-logos');
-   if(p.logo&&p.logo.startsWith('/images/'))logos.append(img(p.logo));
-   else if(p.network)logos.append(img(operatorLogo(p.network)));
-   else for(const n of rechargeNetworks)logos.append(img(operatorLogo(n)));
-   side.append(logos,make('strong',money(p.price*100),'recharge-offer-price'),make('span',t('কিনুন →','Buy →'),'recharge-offer-cta'));
-   slide.append(copy,side);
-   slide.onclick=()=>{if(slideMoved){slideMoved=false;return;}void openPackFromSlider(p.id);};
-   track.append(slide);
+   track.append(buildSlide(p,i,false));
    const dot=make('button');dot.type='button';dot.setAttribute('aria-label',t('অফার ','Offer ')+(i+1));
-   dot.onclick=()=>{goSlide(i);restartSlider();};
+   dot.onclick=()=>{goToReal(i);restartSlider();};
    dots.append(dot);
   });
-  slideIndex=0;paintSlide(false);
+  if(looping)track.append(buildSlide(items[0],0,true));
+  trackPos=looping?1:0;
+  paintSlide(false);
   restartSlider();
+ }
+ function logicalIndex(){
+  if(!slideCount)return 0;
+  if(!looping)return 0;
+  if(trackPos<=0)return slideCount-1;
+  if(trackPos>=slideCount+1)return 0;
+  return trackPos-1;
  }
  function paintSlide(animate=true){
   if(!slideCount)return;
   track.style.transition=animate?'':'none';
-  track.style.transform='translateX(-'+(slideIndex*100)+'%)';
+  track.style.transform='translateX(-'+(trackPos*100)+'%)';
   if(!animate){void track.offsetWidth;track.style.transition='';}
-  [...dots.children].forEach((d,i)=>{if(i===slideIndex)d.setAttribute('aria-current','true');else d.removeAttribute('aria-current');});
+  const active=logicalIndex();
+  [...dots.children].forEach((d,i)=>{if(i===active)d.setAttribute('aria-current','true');else d.removeAttribute('aria-current');});
+  if(slideCount>10){
+   slider.dataset.counter=(active+1)+' / '+slideCount;
+   const d=dots.children[active];
+   if(d&&dots.scrollWidth>dots.clientWidth)dots.scrollTo({left:d.offsetLeft-dots.clientWidth/2+d.offsetWidth/2,behavior:'smooth'});
+  }else delete slider.dataset.counter;
  }
- function goSlide(i){if(!slideCount)return;slideIndex=((i%slideCount)+slideCount)%slideCount;paintSlide(true);}
+ function clearWrap(){if(wrapTimer){clearTimeout(wrapTimer);wrapTimer=null;}}
+ // Silent jump from a cloned edge back to the matching real slide (no visible rewind).
+ function normalizeLoop(){
+  clearWrap();
+  if(!looping)return;
+  if(trackPos>=slideCount+1){trackPos=1;paintSlide(false);}
+  else if(trackPos<=0){trackPos=slideCount;paintSlide(false);}
+ }
+ function scheduleWrapFallback(){
+  clearWrap();
+  wrapTimer=setTimeout(normalizeLoop,700);
+ }
+ function stepSlide(delta){
+  if(slideCount<2)return;
+  normalizeLoop();
+  trackPos+=delta;
+  if(trackPos>slideCount+1)trackPos=slideCount+1;
+  if(trackPos<0)trackPos=0;
+  paintSlide(true);
+  if(trackPos===slideCount+1||trackPos===0)scheduleWrapFallback();
+ }
+ function goToReal(i){
+  if(!slideCount)return;
+  normalizeLoop();
+  const real=((i%slideCount)+slideCount)%slideCount;
+  trackPos=looping?real+1:0;
+  paintSlide(true);
+ }
+ if(track)track.addEventListener('transitionend',e=>{
+  if(e.target!==track||e.propertyName!=='transform')return;
+  if(looping&&(trackPos===slideCount+1||trackPos===0))normalizeLoop();
+ });
  function sliderVisible(){return !!slider&&!slider.hidden&&slideCount>1&&!document.hidden&&rechargeView&&!rechargeView.hidden&&!dialog.open&&!pay?.open;}
  function stopSlider(){if(slideTimer){clearInterval(slideTimer);slideTimer=null;}}
  function restartSlider(){
   stopSlider();
   if(slidePaused||!sliderVisible())return;
-  slideTimer=setInterval(()=>{if(!sliderVisible()){stopSlider();return;}goSlide(slideIndex+1);},SLIDE_MS);
+  slideTimer=setInterval(()=>{if(!sliderVisible()){stopSlider();return;}stepSlide(1);},SLIDE_MS);
  }
  const pauseSlider=()=>{slidePaused=true;stopSlider();};
  const resumeSlider=()=>{slidePaused=false;restartSlider();};
@@ -286,13 +426,14 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   viewport.addEventListener('pointerdown',e=>{slideStartX=e.clientX;slideMoved=false;pauseSlider();});
   viewport.addEventListener('pointermove',e=>{if(slideStartX!==null&&Math.abs(e.clientX-slideStartX)>8)slideMoved=true;});
   const endSwipe=e=>{
-   if(slideStartX!==null){const dx=e.clientX-slideStartX;if(Math.abs(dx)>36)goSlide(slideIndex+(dx<0?1:-1));}
+   if(slideStartX!==null){const dx=e.clientX-slideStartX;if(Math.abs(dx)>36)stepSlide(dx<0?1:-1);}
    slideStartX=null;
    setTimeout(()=>{slideMoved=false;resumeSlider();},60);
   };
   viewport.addEventListener('pointerup',endSwipe);
   viewport.addEventListener('pointercancel',()=>{slideStartX=null;slideMoved=false;resumeSlider();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSlider();else restartSlider();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSlider();else if(rechargeView&&!rechargeView.hidden)void loadSlider();else restartSlider();});
+  window.addEventListener('focus',()=>{if(rechargeView&&!rechargeView.hidden&&!document.hidden)void loadSlider();});
   if(rechargeView)new MutationObserver(()=>{if(!rechargeView.hidden)void loadSlider();else stopSlider();}).observe(rechargeView,{attributes:true,attributeFilter:['hidden']});
   dialog.addEventListener('close',()=>restartSlider());
   pay?.addEventListener('close',()=>restartSlider());

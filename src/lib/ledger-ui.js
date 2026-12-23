@@ -164,7 +164,7 @@ function checkPinLockOnReturn(){
  }
 }
 async function api(action,body={}){
- const r=await fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({...body,action})});
+ const r=await fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({...body,action}),cache:'no-store'});
  const data=await r.json();
  if(r.status===423&&data.code==='pin_locked'){showPinLock(data);throw {status:423,code:'pin_locked'}}
  if(!r.ok)throw {status:r.status,code:data.code};
