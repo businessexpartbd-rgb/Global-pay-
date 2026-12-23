@@ -38,4 +38,20 @@ assert.ok(notif[0].detail.includes('ABC12345'));
 // Built output: wallet page has no official-offer links and includes the popup.
 const distWallet = readdirSync(new URL('../dist/client/', import.meta.url)).length;
 assert.ok(distWallet > 0);
+// Mobile Recharge animated offer slider.
+const rvHtml = wallet.slice(wallet.indexOf('<section id="recharge-view"'), wallet.indexOf('<dialog id="recharge-offers"'));
+const iTiles = rvHtml.indexOf('recharge-features'), iSlider = rvHtml.indexOf('id="recharge-offer-slider"'), iMine = rvHtml.indexOf("t('আমার নম্বর','My number')");
+assert.ok(iTiles > 0 && iSlider > iTiles && iMine > iSlider, 'Slider sits below the tile row and above আমার নম্বর');
+assert.ok(rvHtml.includes('id="recharge-offer-track"') && rvHtml.includes('id="recharge-offer-dots"'), 'Slider track and dots');
+const uiSrc = read('src/lib/mobile-pack-ui.js');
+assert.ok(uiSrc.includes('const SLIDE_MS=2000;') && uiSrc.includes('setInterval('), 'Auto-slide every 2000ms');
+assert.ok(uiSrc.includes("wallet-mobile-packs") && uiSrc.includes('renderSlides(packs)'), 'Slider uses admin-controlled pack catalogue');
+assert.ok(uiSrc.includes('recharge-offer-art') && uiSrc.includes('<svg class="recharge-offer-art"'), 'Inline SVG artwork');
+assert.equal((uiSrc.match(/^  '<(path|rect|circle)/gm) || []).length >= 10, true, 'Distinct SVG motifs');
+for (const e of ['🔥', '🎁', '⚡', '🚀', '💎', '📶', '🌟', '🎯', '👑']) assert.ok(uiSrc.includes(e), 'emoji ' + e);
+assert.ok(uiSrc.includes('pointerdown') && uiSrc.includes('pointerup') && uiSrc.includes('visibilitychange') && uiSrc.includes('MutationObserver'), 'Swipe + pause/resume');
+assert.ok(uiSrc.includes('clearInterval(slideTimer)'), 'Single timer, cleared before restart');
+assert.ok(uiSrc.includes('openPackFromSlider') && uiSrc.includes('startCheckout(target)') && uiSrc.includes('is-targeted'), 'Tap slide goes to Buy flow / highlights pack');
+for (let i = 0; i <= 9; i++) assert.ok(wallet.includes('.recharge-offer-slide.tone-' + i + ' '), 'tone ' + i);
+assert.ok(wallet.includes('#fde047') && wallet.includes('prefers-reduced-motion: reduce) { .recharge-offer-track'), 'Yellow accents and reduced-motion fallback');
 console.log('My Offers cleanup, operator logos, payment popup markup, admin catalogue migration & admin alert trigger passed');

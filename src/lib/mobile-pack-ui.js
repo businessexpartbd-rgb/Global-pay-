@@ -185,4 +185,167 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   }catch(error){payStatus.textContent=error.code==='payment_used'?t('এই ট্রানজ্যাকশন আইডি আগে জমা হয়েছে।','This transaction ID has already been submitted.'):t('পেমেন্ট জমা হয়নি। আবার চেষ্টা করুন।','Payment could not be submitted. Try again.');}
   finally{busy=false;button.disabled=false;}
  };
+
+ // ===== Mobile Recharge animated offer slider (admin-controlled pack catalogue) =====
+ const slider=$('recharge-offer-slider'), viewport=$('recharge-offer-viewport'), track=$('recharge-offer-track'), dots=$('recharge-offer-dots');
+ const rechargeView=$('recharge-view');
+ const SLIDE_MS=2000;
+ const bnDigits=v=>document.documentElement.lang==='en'?String(v):String(v).replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+ const motifs=[
+  // rocket + speed lines
+  '<path d="M262 34c14 4 26 16 30 30l-30 30-18-6-6-18z" fill="#fff" opacity=".22"/><circle cx="272" cy="58" r="6" fill="#fde047" opacity=".8"/><path d="M236 92l-18 18M228 78l-26 8M250 100l-8 26" stroke="#fde047" stroke-width="3" stroke-linecap="round" opacity=".7"/>',
+  // gift + confetti
+  '<rect x="236" y="56" width="62" height="46" rx="6" fill="#fff" opacity=".2"/><rect x="230" y="44" width="74" height="14" rx="4" fill="#fde047" opacity=".55"/><path d="M267 44v58" stroke="#fff" stroke-width="5" opacity=".45"/><circle cx="222" cy="34" r="3" fill="#fde047"/><circle cx="300" cy="30" r="3.5" fill="#fff" opacity=".8"/><circle cx="214" cy="100" r="3" fill="#fff" opacity=".7"/>',
+  // signal waves / globe
+  '<circle cx="286" cy="104" r="8" fill="#fde047" opacity=".85"/><path d="M262 104a24 24 0 0 1 24-24M244 104a42 42 0 0 1 42-42M226 104a60 60 0 0 1 60-60" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".35"/>',
+  // diamond
+  '<path d="M246 44h44l16 18-38 44-38-44z" fill="#fff" opacity=".2"/><path d="M246 44l22 62 22-62M230 62h76" fill="none" stroke="#fde047" stroke-width="2.5" opacity=".7"/>',
+  // lightning
+  '<path d="M276 22l-34 52h24l-12 40 40-58h-26z" fill="#fde047" opacity=".55"/><path d="M214 40l-10 16M310 96l10-14" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>',
+  // flame burst
+  '<path d="M270 24c6 18 26 24 22 48-2 18-16 30-30 30s-26-12-24-28c1-10 8-14 10-24 6 6 8 10 8 10s4-20 14-36z" fill="#fde047" opacity=".38"/><circle cx="222" cy="40" r="3" fill="#fff" opacity=".7"/><circle cx="306" cy="100" r="3" fill="#fff" opacity=".7"/>',
+  // star + shield
+  '<path d="M268 26l26 10v26c0 20-12 34-26 42-14-8-26-22-26-42V36z" fill="#fff" opacity=".18"/><path d="M268 44l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#fde047" opacity=".75"/>',
+  // orbit rings
+  '<circle cx="270" cy="66" r="18" fill="#fde047" opacity=".45"/><ellipse cx="270" cy="66" rx="44" ry="16" fill="none" stroke="#fff" stroke-width="3" opacity=".4" transform="rotate(-24 270 66)"/><ellipse cx="270" cy="66" rx="44" ry="16" fill="none" stroke="#fff" stroke-width="2" opacity=".25" transform="rotate(30 270 66)"/>',
+  // sparkles + ribbon
+  '<path d="M222 100c30-40 60 10 92-34" fill="none" stroke="#fde047" stroke-width="5" stroke-linecap="round" opacity=".45"/><path d="M250 30l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#fff" opacity=".75"/><path d="M296 84l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff" opacity=".6"/>',
+  // crown
+  '<path d="M234 92l-8-44 22 18 18-30 18 30 22-18-8 44z" fill="#fde047" opacity=".45"/><rect x="234" y="94" width="64" height="8" rx="3" fill="#fff" opacity=".4"/>',
+ ];
+ const badges=[
+  ['🔥','হট ডিল','Hot deal'],['🎁','বোনাস অফার','Bonus offer'],['⚡','সুপার স্পিড','Super speed'],['🚀','আনলিমিটেড বুস্ট','Unlimited boost'],['💎','মেগা প্যাক','Mega pack'],
+  ['📶','ডাটা ধামাকা','Data blast'],['🌟','বেস্ট ভ্যালু','Best value'],['🎯','স্পেশাল প্যাক','Special pack'],['👑','প্রিমিয়াম প্যাক','Premium pack'],['✨','এক্সক্লুসিভ','Exclusive'],
+ ];
+ let slideIndex=0,slideCount=0,slideTimer=null,slidePaused=false,slideStartX=null,slideMoved=false,slideLoading=false;
+
+ function slideArt(i){
+  const flip=i%3===1;
+  const wave=flip
+   ? '<path d="M0 0h120c-30 40-10 80-60 132H0z" fill="#fff" opacity=".08"/><circle cx="40" cy="118" r="46" fill="#fde047" opacity=".10"/>'
+   : '<path d="M0 104c70-26 150 22 330-18v46H0z" fill="#fff" opacity=".10"/><circle cx="300" cy="10" r="54" fill="#fff" opacity=".07"/>';
+  return '<svg class="recharge-offer-art" viewBox="0 0 330 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'+wave+(flip?'<g transform="translate(-200 0)">':'')+motifs[i%motifs.length]+(flip?'</g>':'')+'</svg>';
+ }
+ function packTitle(p){
+  if(p.title)return p.title;
+  return (p.gb?bnDigits(p.gb)+t(' জিবি',' GB'):t('আনলিমিটেড','Unlimited'))+' · '+bnDigits(p.days)+t(' দিন',' days');
+ }
+ function renderSlides(items){
+  if(!slider)return;
+  track.replaceChildren();dots.replaceChildren();
+  slideCount=items.length;
+  slider.hidden=!slideCount;
+  items.forEach((p,i)=>{
+   const slide=make('button');slide.type='button';
+   slide.className='recharge-offer-slide tone-'+(i%10)+(i%3===1?' layout-flip':'');
+   slide.dataset.pack=p.id;
+   slide.setAttribute('aria-roledescription','slide');
+   slide.setAttribute('aria-label',packTitle(p)+' · '+money(p.price*100));
+   slide.insertAdjacentHTML('afterbegin',slideArt(i));
+   const copy=make('span',undefined,'recharge-offer-copy');
+   const [emoji,bn,en2]=badges[i%badges.length];
+   copy.append(make('span',emoji+' '+t(bn,en2),'recharge-offer-pill'));
+   copy.append(make('strong',packTitle(p),'recharge-offer-title'));
+   copy.append(make('span',p.network?(operatorNames[p.network]||p.network):t('সব অপারেটরে','All operators'),'recharge-offer-sub'));
+   const side=make('span',undefined,'recharge-offer-side');
+   const logos=make('span',undefined,'recharge-offer-logos');
+   if(p.logo&&p.logo.startsWith('/images/'))logos.append(img(p.logo));
+   else if(p.network)logos.append(img(operatorLogo(p.network)));
+   else for(const n of rechargeNetworks)logos.append(img(operatorLogo(n)));
+   side.append(logos,make('strong',money(p.price*100),'recharge-offer-price'),make('span',t('কিনুন →','Buy →'),'recharge-offer-cta'));
+   slide.append(copy,side);
+   slide.onclick=()=>{if(slideMoved){slideMoved=false;return;}void openPackFromSlider(p.id);};
+   track.append(slide);
+   const dot=make('button');dot.type='button';dot.setAttribute('aria-label',t('অফার ','Offer ')+(i+1));
+   dot.onclick=()=>{goSlide(i);restartSlider();};
+   dots.append(dot);
+  });
+  slideIndex=0;paintSlide(false);
+  restartSlider();
+ }
+ function paintSlide(animate=true){
+  if(!slideCount)return;
+  track.style.transition=animate?'':'none';
+  track.style.transform='translateX(-'+(slideIndex*100)+'%)';
+  if(!animate){void track.offsetWidth;track.style.transition='';}
+  [...dots.children].forEach((d,i)=>{if(i===slideIndex)d.setAttribute('aria-current','true');else d.removeAttribute('aria-current');});
+ }
+ function goSlide(i){if(!slideCount)return;slideIndex=((i%slideCount)+slideCount)%slideCount;paintSlide(true);}
+ function sliderVisible(){return !!slider&&!slider.hidden&&slideCount>1&&!document.hidden&&rechargeView&&!rechargeView.hidden&&!dialog.open&&!pay?.open;}
+ function stopSlider(){if(slideTimer){clearInterval(slideTimer);slideTimer=null;}}
+ function restartSlider(){
+  stopSlider();
+  if(slidePaused||!sliderVisible())return;
+  slideTimer=setInterval(()=>{if(!sliderVisible()){stopSlider();return;}goSlide(slideIndex+1);},SLIDE_MS);
+ }
+ const pauseSlider=()=>{slidePaused=true;stopSlider();};
+ const resumeSlider=()=>{slidePaused=false;restartSlider();};
+ if(slider){
+  viewport.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')pauseSlider();});
+  viewport.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')resumeSlider();});
+  viewport.addEventListener('pointerdown',e=>{slideStartX=e.clientX;slideMoved=false;pauseSlider();});
+  viewport.addEventListener('pointermove',e=>{if(slideStartX!==null&&Math.abs(e.clientX-slideStartX)>8)slideMoved=true;});
+  const endSwipe=e=>{
+   if(slideStartX!==null){const dx=e.clientX-slideStartX;if(Math.abs(dx)>36)goSlide(slideIndex+(dx<0?1:-1));}
+   slideStartX=null;
+   setTimeout(()=>{slideMoved=false;resumeSlider();},60);
+  };
+  viewport.addEventListener('pointerup',endSwipe);
+  viewport.addEventListener('pointercancel',()=>{slideStartX=null;slideMoved=false;resumeSlider();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSlider();else restartSlider();});
+  if(rechargeView)new MutationObserver(()=>{if(!rechargeView.hidden)void loadSlider();else stopSlider();}).observe(rechargeView,{attributes:true,attributeFilter:['hidden']});
+  dialog.addEventListener('close',()=>restartSlider());
+  pay?.addEventListener('close',()=>restartSlider());
+  window.addEventListener('pagehide',stopSlider);
+  window.addEventListener('pageshow',()=>void loadSlider());
+ }
+ async function loadSlider(){
+  if(!slider||slideLoading)return;
+  slideLoading=true;
+  try{await refresh();renderSlides(packs);}
+  catch{slider.hidden=true;stopSlider();}
+  finally{slideLoading=false;}
+ }
+
+ function operatorForPhone(phone){
+  const pre=phone.slice(0,3);
+  return Object.keys(prefixes).find(k=>prefixes[k].includes(pre))||'';
+ }
+ function openOffersDialog(){
+  order=null;status.textContent='';mismatchOk='';ordersBox.open=false;
+  if(!dialog.open)dialog.showModal();
+ }
+ async function openPackFromSlider(packId){
+  stopSlider();
+  const pack=packs.find(p=>p.id===packId);
+  const typed=normalizeNumber($('recharge-query').value);
+  openOffersDialog();
+  networkSelect.value='';
+  phoneInput.value=/^01[3-9][0-9]{8}$/.test(typed)?typed:normalizeNumber($('recharge-query').value);
+  if(pack?.network)networkSelect.value=pack.network;
+  else if(/^01[3-9][0-9]{8}$/.test(phoneInput.value))networkSelect.value=operatorForPhone(phoneInput.value);
+  paintChips();
+  try{await refresh();}catch{status.textContent=t('অফার লোড হয়নি।','Could not load offers.');}
+  renderPacks();renderOrders();
+  const target=packs.find(p=>p.id===packId);
+  const card=list.querySelector('[data-pack-card="'+CSS.escape(packId)+'"]');
+  const ready=target&&networkSelect.value&&/^01[3-9][0-9]{8}$/.test(normalizeNumber(phoneInput.value));
+  if(ready){
+   // Operator + valid number already known: go straight to the Buy payment popup.
+   const expected=prefixes[networkSelect.value]||[];
+   const phone=normalizeNumber(phoneInput.value);
+   if(expected.length&&!expected.includes(phone.slice(0,3)))mismatchOk=networkSelect.value+'|'+phone;
+   await startCheckout(target);
+   if(pay?.open)return;
+  }
+  if(card){
+   card.scrollIntoView({block:'center',behavior:'smooth'});
+   card.classList.remove('is-targeted');void card.offsetWidth;card.classList.add('is-targeted');
+   setTimeout(()=>card.classList.remove('is-targeted'),2200);
+  }
+  if(!networkSelect.value)chips[0]?.focus({preventScroll:true});
+  else if(!/^01[3-9][0-9]{8}$/.test(normalizeNumber(phoneInput.value)))phoneInput.focus({preventScroll:true});
+  else card?.querySelector('[data-recharge-pack]')?.focus({preventScroll:true});
+ }
+ void loadSlider();
 }
