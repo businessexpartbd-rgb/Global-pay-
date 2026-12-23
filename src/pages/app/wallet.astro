@@ -10,7 +10,7 @@ import WalletArt from "../../components/WalletArt.astro";
 import PasswordField from "../../components/WalletPasswordField.astro";
 import WalletPinBoxes from "../../components/WalletPinBoxes.astro";
 import BrandLogo from "../../components/BrandLogo.astro";
-import TransactionKeypad from "../../components/TransactionKeypad.astro";
+import TxPinModal from "../../components/TxPinModal.astro";
 import "../../styles/transaction-pin.css";
 import {mobilePacks as rechargePacks,rechargeNetworks} from "../../lib/mobile-pack-catalog.js";
 const en=Astro.url.searchParams.get('lang')==='en'
@@ -145,14 +145,14 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <p id="international-quote" aria-live="polite"></p>
 <label>{t('ব্যাংক ট্রান্সফার রেফারেন্স (ঐচ্ছিক)','Bank transfer reference (optional)')}<input name="reference" maxlength="100" autocomplete="off" placeholder={t('থাকলে দিন, না দিলেও চলবে','Optional transfer ref')}/></label>
 <p class="anti-fake-notice">{t('অ্যাডমিন প্যানেলে প্রকৃত ব্যাংক অর্থপ্রাপ্তি যাচাই ও অনুমোদন সম্পন্ন হলেই ব্যালেন্সে টাকা যোগ হবে — ভুয়া তথ্য গ্রহণযোগ্য নয়।','Balance is credited ONLY after Admin verifies real bank funds — fake submissions are rejected.')}</p>
-<WalletPinBoxes id="intl-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন (বিকাশ স্টাইল)','6-digit PIN to confirm (bKash style)')} name="pin" en={en} biometricButtonId="intl-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/>
+<div class="gp-tx-pin-inline" hidden><WalletPinBoxes id="intl-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন (বিকাশ স্টাইল)','6-digit PIN to confirm (bKash style)')} name="pin" en={en} biometricButtonId="intl-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/></div>
 <div class="wallet-captcha tx-captcha" data-captcha-action="wallet-bank-submit"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
 <button type="submit" class="auth-primary">{t('ট্রান্সফার যাচাইয়ের অনুরোধ','Submit transfer for verification')}</button>
 </form>
 </div>
 <p id="international-transfer-status" role="status"></p>
 <h3>{t('আন্তর্জাতিক ট্রান্সফারের ইতিহাস','International transfer history')}</h3><div id="international-transfer-history"></div>
-<button type="button" class="gp-tc-inline-btn" data-open-terms>{t('বেটা মোড ও শর্তাবলি: ব্যাংক ট্রান্সফার অ্যাডমিন অনুমোদনের পর যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: Bank transfers require Admin approval. Tap for full Terms & Conditions ↗')}</button>
+<button type="button" class="gp-tc-inline-btn" data-open-terms>{t('বেটা মোড ও শর্তাবলি: ব্যাংক ট্রান্সফার যাচাইয়ের পর যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: bank transfers are added after verification. Tap for full Terms & Conditions ↗')}</button>
 <button id="international-close" type="button">{t('বন্ধ করুন','Close')}</button>
 </section>
 <section id="bill-pay-section" hidden style="padding:16px;border:1px solid #ddd;border-radius:14px;margin:12px 0">
@@ -169,7 +169,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
  <p class="bill-steps">{t('ধাপ ১: ক্যাটাগরি → ধাপ ২: বিলার → ধাপ ৩: বিল নম্বর ও পরিমাণ → ধাপ ৪: যাচাই করে অনুরোধ','Step 1: Category → Step 2: Biller → Step 3: Account & amount → Step 4: Review & request')}</p>
 <label>{t('বিল/মিটার/গ্রাহক নম্বর','Bill, meter or account number')}<input name="account" required minlength="4" maxlength="80"/></label>
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step=".01" required/></label>
-<WalletPinBoxes id="bill-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm')} name="pin" en={en} biometricButtonId="bill-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/>
+<div class="gp-tx-pin-inline" hidden><WalletPinBoxes id="bill-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm')} name="pin" en={en} biometricButtonId="bill-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/></div>
 <div class="wallet-captcha tx-captcha" data-captcha-action="wallet-bill-submit"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
 <button type="submit" class="auth-primary">{t('বিল পরিশোধের অনুরোধ দিন','Submit bill payment request')}</button>
 </form>
@@ -216,7 +216,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
   <p class="anti-fake-notice">{t('বেটা মোডে অ্যাড মানি অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, Add Money requests are credited after Admin verification & approval, and you will receive an in-wallet notification.')}</p>
   <label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" placeholder="01XXXXXXXXX"/></label>
   <label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেট/উপায় ট্রানজেকশন আইডি','bKash/Nagad/Rocket/Upay transaction ID')}/></label>
-  <button type="button" class="gp-tc-inline-btn" data-open-terms>{t('বেটা মোড ও শর্তাবলি: অ্যাডমিন অনুমোদনের পর টাকা যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: Admin approval required. Tap for full Terms & Conditions ↗')}</button>
+  <button type="button" class="gp-tc-inline-btn" data-open-terms>{t('বেটা মোড ও শর্তাবলি: যাচাইয়ের পর টাকা যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: funds are added after verification. Tap for full Terms & Conditions ↗')}</button>
 </div>
 <label id="destination-box"><span id="destination-label"></span><input name="destination" maxlength="36" autocomplete="off"/></label>
 <label id="plan-box" hidden>{t('সংযোগ','Connection')}<select name="plan"><option value="prepaid">{t('প্রিপেইড','Prepaid')}</option><option value="postpaid">{t('পোস্টপেইড','Postpaid')}</option></select></label>
@@ -224,7 +224,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div id="transfer-check" hidden><button id="recipient-lookup" type="button">{t('প্রাপক যাচাই করুন','Verify recipient')}</button><p id="recipient-preview" role="status"></p></div>
 <div id="order-fee-box" class="tx-fee-box" hidden aria-live="polite"></div>
 <div id="order-tx-summary" class="gp-tx-summary" aria-live="polite"><p id="tx-summary-recipient"></p><div class="gp-tx-summary-grid"><div><small>{t('পরিমাণ','Amount')}</small><strong id="tx-summary-amount">—</strong></div><div><small>{t('চার্জ','Fee')}</small><strong id="tx-summary-fee">—</strong></div><div><small>{t('সর্বমোট','Total')}</small><strong id="tx-summary-total">—</strong></div></div></div>
-<div id="order-pin-box"><WalletPinBoxes id="order-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm transaction')} name="pin" en={en} biometricButtonId="order-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/><TransactionKeypad target="order-tx-pin" en={en}/></div>
+<div id="order-pin-box" class="gp-tx-pin-inline" hidden><WalletPinBoxes id="order-tx-pin" label={t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন','6-digit PIN to confirm transaction')} name="pin" en={en} biometricButtonId="order-biometric-btn" biometricLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}/></div>
 <div class="wallet-captcha tx-captcha" data-captcha-action="wallet-order"><div class="captcha-widget"></div><p class="small captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
 <p id="order-hint"></p><button type="submit" class="auth-primary">{t('অনুরোধ নিশ্চিত করুন','Confirm request')}</button>
 </form>
@@ -367,6 +367,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
     </form>
   </div>
 </section>
+<TxPinModal en={en}/>
 </main>
 <script src="../../lib/ledger-ui.js"></script>
 

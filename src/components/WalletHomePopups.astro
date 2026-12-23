@@ -1,7 +1,7 @@
 ---
 import Icon from "./Icon.astro";
 import BrandLogo from "./BrandLogo.astro";
-import TransactionKeypad from "./TransactionKeypad.astro";
+import TxPinModal from "./TxPinModal.astro";
 import "../styles/transaction-pin.css";
 interface Props { en: boolean }
 const { en } = Astro.props;
@@ -36,9 +36,8 @@ const t = (bn: string, english: string) => (en ? english : bn);
       <label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="01XXXXXXXXX" required/></label>
       <label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেট/উপায় ট্রানজেকশন আইডি','bKash/Nagad/Rocket/Upay transaction ID')}/></label>
       <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="text" inputmode="decimal" autocomplete="off" required/></label>
-      <label class="gp-home-pin">{t('৬ সংখ্যার পিন','6-digit PIN')}<span class="gp-home-pin-row"><input id="gp-home-mfs-tx-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••" required/><button type="button" class="gp-home-eye" data-pin-eye aria-pressed="false">{t('দেখুন','Show')}</button></span></label>
+      <label class="gp-home-pin" hidden>{t('৬ সংখ্যার পিন','6-digit PIN')}<span class="gp-home-pin-row"><input id="gp-home-mfs-tx-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"/><button type="button" class="gp-home-eye" data-pin-eye aria-pressed="false">{t('দেখুন','Show')}</button></span></label>
       <a id="gp-home-mfs-biometric-link" class="gp-home-pop-login-btn" hidden href={en?"/app/wallet/?lang=en&mode=deposit":"/app/wallet/?mode=deposit"}>{t("ওয়ালেটে ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন","Confirm with fingerprint in Wallet")}</a>
-      <TransactionKeypad target="gp-home-mfs-tx-pin" en={en}/>
       <div class="gp-home-captcha" data-home-captcha="wallet-order"><div class="captcha-widget"></div><p class="gp-home-captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
       <p id="gp-home-mfs-status" class="gp-home-pop-status" role="status" aria-live="polite"></p>
       <button type="submit" class="gp-home-pop-submit">{t('অ্যাড মানি আবেদন জমা দিন','Submit Add Money request')}</button>
@@ -71,8 +70,7 @@ const t = (bn: string, english: string) => (en ? english : bn);
         <p id="gp-home-bank-quote" class="gp-home-pop-status" aria-live="polite"></p>
         <label>{t('প্রেরক ব্যাংক / ট্রান্সফার রেফারেন্স (ঐচ্ছিক)','Sender bank / transfer reference (optional)')}<input name="reference" maxlength="100" autocomplete="off" placeholder={t('থাকলে দিন, না দিলেও চলবে','Optional')}/></label>
         <p class="gp-home-beta">{t('বেটা মোডে ব্যাংক ট্রান্সফার অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, bank transfer requests are credited after Admin verification & approval, and you will receive a notification.')}</p>
-        <label class="gp-home-pin">{t('৬ সংখ্যার পিন','6-digit PIN')}<span class="gp-home-pin-row"><input id="gp-home-bank-tx-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••" required/><button type="button" class="gp-home-eye" data-pin-eye aria-pressed="false">{t('দেখুন','Show')}</button></span></label>
-      <TransactionKeypad target="gp-home-bank-tx-pin" en={en}/>
+        <label class="gp-home-pin" hidden>{t('৬ সংখ্যার পিন','6-digit PIN')}<span class="gp-home-pin-row"><input id="gp-home-bank-tx-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"/><button type="button" class="gp-home-eye" data-pin-eye aria-pressed="false">{t('দেখুন','Show')}</button></span></label>
         <div class="gp-home-captcha" data-home-captcha="wallet-bank-submit"><div class="captcha-widget"></div><p class="gp-home-captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>
         <button type="submit" class="gp-home-pop-submit">{t('ব্যাংক ট্রান্সফার আবেদন জমা দিন','Submit bank transfer request')}</button>
       </form>
@@ -108,3 +106,4 @@ const t = (bn: string, english: string) => (en ? english : bn);
     <button type="button" id="gp-terms-ok" class="gp-home-pop-submit">{t('বুঝেছি','Got it')}</button>
   </div>
 </dialog>
+<TxPinModal en={en}/>

@@ -1,4 +1,5 @@
-import {wireTransactionKeypads} from "./transaction-keypad.js";
+import { collectTxAuth } from "./tx-pin-modal.js";
+import { wireWalletLockLifecycle } from "./wallet-lock-lifecycle.js";
 // Wallet Homepage popups: "অ্যাড মানি" -> Mobile Banking popup, "ব্যাংক" -> Bank Transfer popup.
 // Both open as <dialog> modals directly over the homepage (no navigation).
 import { BANK_COUNTRIES, resolveBankLogoSrc } from "./bank-logos.js";
@@ -92,7 +93,6 @@ function wireDialog(dlg) {
 }
 const mfsDlg = $("gp-home-mfs-dialog"), bankDlg = $("gp-home-bank-dialog"), termsDlg = $("gp-terms-dialog");
 [mfsDlg, bankDlg, termsDlg].forEach(wireDialog);
-wireTransactionKeypads();
 for(const d of [mfsDlg,bankDlg])d?.addEventListener('close',()=>{
  for(const i of d.querySelectorAll('input[name="pin"]')){i.value='';i.type='password'}
  for(const b of d.querySelectorAll('[data-pin-eye]')){b.setAttribute('aria-pressed','false');b.textContent=t('দেখুন','Show')}
@@ -152,19 +152,18 @@ mfsForm?.addEventListener("submit", async (e) => {
   const sender = normalizeDigits(f.sender.value).replace(/[\s-]/g, "");
   const trx = normalizeDigits(f.trx.value).toUpperCase();
   const amount = toPaisa(f.amount.value);
-  const pin = normalizeDigits(f.pin.value);
   const phoneOk = selectedMfs.provider === "rocket" ? /^01[3-9][0-9]{8,9}$/ : /^01[3-9][0-9]{8}$/;
   if (!phoneOk.test(sender)) { status.textContent = t("সঠিক প্রেরকের মোবাইল নম্বর দিন।", "Enter a valid sender mobile number."); return; }
   if (!trx) { status.textContent = t("ট্রানজেকশন আইডি দিন।", "Enter the Transaction ID."); return; }
   if (!/^[A-Z0-9]{5,40}$/.test(trx)) { status.textContent = t("সঠিক ট্রানজেকশন আইডি দিন।", "Enter a valid Transaction ID."); return; }
   if (!amount || amount < 100 || amount > 10000000) { status.textContent = t("সঠিক পরিমাণ দিন (১ – ১,০০,০০০ টাকা)।", "Enter a valid amount (1 – 100,000 BDT)."); return; }
-  if (!/^[0-9]{6}$/.test(pin)) { status.textContent = t("৬ সংখ্যার পিন দিন।", "Enter your 6-digit PIN."); return; }
   if (sitekey && !captchaToken(mfsForm)) { status.textContent = t("নিচের নিরাপত্তা যাচাই সম্পন্ন করুন।", "Complete the security check below."); return; }
   const body = { kind: "deposit", provider: selectedMfs.provider, destination: selectedMfs.destination, sender, trx, plan: "", amount, accountType: selectedMfs.account_type };
   const sig = JSON.stringify(body); if (sig !== mfsSig || !mfsNonce) { mfsNonce = crypto.randomUUID(); mfsSig = sig; }
   btn.disabled = true; status.textContent = t("জমা হচ্ছে…", "Submitting…");
   try {
-    await api("wallet-order", { ...body, nonce: mfsNonce, pin, password: pin, turnstileToken: captchaToken(mfsForm) });
+    const txOut = await confirmHomeTx({ summaryBn: "অ্যাড মানি · " + f.amount.value + " টাকা", summaryEn: "Add Money · BDT " + f.amount.value }, (pin, bioTok) => api("wallet-order", { ...body, nonce: mfsNonce, pin, password: pin, biometricToken: bioTok || undefined, turnstileToken: captchaToken(mfsForm) }));
+    if (!txOut.ok) { status.textContent = ""; return; }
     mfsForm.reset(); mfsForm.hidden = true; selectedMfs = null; mfsNonce = null;
     for (const c of mfsDlg.querySelectorAll("[data-home-mfs]")) c.setAttribute("aria-pressed", "false");
     status.textContent = "";
@@ -273,7 +272,7 @@ bankForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const status = $("gp-home-bank-status"), f = bankForm.elements, btn = bankForm.querySelector("[type=submit]");
   if (!selectedBank) return;
-  const amountMinor = toPaisa(f.amount.value), ref = f.reference.value.trim(), pin = normalizeDigits(f.pin.value);
+  const amountMinor = toPaisa(f.amount.value), ref = f.reference.value.trim();
   if (!amountMinor || amountMinor < 1 || amountMinor > 1000000000) { status.textContent = t("সঠিক পরিমাণ দিন।", "Enter a valid amount."); return; }
   if (ref && !/^[A-Za-z0-9 .:_/-]{5,100}$/.test(ref)) { status.textContent = t("সঠিক রেফারেন্স দিন (অথবা ফাঁকা রাখুন)।", "Enter a valid reference (or leave blank)."); return; }
   if (!/^[0-9]{6}$/.test(pin)) { status.textContent = t("৬ সংখ্যার পিন দিন।", "Enter your 6-digit PIN."); return; }
@@ -281,7 +280,9 @@ bankForm?.addEventListener("submit", async (e) => {
   if (!bankNonce) bankNonce = crypto.randomUUID();
   btn.disabled = true; status.textContent = t("জমা হচ্ছে…", "Submitting…");
   try {
-    const r = await api("wallet-bank-submit", { id: bankNonce, bankId: selectedBank.id, amountMinor, transferRef: ref, pin, turnstileToken: captchaToken(bankForm) });
+    const txOut = await confirmHomeTx({ summaryBn: "ব্যাংক ট্রান্সফার · " + f.amount.value, summaryEn: "Bank transfer · " + f.amount.value }, (pin, bioTok) => api("wallet-bank-submit", { id: bankNonce, bankId: selectedBank.id, amountMinor, transferRef: ref, pin, biometricToken: bioTok || undefined, turnstileToken: captchaToken(bankForm) }));
+    if (!txOut.ok) { status.textContent = ""; return; }
+    const r = txOut.result;
     bankNonce = null; bankForm.reset(); selectedBank = null; renderBankList();
     status.textContent = t("ব্যাংক ট্রান্সফার আবেদন জমা হয়েছে — অ্যাডমিন প্রকৃত অর্থপ্রাপ্তি যাচাই ও অনুমোদন করলেই ব্যালেন্সে যোগ হবে এবং আপনি নোটিফিকেশন পাবেন।", "Bank transfer request submitted — credited after Admin verifies and approves, and you will be notified.") + (r?.bdtPaisa ? " · " + money(r.bdtPaisa) : "");
   } catch (err) { status.textContent = err?.code === "duplicate_reference" ? t("এই রেফারেন্স আগে ব্যবহৃত হয়েছে।", "This reference was already used.") : errorText(err); f.pin.value = ""; }
@@ -311,3 +312,26 @@ async function openBank() {
 }
 
 window.gpOpenHomePopup = (which) => { if (which === "bank") void openBank(); else void openMfs(); };
+
+// Unified transaction PIN / biometric confirmation modal for homepage Add Money popups.
+async function confirmHomeTx(opts, send) {
+  let col = await collectTxAuth({ ...opts, uid: walletState?.id, passkeyCount: Number(walletState?.passkeyCount || 0) });
+  while (col) {
+    try { return { ok: true, result: await send(col.pin, col.biometricToken) }; }
+    catch (e) {
+      if (e && (e.code === "wrong_pin" || e.code === "wrong_password") && col.auth.mode === "pin") {
+        const again = await col.auth.wrongPin();
+        col = again ? { auth: again, pin: again.mode === "pin" ? again.pin : "", biometricToken: again.mode === "biometric" ? again.biometricToken : "" } : null;
+        continue;
+      }
+      throw e;
+    }
+  }
+  return { ok: false, cancelled: true };
+}
+
+// Open/exit lock lifecycle on the wallet homepage too (fresh entry locks; internal nav does not).
+wireWalletLockLifecycle({
+  lockRequest: () => fetch("/app/control", { method: "POST", headers: { "Content-Type": "application/json", "X-GP": "1" }, body: JSON.stringify({ action: "wallet-pin-lock" }), credentials: "same-origin", cache: "no-store", keepalive: true }).catch(() => {}),
+  isBiometricActive: () => window.gpBiometricPromptActive === true,
+});

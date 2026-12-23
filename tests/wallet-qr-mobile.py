@@ -103,15 +103,11 @@ try:
    p.locator('#order input[name="amount"]').fill('1000')
    assert '9856000000000000' in p.locator('#tx-summary-recipient').inner_text()
    assert '1,000.00' in p.locator('#tx-summary-amount').inner_text() or '১,০০০.০০' in p.locator('#tx-summary-amount').inner_text()
-   pad=p.locator('[data-tx-keypad="order-tx-pin"]')
-   assert pad.locator('button').count()==12
-   pin=p.locator('#order-tx-pin')
-   assert pin.get_attribute('type')=='password'
-   for digit in '123456':pad.locator('[data-tx-key="'+digit+'"]').click()
-   assert pin.input_value()=='123456' and not sent
-   pad.locator('[data-tx-key="delete"]').click()
-   assert pin.input_value()=='12345' and not sent
-   pin.fill('')
+   assert p.locator('[data-tx-keypad]').count()==0
+   assert p.locator('#order-pin-box').is_hidden()
+   pin=p.locator('#tx-pin-modal-input')
+   assert pin.get_attribute('type')=='password' and pin.get_attribute('inputmode')=='numeric'
+   assert p.locator('#tx-pin-modal').count()==1
 
    for mobile_width in (320,360,390):
     p.set_viewport_size({'width':mobile_width,'height':780})

@@ -19,7 +19,7 @@ assert.ok(!popupsAstro.includes('loading="eager"'), 'Hidden popup dialog images 
 assert.ok(sliderJs.includes('img.dataset.src = item.src') && sliderJs.includes('hydrateAround'), 'Off-screen banner slides 2-9 deferred until needed');
 assert.ok(!ledgerUi.includes("if($('offers-banner-host')){$('offers-banner-host').hidden=true;mountOffersSlider();}"), 'Offers slider is NOT eagerly mounted on /app/wallet/ initial load');
 assert.ok(ledgerUi.includes("if(next==='offers')void mountOffersSlider();"), 'Offers slider mounts lazily on Offers tab');
-assert.ok(appSw.includes("const ASSET_CACHE = 'gp-wallet-assets-v5';"), 'Service worker cache bumped to v5');
+assert.ok(appSw.includes("const ASSET_CACHE = 'gp-wallet-assets-v6';"), 'Service worker cache bumped to v6');
 const precacheBlock = appSw.slice(appSw.indexOf('PRECACHE = ['), appSw.indexOf('];') + 2); assert.ok(!precacheBlock.includes('/api/') && !precacheBlock.includes('/app/control'), 'SW never precaches authenticated APIs');
 
 // 2. Ultra-minimal Empty Borderless PIN Unlock Screen checks ([t191u] + [t192u])
@@ -36,7 +36,8 @@ assert.ok(!pinBoxes.toLowerCase().includes('bkash') && !brandLogo.toLowerCase().
 const walletAuth = read('src/lib/wallet-auth.js');
 assert.ok(walletAuth.includes("authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'}"), 'WebAuthn registration uses platform authenticatorAttachment + required UV');
 assert.ok(walletAuth.includes('requireUserVerification:true'), 'Server-side WebAuthn verification requires userVerification');
-assert.ok(ledgerUi.includes('isUserVerifyingPlatformAuthenticatorAvailable'), 'Frontend detects real platform biometric authenticator');
+const ledgerUiAll = ledgerUi + fs.readFileSync('src/lib/tx-pin-modal.js','utf8');
+assert.ok(ledgerUiAll.includes('isUserVerifyingPlatformAuthenticatorAvailable'), 'Frontend detects real platform biometric authenticator');
 assert.ok(walletAstro.includes('id="bio-unlock-switch"') && walletAstro.includes('role="switch"'), 'Settings has accessible Fingerprint / Biometric Unlock toggle');
 assert.ok(walletAstro.includes('এই ডিভাইস বা ব্রাউজারে বায়োমেট্রিক আনলক সাপোর্ট করে না — পিন দিয়ে ব্যবহার করুন।'), 'Friendly unsupported-device fallback note in Settings');
 assert.ok(ledgerUi.includes('isDeviceBioEnabled') && ledgerUi.includes('setDeviceBioEnabled'), 'Per-device biometric toggle preference wired');

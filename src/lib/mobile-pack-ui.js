@@ -243,7 +243,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   if(row.trx)done.append(make('span','TrxID: '+row.trx));
   done.append(make('small',t('অর্ডার আইডি: ','Order ID: ')+String(row.id).slice(0,8).toUpperCase()));
   syncCountdown();
-  if(['pending','processing'].includes(row.status))done.append(make('span',t('অ্যাডমিন পেমেন্ট যাচাই করে প্যাক চালু করবেন।','The admin will verify the payment and activate the pack.')));
+  if(['pending','processing'].includes(row.status))done.append(make('span',t('পেমেন্ট যাচাইয়ের পর প্যাক চালু হবে।','The pack will be activated after payment verification.')));
  }
 
  function closePay(){clearInterval(timer);if(pay?.open)pay.close();}

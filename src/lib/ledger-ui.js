@@ -1,6 +1,7 @@
 import {wireMobilePackUI} from './mobile-pack-ui.js';
 import {wireProfileDrawer} from "./wallet-profile-drawer.js";
-import {wireTransactionKeypads} from "./transaction-keypad.js";
+import {collectTxAuth,detectBiometricSupport,isBioSupported,onBioDetected,withBiometricPrompt,isBiometricPromptActive} from "./tx-pin-modal.js";
+import {wireWalletLockLifecycle} from "./wallet-lock-lifecycle.js";
 import {walletNotices} from "./wallet-notices.js";
 import {qrRecipient,isBanglaQR,drawWalletQR,createWalletScanner} from "./wallet-qr.js";
 import { startRegistration,startAuthentication,browserSupportsWebAuthn } from "@simplewebauthn/browser";
@@ -184,7 +185,7 @@ async function refresh(){
  const rev=++revision;
  try{
  const data=await api('wallet-state');if(rev!==revision)return;
- hidePinLock();const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;resetPinIdleTimer();$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-signed-out','wallet-booting');applyTheme();if(wantsUnifiedHome){goUnifiedHome();return}if(first){switchView('home');void loadDashboard();}void loadProfile();
+ window.gpWalletUid=data.id;window.gpWalletPasskeyCount=Number(data.passkeyCount||0);hidePinLock();const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;resetPinIdleTimer();$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-signed-out','wallet-booting');applyTheme();if(wantsUnifiedHome){goUnifiedHome();return}if(first){switchView('home');void loadDashboard();}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();void loadWalletNoticeBadge();void loadReferral();
  if(first||view==='home')void updateCount();if(view==='history')void refreshPendingHistory();
  if(initialMode==='referral'){switchView('profile');$('profile-referral-details').open=true;initialMode=null;setTimeout(()=>$('referral-card')?.scrollIntoView({behavior:'smooth',block:'start'}),80)}
@@ -216,9 +217,8 @@ $('copy-number').onclick=e=>copy($('payment-number').value,e.currentTarget);
 $('refresh-wallet').onclick=async()=>{await refresh();if(state){void loadDashboard();if(view==='history')void loadHistory(true)}};
 let linking=false;
 const supportsPasskey=browserSupportsWebAuthn()&&Boolean(window.isSecureContext);
-let platformBioSupported=supportsPasskey;
-if(supportsPasskey&&typeof window.PublicKeyCredential==='function'&&typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable==='function'){
- PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(ok=>{
+let platformBioSupported=false;
+onBioDetected(ok=>{
   platformBioSupported=Boolean(ok);
   updateBiometricButtons();
   const bioBtn=$('pin-lock-biometric-btn');
@@ -226,8 +226,8 @@ if(supportsPasskey&&typeof window.PublicKeyCredential==='function'&&typeof Publi
    const cnt=Number(state?.passkeyCount||0);
    bioBtn.hidden=!(platformBioSupported&&cnt>0&&isDeviceBioEnabled());
   }
- }).catch(()=>{});
-}
+});
+void detectBiometricSupport();
 function bioPrefKey(uid){return 'gp_bio_unlock_'+(uid||state?.id||'default');}
 function isDeviceBioEnabled(uid){
  try{const v=localStorage.getItem(bioPrefKey(uid));return v!=='0';}catch{return true;}
@@ -347,12 +347,12 @@ $('finish-form').onsubmit=e=>submitForm(e,async(body,form)=>{
 $('link-phone').onclick=()=>{if(!state||busy)return;linking=true;authTab(true);$('auth').hidden=false;$('wallet-panel').hidden=true;document.body.classList.remove('wallet-signed-in');msg(t('নম্বর যাচাই শেষে বিদ্যমান পাসওয়ার্ডটি দিন।','After verifying your number, enter your existing password.'));};
 $('passkey-login').onclick=async()=>{
  if(busy||!supportsPasskey)return;busy=true;$('passkey-login').disabled=true;
- try{const {options}=await api('wallet-passkey-login-options');const response=await startAuthentication({optionsJSON:options});await api('wallet-passkey-login',{response});msg('');await refresh()}catch{msg(t('Passkey পাওয়া যায়নি। পাসওয়ার্ড দিয়ে সাইন ইন করুন।','Passkey unavailable. Sign in with your password.'))}finally{busy=false;$('passkey-login').disabled=false}
+ try{const {options}=await api('wallet-passkey-login-options');const response=await withBiometricPrompt(()=>startAuthentication({optionsJSON:options}));await api('wallet-passkey-login',{response});msg('');await refresh()}catch{msg(t('Passkey পাওয়া যায়নি। পাসওয়ার্ড দিয়ে সাইন ইন করুন।','Passkey unavailable. Sign in with your password.'))}finally{busy=false;$('passkey-login').disabled=false}
 };
 $('passkey-form').onsubmit=e=>submitForm(e,async(body,form)=>{
  if(e.submitter?.value==='revoke'){if(!confirm(t('সব নিবন্ধিত বায়োমেট্রিক বাতিল করবেন?','Remove all registered biometrics?')))return;await api('wallet-passkey-revoke',{password:body.password});setDeviceBioEnabled(false);form.reset();const st=$('bio-toggle-status');if(st)st.textContent=t('সব ডিভাইসের বায়োমেট্রিক বাতিল হয়েছে।','All registered biometrics removed.');msg(t('সব ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক বাতিল হয়েছে।','All biometrics removed.'));void loadProfile();return}
  const {options}=await api('wallet-passkey-register-options',body);form.reset();
- const response=await startRegistration({optionsJSON:options});await api('wallet-passkey-register',{response});setDeviceBioEnabled(true);
+ const response=await withBiometricPrompt(()=>startRegistration({optionsJSON:options}));await api('wallet-passkey-register',{response});setDeviceBioEnabled(true);
  const st=$('bio-toggle-status');if(st)st.textContent=t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক আনলক চালু হয়েছে।','Fingerprint / Biometric unlock enabled.');
  msg(t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক সফলভাবে সক্রিয় হয়েছে।','Fingerprint / Biometric enabled successfully.'));void loadProfile();
 });
@@ -442,7 +442,6 @@ function updateTransactionSummary(){
 $('order').addEventListener('input',updateTransactionSummary);
 $('order').addEventListener('change',updateTransactionSummary);
 $('order-back').onclick=()=>{if(busy)return;const form=$('order');clearPinBoxes(form);clearBiometric('order');form.hidden=true;location.assign(unifiedHomeUrl())};
-wireTransactionKeypads();
 $('order').onsubmit=async e=>{
  e.preventDefault();if(busy||!state)return;
  const form=e.currentTarget,f=form.elements,value=f.amount.value;
@@ -480,10 +479,9 @@ $('order').onsubmit=async e=>{
    if(!confirm(labels[kind]+' · '+money(body.amount)+'\n'+t('৫% চার্জ: ','5% fee: ')+money(fee)+'\n'+t('মোট কর্তন: ','Total debit: ')+money(total)+'\n'+body.destination))return;
   }else if(!confirm(labels[kind]+' · '+money(body.amount)+'\n'+body.destination))return;
   const sig=JSON.stringify(body);if(sig!==signature){nonce=crypto.randomUUID();signature=sig}
-  const bioTok=biometricTokens.get('order')||'';
-  const txPin=normalizePinInput(f.pin.value);
-  if(!bioTok&&!/^[0-9]{6}$/.test(txPin)){msg(t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন দিন অথবা ফিঙ্গারপ্রিন্ট ব্যবহার করুন।','Enter your 6-digit PIN or use Fingerprint to confirm.'));return}
-  const r=await api('wallet-order',{...body,nonce,pin:txPin,password:txPin,biometricToken:bioTok||undefined,turnstileToken:orderCap?.token||''});
+  const txOut=await confirmTxWithModal({summaryBn:(labels[kind]||'')+' · '+money(body.amount),summaryEn:(labels[kind]||'')+' · '+money(body.amount)},(txPin,bioTok)=>api('wallet-order',{...body,nonce,pin:txPin,password:txPin,biometricToken:bioTok||undefined,turnstileToken:orderCap?.token||''}));
+  if(!txOut.ok)return;
+  const r=txOut.result;
   msg(kind==='deposit'?t('অ্যাড মানি আবেদন জমা হয়েছে — অ্যাডমিন যাচাই ও অনুমোদন করলেই ব্যালেন্স যোগ হবে।','Add Money submitted — balance will be credited after Admin verification.'):statuses[r.status]);
   form.reset();clearPinBoxes(form);clearBiometric('order');form.hidden=true;nonce=signature=undefined;showReceipt(r.receipt);await refresh();void updateCount();
  }catch(e){
@@ -881,7 +879,13 @@ $('qr-scan-tab').onclick=()=>qrTab('scan');$('qr-mine-tab').onclick=()=>qrTab('m
 $('qr-start').onclick=()=>{scanner.stop();$('qr-status').textContent=t('স্ক্যান করা হচ্ছে…','Scanning…');void scanner.start()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)scanner.stop()});
 window.addEventListener('pagehide',()=>{concealBalance();scanner.stop()});
-refresh();
+// Open/exit lock lifecycle: fresh entry locks first so the PIN screen shows immediately.
+const gpLockWire=wireWalletLockLifecycle({
+ lockRequest:()=>fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({action:'wallet-pin-lock'}),credentials:'same-origin',cache:'no-store',keepalive:true}).catch(()=>{}),
+ isBiometricActive:()=>isBiometricPromptActive(),
+});
+window.addEventListener('gp-wallet-relock',()=>{if(state&&!pinLocked)void refresh()});
+gpLockWire.entry.then(()=>refresh(),()=>refresh());
 
 const notices=walletNotices({dialog:$('manual-wallet-messages'),list:$('manual-wallet-message-list'),closeButton:$('manual-wallet-message-close'),api,t,lang:en?'en-BD':'bn-BD',allowed:()=>!!state&&!pinLocked});
 function closeWalletNotice(){notices.dismiss(true)}
@@ -973,9 +977,7 @@ $('bill-pay-form').onsubmit=async e=>{
  if(!billNonce)billNonce=crypto.randomUUID();
  const billCap=captchaStates.get(f);
  if(billCap&&sitekey&&!billCap.token){billStatus.textContent=t('নিচের নিরাপত্তা যাচাই সম্পন্ন করুন।','Complete the security check below.');return}
- const bioTok=biometricTokens.get('bill')||'';
- const billPin=normalizePinInput(f.elements.pin.value);if(!bioTok&&!/^[0-9]{6}$/.test(billPin)){billStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন দিন অথবা ফিঙ্গারপ্রিন্ট ব্যবহার করুন।','Enter your 6-digit PIN or use Fingerprint.');return}
- try{const result=await api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce,pin:billPin,biometricToken:bioTok||undefined,turnstileToken:billCap?.token||''});clearPinBoxes(f);clearBiometric('bill');billStatus.textContent=t('বিল পেমেন্ট সম্পন্ন হয়েছে — ব্যালেন্স ও হিসাব আপডেট হয়েছে।','Bill payment completed — balance and history updated.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
+ try{const txOut=await confirmTxWithModal({summaryBn:selected.name+' · '+money(amount),summaryEn:selected.name+' · '+money(amount)},(billPin,bioTok)=>api('wallet-bill-submit',{billerId:f.elements.billerId.value,account:f.elements.account.value.trim(),amount,nonce:billNonce,pin:billPin,biometricToken:bioTok||undefined,turnstileToken:billCap?.token||''}));if(!txOut.ok)return;const result=txOut.result;clearPinBoxes(f);clearBiometric('bill');billStatus.textContent=t('বিল পেমেন্ট সম্পন্ন হয়েছে — ব্যালেন্স ও হিসাব আপডেট হয়েছে।','Bill payment completed — balance and history updated.');billNonce=null;f.reset();await refreshBillPay();await refresh()}
  catch(e){billStatus.textContent=e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient verified balance.'):e.code==='wrong_pin'?t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'):t('অনুরোধ নিশ্চিত হয়নি। ইতিহাস যাচাই করুন।','Submission uncertain. Check history before retrying.');}
  finally{if(billCap)resetCaptcha(billCap);}
 };
@@ -1140,9 +1142,7 @@ $('international-transfer-form').onsubmit=async event=>{
  if(!internationalNonce)internationalNonce=crypto.randomUUID();
  const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
  try{
-  const bioTok=biometricTokens.get('intl')||'';
-  const intlPin=normalizePinInput(form.elements.pin.value);if(!bioTok&&!/^[0-9]{6}$/.test(intlPin)){internationalStatus.textContent=t('লেনদেন নিশ্চিত করতে ৬ সংখ্যার পিন দিন অথবা ফিঙ্গারপ্রিন্ট ব্যবহার করুন।','Enter your 6-digit PIN or use Fingerprint.');submit.disabled=false;return}
-  const result=await api('wallet-bank-submit',{id:internationalNonce,bankId:selectedInternationalBank.id,amountMinor,transferRef,pin:intlPin,biometricToken:bioTok||undefined,turnstileToken:intlCap?.token||''});
+  const txOut=await confirmTxWithModal({summaryBn:(selectedInternationalBank.bank_name||'')+' · '+(amountMinor/100).toFixed(2),summaryEn:(selectedInternationalBank.bank_name||'')+' · '+(amountMinor/100).toFixed(2)},(intlPin,bioTok)=>api('wallet-bank-submit',{id:internationalNonce,bankId:selectedInternationalBank.id,amountMinor,transferRef,pin:intlPin,biometricToken:bioTok||undefined,turnstileToken:intlCap?.token||''}));if(!txOut.ok){submit.disabled=false;return}const result=txOut.result;
   internationalStatus.textContent=t('ব্যাংক ট্রান্সফার আবেদন জমা হয়েছে! অ্যাডমিন প্রকৃত অর্থপ্রাপ্তি যাচাই ও অনুমোদন করলেই ব্যালেন্সে টাকা যোগ হবে।','Bank transfer submitted! Balance will be credited after Admin verifies real bank funds.')+' · '+money(result.bdtPaisa);
   internationalNonce=null;form.reset();clearPinBoxes(form);clearBiometric('intl');await internationalRefresh();await refresh();if(typeof loadHistory==='function')void loadHistory(true);
  }catch(e){internationalStatus.textContent=e.code==='wrong_pin'||e.code==='wrong_password'?t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'):e.code==='duplicate_reference'?t('এই রেফারেন্স আগে ব্যবহৃত হয়েছে।','This transfer reference was already used.'):t('লেনদেন নিশ্চিত হয়নি। রেফারেন্স ও ইতিহাস যাচাই করে আবার চেষ্টা করুন।','Submission not confirmed. Check reference and history before retrying.')}
@@ -1386,6 +1386,24 @@ function updateOrderFeeBox(){
 }
 $('order')?.elements?.amount?.addEventListener('input',updateOrderFeeBox);
 
+
+// Unified transaction PIN / biometric confirmation modal (server still verifies PIN or token).
+async function confirmTxWithModal(opts,send){
+ let col=await collectTxAuth({...opts,uid:state?.id,passkeyCount:Number(state?.passkeyCount||0)});
+ while(col){
+  try{return {ok:true,result:await send(col.pin,col.biometricToken)};}
+  catch(e){
+   if(e&&(e.code==='wrong_pin'||e.code==='wrong_password')&&col.auth.mode==='pin'){
+    const again=await col.auth.wrongPin();
+    col=again?{auth:again,pin:again.mode==='pin'?again.pin:'',biometricToken:again.mode==='biometric'?again.biometricToken:''}:null;
+    continue;
+   }
+   throw e;
+  }
+ }
+ return {ok:false,cancelled:true};
+}
+
 // === Biometric / Fingerprint Confirmation & PIN Lock Unlock (with 6-box PIN always as fallback) ===
 const biometricTokens=new Map();
 function clearBiometric(slot){
@@ -1450,7 +1468,7 @@ async function runBiometricTx(slot){
  btn.disabled=true;
  try{
   const {options}=await api('wallet-passkey-tx-options');
-  const response=await startAuthentication({optionsJSON:options});
+  const response=await withBiometricPrompt(()=>startAuthentication({optionsJSON:options}));
   const res=await api('wallet-passkey-tx-verify',{response});
   biometricTokens.set(slot,res.biometricToken);
   btn.classList.add('is-verified');
@@ -1471,7 +1489,7 @@ if($('pin-lock-biometric-btn')){
   err.textContent='';btn.disabled=true;
   try{
    const {options}=await api('wallet-passkey-unlock-options');
-   const response=await startAuthentication({optionsJSON:options});
+   const response=await withBiometricPrompt(()=>startAuthentication({optionsJSON:options}));
    await api('wallet-passkey-unlock',{response});
    hidePinLock();lastActivityAt=Date.now();await refresh();
   }catch{
