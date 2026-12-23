@@ -45,6 +45,8 @@ try {
  process.env.LOCAL_TEST_TOKEN=token;
  globalThis.__ledgerTestFetch=(url,options)=>mf.dispatchFetch(url,options);
  globalThis.__expireAdminLease=async cookie=>db.prepare('UPDATE gp_admin_calc_lease SET unlock_until=? WHERE session_hash=?').bind(Date.now()-1,createHash('sha256').update(cookie.split('=')[1]).digest('hex')).run();
+ globalThis.__setOwnerGate=async gate=>db.prepare('UPDATE gp_owner SET gate=? WHERE id=1').bind(gate).run();
+ globalThis.__getOwnerGate=async()=>(await db.prepare('SELECT gate FROM gp_owner WHERE id=1').first()).gate;
  await import('./ledger-api.mjs');
  const assert=(await import('node:assert/strict')).default;
  for(const lang of ['bn','en']){

@@ -421,6 +421,16 @@ assert.equal((await call('owner-change-calculator-code',{currentCode:'614927',ne
 assert.equal((await call('calc-unlock',{code:'631845'},admin2Login.cookie)).state,'unlocked');
 assert.equal((await call('calc-unlock',{code:'631845'},'')).state,'passcode');
 assert.equal((await call('calc-unlock',{code:'614927'},admin2Login.cookie)).state,'none');
+// A legacy primary account (no PIN stored) unlocks with 12345 only from its own session.
+if(globalThis.__setOwnerGate){
+ const savedGate=await globalThis.__getOwnerGate();
+ await globalThis.__setOwnerGate('');
+ assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'unlocked');
+ assert.equal((await call('calc-unlock',{code:'12345'},admin2Login.cookie)).state,'none');
+ assert.equal((await call('calc-unlock',{code:'12345'},'')).state,'passcode');
+ await globalThis.__setOwnerGate(savedGate);
+ assert.equal((await call('calc-unlock',{code:'12345'},owner)).state,'none');
+}
 assert.equal((await call('calc-unlock',{code:'12345'},admin2Login.cookie)).state,'none','Admin 2 stays logged in on wrong/initial code');
 assert.equal((await call('admin-session',{},admin2Login.cookie)).authenticated,true);
 assert((await call('admin-session',{},owner)).unlockUntil>0,'Owner lease unaffected by another administrator');
