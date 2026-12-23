@@ -173,7 +173,7 @@ export function buildContents(message, isFirstTurn, history) {
   return contents;
 }
 
-async function callGemini(model, key, contents, timeoutMs) {
+async function callGemini(model, key, contents, timeoutMs, systemPrompt = SYSTEM_PROMPT) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -183,7 +183,7 @@ async function callGemini(model, key, contents, timeoutMs) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: systemPrompt || SYSTEM_PROMPT }] },
           contents,
           generationConfig: { temperature: 0.5, maxOutputTokens: 700 },
         }),
@@ -206,11 +206,20 @@ async function callGemini(model, key, contents, timeoutMs) {
   }
 }
 
-export async function generateSupportReply({ key, message, isFirstTurn, history }) {
+export async function generateSupportReply({ key, message, isFirstTurn, history, systemPrompt, db }) {
   if (!key) return { reply: fallbackReply(isFirstTurn, message), source: "fallback" };
+  // Read live admin Q&A training + live offers from D1 on every call (no caching).
+  if (!systemPrompt && db) {
+    try {
+      const { buildLiveGeminiSystemPrompt } = await import("./gemini-training.js");
+      systemPrompt = await buildLiveGeminiSystemPrompt(db);
+    } catch {
+      systemPrompt = undefined;
+    }
+  }
   const contents = buildContents(message, isFirstTurn, history);
   for (const model of SUPPORT_MODELS) {
-    const result = await callGemini(model, key, contents, 15000);
+    const result = await callGemini(model, key, contents, 15000, systemPrompt);
     if (result.ok) {
       const reply = applyGreetingRule(result.text, isFirstTurn, message);
       if (reply) return { reply, source: model };

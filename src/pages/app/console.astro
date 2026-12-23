@@ -214,6 +214,7 @@ Astro.response.headers.set(
         <a href="#sms-verify-admin" data-admin-nav="sms-verify-admin"><span aria-hidden="true">📩</span><strong>{t('SMS অটো-ভেরিফাই','SMS Auto-Verify')}</strong></a>
         <a href="#home-banners-admin" data-admin-nav="home-banners-admin"><span aria-hidden="true">🎞️</span><strong>{t('হোম ব্যানার স্লাইডার','Home Banner Slider')}</strong></a>
         <a href="#terms-admin" data-admin-nav="terms-admin"><span aria-hidden="true">📜</span><strong>{t('Terms & Conditions','Terms & Conditions')}</strong></a>
+        <a href="#gemini-training-admin" data-admin-nav="gemini-training-admin"><span aria-hidden="true"><svg class="gt-sparkle" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5Z" fill="currentColor"/><path d="M19 15.5c.25 1.7 1.05 2.5 2.75 2.75-1.7.25-2.5 1.05-2.75 2.75-.25-1.7-1.05-2.5-2.75-2.75 1.7-.25 2.5-1.05 2.75-2.75Z" fill="currentColor" opacity=".7"/></svg></span><strong>{t('Gemini প্রশ্ন','Gemini Q&A')}</strong></a>
         <a href="#bill-pay-admin" data-admin-nav="bill-pay-admin"><span aria-hidden="true">🧾</span><strong>{t('বিল পে','Bill Pay')}</strong></a>
         <a href="#banner-admin" data-admin-nav="banner-admin"><span aria-hidden="true">🖼️</span><strong>{t('ওয়ালেট ব্যানার','Wallet banners')}</strong></a>
         <a href="#live-notifs" data-admin-nav="live-notifs"><span aria-hidden="true">🔔</span><strong>{t('নোটিফিকেশন','Notifications')}</strong></a>
@@ -556,6 +557,74 @@ Astro.response.headers.set(
         </div>
         <div id="ta-preview-box" class="ta-preview-box"></div>
       </div>
+    </section>
+    <section id="gemini-training-admin" hidden>
+      <div class="sms-admin-card gt-status-card">
+        <div class="sms-admin-row">
+          <strong class="gt-title"><svg class="gt-sparkle" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5Z" fill="currentColor"/><path d="M19 15.5c.25 1.7 1.05 2.5 2.75 2.75-1.7.25-2.5 1.05-2.75 2.75-.25-1.7-1.05-2.5-2.75-2.75 1.7-.25 2.5-1.05 2.75-2.75Z" fill="currentColor" opacity=".7"/></svg> {t('Gemini প্রশ্ন — ট্রেনিং','Gemini Q&A Training')}</strong>
+          <span id="gt-conn-pill" class="gt-pill gt-pill-wait" role="status">…</span>
+        </div>
+        <p id="gt-live-count" class="sms-admin-hint">{t('অফার যুক্ত: —','Offers linked: —')}</p>
+        <p id="gt-status" class="sms-admin-hint" role="status" aria-live="polite"></p>
+      </div>
+
+      <form id="gt-settings-form" class="sms-admin-card">
+        <h3>{t('সাধারণ নির্দেশনা','General instructions')}</h3>
+        <label>{t('সাধারণ নির্দেশনা (বাংলা)','General instructions (Bengali)')}<textarea id="gt-general-bn" rows="3" maxlength="4000"></textarea></label>
+        <label>{t('সাধারণ নির্দেশনা (English)','General instructions (English)')}<textarea id="gt-general-en" rows="3" maxlength="4000"></textarea></label>
+        <h3>{t('যা বলবে না','What not to say')}</h3>
+        <label>{t('যা বলবে না (বাংলা)','Do not say (Bengali)')}<textarea id="gt-dont-bn" rows="2" maxlength="2000"></textarea></label>
+        <label>{t('যা বলবে না (English)','Do not say (English)')}<textarea id="gt-dont-en" rows="2" maxlength="2000"></textarea></label>
+        <h3>{t('অফিসের ঠিকানা','Office address')}</h3>
+        <p class="sms-admin-hint">{t('খালি থাকলে Gemini গ্রাহককে সাপোর্টে যোগাযোগ করতে বলবে।','If empty, Gemini asks customers to contact support for the office address.')}</p>
+        <label>{t('অফিসের ঠিকানা (বাংলা)','Office address (Bengali)')}<input id="gt-office-bn" type="text" maxlength="300" autocomplete="off" placeholder={t('এখনো খালি — আপনার আসল ঠিকানা লিখুন','Still empty — enter your real address')}/></label>
+        <label>{t('অফিসের ঠিকানা (English)','Office address (English)')}<input id="gt-office-en" type="text" maxlength="300" autocomplete="off" placeholder={t('এখনো খালি — আপনার আসল ঠিকানা লিখুন','Still empty — enter your real address')}/></label>
+        <button id="gt-settings-save" type="submit">{t('সেটিংস সেভ করুন','Save settings')}</button>
+      </form>
+
+      <div class="sms-admin-card">
+        <div class="sms-admin-row">
+          <h3>{t('প্রশ্ন-উত্তর ট্রেনিং রুল','Q&A Training Rules')}</h3>
+          <button id="gt-qa-new" type="button">{t('+ নতুন রুল','+ New rule')}</button>
+        </div>
+        <div id="gt-qa-list" class="arb-list"></div>
+      </div>
+
+      <form id="gt-qa-form" class="sms-admin-card" hidden>
+        <h3 id="gt-qa-form-title">{t('নতুন রুল','New rule')}</h3>
+        <input type="hidden" id="gt-qa-id"/>
+        <div class="sms-copy-row">
+          <label style="flex:1">{t('টপিক','Topic')}<input id="gt-qa-topic" type="text" maxlength="80"/></label>
+          <label style="flex:0 0 110px">{t('অগ্রাধিকার','Priority')}<input id="gt-qa-priority" type="number" min="0" max="1000" value="10"/></label>
+        </div>
+        <label>{t('ম্যাচ কীওয়ার্ড (কমা দিয়ে)','Match keywords (comma separated)')}<input id="gt-qa-keywords" type="text" maxlength="400"/></label>
+        <label>{t('প্রশ্ন (বাংলা)','Question (Bengali)')}<input id="gt-qa-q-bn" type="text" maxlength="600"/></label>
+        <label>{t('প্রশ্ন (English)','Question (English)')}<input id="gt-qa-q-en" type="text" maxlength="600"/></label>
+        <label>{t('উত্তর (বাংলা)','Answer (Bengali)')}<textarea id="gt-qa-a-bn" rows="3" maxlength="2000"></textarea></label>
+        <label>{t('উত্তর (English)','Answer (English)')}<textarea id="gt-qa-a-en" rows="3" maxlength="2000"></textarea></label>
+        <label>{t('যা বলবে না (বাংলা)','Do not say (Bengali)')}<textarea id="gt-qa-d-bn" rows="2" maxlength="800"></textarea></label>
+        <label>{t('যা বলবে না (English)','Do not say (English)')}<textarea id="gt-qa-d-en" rows="2" maxlength="800"></textarea></label>
+        <label class="gt-switch-row"><input id="gt-qa-enabled" type="checkbox" role="switch" checked/> <span>{t('চালু','Enabled')}</span></label>
+        <div class="sms-copy-row">
+          <button id="gt-qa-save" type="submit">{t('রুল সেভ করুন','Save rule')}</button>
+          <button id="gt-qa-cancel" type="button">{t('বাতিল','Cancel')}</button>
+        </div>
+      </form>
+
+      <form id="gt-test-form" class="sms-admin-card">
+        <h3><svg class="gt-sparkle" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5Z" fill="currentColor"/><path d="M19 15.5c.25 1.7 1.05 2.5 2.75 2.75-1.7.25-2.5 1.05-2.75 2.75-.25-1.7-1.05-2.5-2.75-2.75 1.7-.25 2.5-1.05 2.75-2.75Z" fill="currentColor" opacity=".7"/></svg> {t('টেস্ট করুন','Test Gemini')}</h3>
+        <p class="sms-admin-hint">{t('সংরক্ষিত নিয়ম ও লাইভ অফার দিয়ে Gemini-কে সরাসরি প্রশ্ন করুন।','Ask Gemini directly using the saved rules and live offers.')}</p>
+        <div class="sms-copy-row" role="radiogroup" aria-label={t('ভাষা','Language')}>
+          <label><input type="radio" name="gt-test-lang" value="bn" checked/> বাংলা</label>
+          <label><input type="radio" name="gt-test-lang" value="en"/> English</label>
+        </div>
+        <label>{t('টেস্ট প্রশ্ন','Test question')}<input id="gt-test-question" type="text" maxlength="600" placeholder={t('যেমন: টাকা রাখলে লাভ কী?','e.g. What are the benefits?')}/></label>
+        <button id="gt-test-send" type="submit">{t('টেস্ট করুন','Test Gemini')}</button>
+        <div id="gt-test-result" class="gt-test-result" hidden>
+          <small id="gt-test-meta" class="sms-admin-hint"></small>
+          <p id="gt-test-reply" class="gt-test-reply"></p>
+        </div>
+      </form>
     </section>
     <section id="ledger-admin">
       <h2>{t('ওয়ালেট সেটেলমেন্ট', 'Wallet settlement')}</h2>
@@ -1522,6 +1591,23 @@ body.unlocked{background:#f6f4f7}
 #admin-dialog-content>section,#admin-dialog-content>details{border-radius:18px}
 #admin-section-dialog .sec-card{border-radius:14px}
 
+  .gt-sparkle { vertical-align: -3px; color: #7b3fe4; flex: 0 0 auto; }
+  .gt-title { display: inline-flex; align-items: center; gap: 6px; }
+  .gt-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .gt-pill-ok { background: #e3f7ea; color: #146c36; border: 1px solid #9fd8b2; }
+  .gt-pill-off { background: #fdecea; color: #a3261c; border: 1px solid #f1b3ad; }
+  .gt-pill-wait { background: #f1eef5; color: #5b4553; border: 1px solid #ddd3e3; }
+  .gt-qa-card { display: grid; gap: 6px; padding: 10px 12px; margin: 8px 0; border-radius: 12px; border: 1px solid #e5d5de; background: #fff; }
+  .gt-qa-card.gt-off { opacity: .6; }
+  .gt-qa-q { font-weight: 700; margin: 0; }
+  .gt-qa-a { margin: 0; font-size: 13px; white-space: pre-wrap; }
+  .gt-switch { position: relative; width: 40px !important; min-width: 40px !important; height: 22px !important; min-height: 22px !important; padding: 0 !important; border-radius: 999px !important; border: 0 !important; background: #c9bfc6 !important; cursor: pointer; }
+  .gt-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .gt-switch[aria-checked="true"] { background: #2e9d5b !important; }
+  .gt-switch[aria-checked="true"]::after { left: 21px; }
+  .gt-switch-row { display: flex; align-items: center; gap: 8px; }
+  .gt-test-result { padding: 10px 12px; border-radius: 10px; background: #f7f3fb; border: 1px solid #e3d8ee; }
+  .gt-test-reply { margin: 4px 0 0; white-space: pre-wrap; }
   .sms-admin-card { display: grid; gap: 8px; padding: 12px; margin: 10px 0; border-radius: 12px; border: 1px solid #e5d5de; background: #fff; }
   .sms-admin-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .sms-admin-hint { margin: 0; font-size: 12.5px; color: #5b4553; line-height: 1.45; }

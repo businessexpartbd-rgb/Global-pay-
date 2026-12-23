@@ -169,6 +169,7 @@ export async function customerSupport({ b, env, sql, db, uid, now, reply, limite
       message: lastMsg.body,
       isFirstTurn,
       history,
+      db: env?.DB || db,
     });
 
     const aiMsgId = uuid();

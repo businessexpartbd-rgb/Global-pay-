@@ -60,7 +60,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     path === '/favicon.ico' ||
     path.startsWith('/_astro/') ||
     path.startsWith('/images/') ||
-    path.startsWith('/app/console/')
+    path.startsWith('/app/console/') ||
+    path.startsWith('/api/admin/gemini-training')
   ) {
     return next();
   }

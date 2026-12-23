@@ -3,6 +3,7 @@ import {wireOfferPushAdmin} from './offer-push-admin.js';
 import {wireSmsVerifyAdmin} from './sms-verify-admin.js';
 import {wireHomeBannersAdmin} from './banners-admin.js';
 import {wireTermsAdmin} from './terms-admin.js';
+import {wireGeminiTrainingAdmin} from './gemini-admin.js';
 import { createLedgerAdmin } from "./ledger-admin.js";
 import { initPrivacyShield } from "./privacy-shield.js";
 import { record, summary } from "./request-view.js";
@@ -1430,6 +1431,7 @@ function restorePopup(){
  if(target.id==="sms-verify-admin"){target.hidden=true;smsVerifyAdmin.clear();}
  if(target.id==="home-banners-admin"){target.hidden=true;homeBannersAdmin.clear();}
  if(target.id==="terms-admin"){target.hidden=true;termsAdmin.clear();}
+ if(target.id==="gemini-training-admin"){target.hidden=true;geminiTrainingAdmin.clear();}
  marker.replaceWith(target);
  popupRestore=null;
 }
@@ -1449,7 +1451,7 @@ function openAdminPopup(id,title){
  popupRestore={target,marker};
  $("admin-dialog-title").textContent=title;
  $("admin-dialog-content").append(target);
- if(id==="mobile-pack-admin"||id==="offer-push-admin"||id==="sms-verify-admin"||id==="home-banners-admin"||id==="terms-admin")target.hidden=false;
+ if(id==="mobile-pack-admin"||id==="offer-push-admin"||id==="sms-verify-admin"||id==="home-banners-admin"||id==="terms-admin"||id==="gemini-training-admin")target.hidden=false;
  adminDialog.showModal();
  if(id==="user-directory-admin")void refreshUserDirectory(true);
  if(id==="user-history-admin")void refreshUserHistory(true);
@@ -1458,11 +1460,13 @@ function openAdminPopup(id,title){
  if(id==="sms-verify-admin")void smsVerifyAdmin.refresh();
  if(id==="home-banners-admin")void homeBannersAdmin.refresh();
  if(id==="terms-admin")void termsAdmin.refresh();
+ if(id==="gemini-training-admin")void geminiTrainingAdmin.refresh();
 }
 const mobilePackAdmin=wireMobilePackAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="mobile-pack-admin"});
 const offerPushAdmin=wireOfferPushAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="offer-push-admin"});
 const smsVerifyAdmin=wireSmsVerifyAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="sms-verify-admin"});
 const homeBannersAdmin=wireHomeBannersAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="home-banners-admin"});
+const geminiTrainingAdmin=wireGeminiTrainingAdmin({t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="gemini-training-admin"});
 const termsAdmin=wireTermsAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="terms-admin"});
 document.querySelectorAll("[data-admin-nav]").forEach(link=>{
  link.addEventListener("click",event=>{

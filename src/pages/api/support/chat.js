@@ -89,6 +89,7 @@ export async function POST({ request }) {
       message,
       isFirstTurn,
       history: body.history,
+      db: env?.DB,
     });
     return json({ reply, fallback: source === "fallback" });
   } catch {
