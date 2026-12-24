@@ -1,0 +1,9 @@
+.gp-trx-signal{display:block;margin-top:6px;font-size:12.5px;line-height:1.45;font-weight:600;border-radius:9px;padding:7px 10px}
+.gp-trx-signal[hidden]{display:none!important}
+.gp-trx-signal.is-error{color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-left:3.5px solid #dc2626}
+.gp-trx-signal.is-ok{color:#065f46;background:#ecfdf5;border:1px solid #a7f3d0}
+input.gp-trx-invalid{border-color:#dc2626!important;background:#fef2f2!important;box-shadow:0 0 0 3px rgba(220,38,38,.18)!important}
+input.gp-trx-ok{border-color:#10b981!important;box-shadow:0 0 0 3px rgba(16,185,129,.15)!important}
+@keyframes gp-trx-signal-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+input.gp-trx-shake{animation:gp-trx-signal-shake 400ms ease}
+@media (prefers-reduced-motion: reduce){input.gp-trx-shake{animation:none}}

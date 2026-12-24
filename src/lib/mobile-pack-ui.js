@@ -1,3 +1,4 @@
+import {wireTrxInput,checkTrxInput,showTrxInvalid,clearTrxSignal,duplicateTrxMessage} from './trx-signal.js';
 import {mobilePacks,rechargeNetworks} from './mobile-pack-catalog.js';
 import {icons} from './brands.js';
 import {validateTrx} from './trx-validate.js';
@@ -280,9 +281,8 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
  $('recharge-pack-submit').onclick=async event=>{
   if(busy||!order)return;
   const rawTrx=trxInput?trxInput.value:'';
-  const check=validateTrx(rawTrx,selectedProvider||order.provider||'');
-  if(!check.ok){showTrxError(isEnglish()?check.message_en:check.message_bn);return;}
-  const trx=check.trx;
+  if(!checkTrxInput(trxInput,selectedProvider||order.provider||'',{showEmpty:true})){trxInput?.focus();return;}
+  const trx=String(rawTrx).trim().toUpperCase();
   const button=event.currentTarget,id=order.id;
   busy=true;button.disabled=true;clearTrxError();
   try{
@@ -300,7 +300,8 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
    else if(code==='amount_mismatch')msg=t('পেমেন্টের টাকার পরিমাণ প্যাকের দামের সাথে মেলেনি। সঠিক পরিমাণ পাঠিয়ে আবার চেষ্টা করুন।','Payment amount does not match the pack price.');
    else if(code==='invalid_trx'||code==='trx_required')msg=(isEnglish()?error?.message_en:error?.message_bn)||t('সঠিক পেমেন্টের আসল ট্রানজ্যাকশন আইডি (TrxID) দিন।','Enter a valid payment Transaction ID (TrxID).');
    else if(code==='channel_unavailable')msg=t('এই পেমেন্ট মাধ্যমটি এখন বন্ধ আছে। অন্য একটি মাধ্যম বেছে নিন।','This payment method is currently unavailable. Choose another one.');
-   showTrxError(msg);
+   showTrxError(code==='payment_used'?duplicateTrxMessage():msg);
+   if(['payment_used','invalid_trx','trx_required','sms_not_found'].includes(code))showTrxInvalid(trxInput,code==='payment_used'?duplicateTrxMessage():msg);
   }
   finally{busy=false;button.disabled=false;}
  };
@@ -525,3 +526,5 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
  }
  void loadSlider();
 }
+
+wireTrxInput(trxInput,()=>selectedProvider||order?.provider||'',{expectedLength:p=>p==='bkash'?10:8});

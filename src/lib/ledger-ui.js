@@ -1,3 +1,4 @@
+import {wireTrxInput,checkTrxInput,clearTrxSignal,showTrxInvalid,duplicateTrxMessage} from './trx-signal.js';
 import {wireLockKeypad} from "./lock-keypad.js";
 import { saveWalletTabState, loadWalletTabState, clearWalletTabState } from "./tab-state.js";
 import {wireMobilePackUI} from './mobile-pack-ui.js';
@@ -492,6 +493,7 @@ function updateTransactionSummary(){
 $('order').addEventListener('input',updateTransactionSummary);$('order').addEventListener('input',updateOrderFeeBox);
 $('order').addEventListener('change',updateTransactionSummary);
 $('order-back').onclick=()=>{if(busy)return;const form=$('order');clearPinBoxes(form);clearBiometric('order');form.hidden=true;location.assign(unifiedHomeUrl())};
+wireTrxInput($('order')?.elements?.trx,()=>kind==='deposit'?$('provider').value:'',{ expectedLength: p => p === 'bkash' ? 10 : 8 });
 $('order').onsubmit=async e=>{
  e.preventDefault();if(busy||!state)return;
  const form=e.currentTarget,f=form.elements,value=f.amount.value;
@@ -504,6 +506,7 @@ $('order').onsubmit=async e=>{
    msg(t('সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।','Enter a valid 11-digit mobile number.'));return;
   }
  }
+ if(kind==='deposit'&&!checkTrxInput(f.trx,$('provider').value,{showEmpty:true})){f.trx.focus();return}
  if(kind==='deposit')body.accountType=state.providers.find(x=>x.provider===body.provider&&x.destination===body.destination)?.account_type;
  if(['mfssend','external'].includes(kind)){
   body.flow=kind==='mfssend'?'send':'cashout';body.payoutType=payoutType;
@@ -535,6 +538,8 @@ $('order').onsubmit=async e=>{
   msg(kind==='deposit'?t('অ্যাড মানি আবেদন জমা হয়েছে — অ্যাডমিন যাচাই ও অনুমোদন করলেই ব্যালেন্স যোগ হবে।','Add Money submitted — balance will be credited after Admin verification.'):statuses[r.status]);
   form.reset();clearPinBoxes(form);clearBiometric('order');form.hidden=true;nonce=signature=undefined;showReceipt(r.receipt);await refresh();void updateCount();
  }catch(e){
+  if(kind==='deposit'&&(e.code==='payment_used'||e.code==='conflict'||e.status===409))showTrxInvalid(f.trx,duplicateTrxMessage());
+  else if(kind==='deposit'&&(e.code==='invalid_trx'||e.code==='trx_required'))showTrxInvalid(f.trx,(en?e.message_en:e.message_bn)||undefined);
   if(e.code==='wrong_pin'||e.code==='wrong_password')msg(t('৬ সংখ্যার পিন সঠিক নয়।','Incorrect 6-digit PIN.'));else if(e.code==='pin_setup_required')msg(t('প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।','Set a 6-digit PIN in your Profile first.'));
   else if(e.code==='insufficient_balance')showBalanceWarning();
   else if(e.code==='recipient_changed')msg(t('প্রাপকের তথ্য পরিবর্তিত হয়েছে। আবার যাচাই করুন।','Recipient changed. Verify again.'));

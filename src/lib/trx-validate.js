@@ -3,7 +3,46 @@
 const DUMMY_TOKENS = [
   'TEST', 'FAKE', 'DEMO', 'ADMIN', 'QWERTY', 'ASDFGH', 'ZXCVBN',
   'IITRD', '1234', '0000', 'ABCD', 'TRXID', 'TXNID', 'BKASH', 'NAGAD', 'ROCKET', 'UPAY',
+  'DUMMY', 'SAMPLE', 'HELLO', 'WORLD', 'ERROR', 'NULL', 'NONE', 'FREE', 'CASH', 'PAID', 'MONEY', 'GLOBAL', 'PAY123',
 ];
+
+// Keyboard walks / short runs (checked forwards and backwards).
+const KEYBOARD_WALKS = ['ASDF', 'QWER', 'ZXCV', 'HJKL', '0987', '9876', '6789', '5678', '2345', '3456', '4567'];
+
+// True when the whole string is a repetition of a 2- or 3-character block (ABABABABAB, 1212121212, ABCABCABC).
+function isRepeatingBlock(s) {
+  for (const p of [2, 3]) {
+    if (s.length >= p * 3 && s.length % p === 0) {
+      const block = s.slice(0, p);
+      if (block.repeat(s.length / p) === s) return true;
+    }
+  }
+  // Also catch a repeated block that fills the string except a trailing partial block (e.g. ABABABAB).
+  for (const p of [2, 3]) {
+    if (s.length >= p * 4) {
+      const block = s.slice(0, p);
+      let ok = true;
+      for (let i = 0; i < s.length; i++) if (s[i] !== block[i % p]) { ok = false; break; }
+      if (ok) return true;
+    }
+  }
+  return false;
+}
+
+// True when most of the string is one keyboard walk / digit run repeated or chained.
+function hasKeyboardWalk(s) {
+  const rev = x => x.split('').reverse().join('');
+  for (const w of KEYBOARD_WALKS) {
+    for (const walk of [w, rev(w)]) {
+      if (!s.includes(walk)) continue;
+      // Only flag when the walk (or its repeats) makes up the bulk of the ID, so a real ID
+      // that merely happens to contain e.g. "2345" still passes.
+      const stripped = s.split(walk).join('');
+      if (stripped.length <= Math.floor(s.length * 0.25)) return true;
+    }
+  }
+  return false;
+}
 
 export function normalizeTrx(raw) {
   return typeof raw === 'string' ? raw.trim().toUpperCase() : '';
@@ -63,6 +102,9 @@ export function validateTrx(raw, provider = '') {
 
   // Anti-fake checks applied across all providers.
   if (/(.)\1{4,}/.test(trx) || new Set(trx).size < 3 || isPureSequence(trx)) {
+    return fail(trx, 'invalid_trx', 'এটি সঠিক ট্রানজ্যাকশন আইডি নয়। আসল পেমেন্টের TrxID দিন।', 'This does not look like a real Transaction ID. Enter your real payment TrxID.');
+  }
+  if (isRepeatingBlock(trx) || hasKeyboardWalk(trx)) {
     return fail(trx, 'invalid_trx', 'এটি সঠিক ট্রানজ্যাকশন আইডি নয়। আসল পেমেন্টের TrxID দিন।', 'This does not look like a real Transaction ID. Enter your real payment TrxID.');
   }
   for (const bad of DUMMY_TOKENS) {

@@ -1,3 +1,4 @@
+import { wireTrxInput, checkTrxInput, showTrxInvalid, duplicateTrxMessage } from './trx-signal.js';
 import { collectTxAuth } from "./tx-pin-modal.js";
 import { wireWalletLockLifecycle } from "./wallet-lock-lifecycle.js";
 // Wallet Homepage popups: "অ্যাড মানি" -> Mobile Banking popup, "ব্যাংক" -> Bank Transfer popup.
@@ -155,6 +156,7 @@ mfsForm?.addEventListener("submit", async (e) => {
   const phoneOk = selectedMfs.provider === "rocket" ? /^01[3-9][0-9]{8,9}$/ : /^01[3-9][0-9]{8}$/;
   if (!phoneOk.test(sender)) { status.textContent = t("সঠিক প্রেরকের মোবাইল নম্বর দিন।", "Enter a valid sender mobile number."); return; }
   if (!trx) { status.textContent = t("ট্রানজেকশন আইডি দিন।", "Enter the Transaction ID."); return; }
+  if (!checkTrxInput(f.trx, selectedMfs.provider, { showEmpty: true })) { f.trx.focus(); return; }
   if (!/^[A-Z0-9]{5,40}$/.test(trx)) { status.textContent = t("সঠিক ট্রানজেকশন আইডি দিন।", "Enter a valid Transaction ID."); return; }
   if (!amount || amount < 100 || amount > 10000000) { status.textContent = t("সঠিক পরিমাণ দিন (১ – ১,০০,০০০ টাকা)।", "Enter a valid amount (1 – 100,000 BDT)."); return; }
   if (sitekey && !captchaToken(mfsForm)) { status.textContent = t("নিচের নিরাপত্তা যাচাই সম্পন্ন করুন।", "Complete the security check below."); return; }
@@ -169,7 +171,7 @@ mfsForm?.addEventListener("submit", async (e) => {
     status.textContent = "";
     const notice = $("gp-home-mfs-notice"); notice.hidden = false; $("gp-home-mfs-receipt-mark").hidden=false;
     notice.textContent = t("অ্যাড মানি আবেদন সফলভাবে জমা হয়েছে। বেটা সংস্করণে অ্যাডমিন লেনদেন যাচাই ও অনুমোদন করলে যাচাইকৃত অর্থ এবং প্রযোজ্য অনুমোদিত বোনাস ওয়ালেটে যুক্ত হবে।", "Add Money request submitted successfully. In beta, verified funds and any applicable approved bonus are credited after admin review.");
-  } catch (err) { status.textContent = errorText(err); f.pin.value = ""; }
+  } catch (err) { status.textContent = errorText(err); f.pin.value = ""; if (["payment_used", "conflict", "invalid_trx", "trx_required"].includes(err?.code) || err?.status === 409) showTrxInvalid(f.trx, err?.code === "invalid_trx" || err?.code === "trx_required" ? errorText(err) : duplicateTrxMessage()); }
   finally { resetCaptcha(mfsForm); btn.disabled = false; }
 });
 
@@ -335,3 +337,5 @@ wireWalletLockLifecycle({
   lockRequest: () => fetch("/app/control", { method: "POST", headers: { "Content-Type": "application/json", "X-GP": "1" }, body: JSON.stringify({ action: "wallet-pin-lock" }), credentials: "same-origin", cache: "no-store", keepalive: true }).catch(() => {}),
   isBiometricActive: () => window.gpBiometricPromptActive === true,
 });
+
+wireTrxInput(mfsForm?.elements?.trx, () => selectedMfs?.provider || '', { expectedLength: p => p === 'bkash' ? 10 : 8 });
