@@ -1,4 +1,5 @@
 import { wireTrxInput, checkTrxInput, showTrxInvalid, duplicateTrxMessage } from './trx-signal.js';
+import { ORDER_COUNTDOWN_MS, formatCountdownClock } from './order-countdown.js';
 import { collectTxAuth } from "./tx-pin-modal.js";
 import { wireWalletLockLifecycle } from "./wallet-lock-lifecycle.js";
 // Wallet Homepage popups: "অ্যাড মানি" -> Mobile Banking popup, "ব্যাংক" -> Bank Transfer popup.
@@ -79,6 +80,8 @@ function errorText(e) {
   if (e?.code === "wrong_pin" || e?.code === "wrong_password") return t("৬ সংখ্যার পিন সঠিক নয়।", "Incorrect 6-digit PIN.");
   if (e?.code === "pin_setup_required") return t("প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।", "Set a 6-digit PIN in your Profile first.");
   if (e?.code === "pin_required" || e?.code === "invalid_pin") return t("সঠিক ৬ সংখ্যার পিন দিন।", "Enter a valid 6-digit PIN.");
+  if (e?.code === "sms_not_found") return t("SMS যাচাই ব্যর্থ হয়েছে: এই TrxID-এর কোনো পেমেন্ট SMS পাওয়া যায়নি। আসল পেমেন্টের সঠিক TrxID দিন।", "SMS verification failed: no matching payment SMS found for this TrxID.");
+  if (e?.code === "amount_mismatch") return t("SMS যাচাই ব্যর্থ হয়েছে: পেমেন্টের পরিমাণ বা নম্বরের সাথে মেলেনি।", "SMS verification failed: payment amount or number did not match.");
   if (e?.code === "trx_required" || e?.code === "invalid_trx") return t("সঠিক ট্রানজেকশন আইডি দিন।", "Enter a valid Transaction ID.");
   if (String(e?.code || "").startsWith("captcha")) return t("নিচের নিরাপত্তা যাচাই সম্পন্ন করুন।", "Complete the security check below.");
   if (e?.status === 409) return t("এই ট্রানজেকশন আইডি/রেফারেন্স আগে ব্যবহৃত হয়েছে বা নম্বর পরিবর্তিত হয়েছে। যাচাই করে আবার চেষ্টা করুন।", "This Transaction ID/reference was already used or the number changed. Check and try again.");
@@ -136,6 +139,9 @@ for (const card of mfsDlg?.querySelectorAll("[data-home-mfs]") || []) card.addEv
     return;
   }
   notice.hidden = true; $("gp-home-mfs-receipt-mark").hidden=true; selectedMfs = ch; mfsNonce = null;
+  const MFS_LOGOS = { bkash: "/images/bkash.svg", nagad: "/images/nagad.png", rocket: "/images/rocket.svg", upay: "/images/upay.svg" };
+  const logoEl = $("gp-home-mfs-logo");
+  if (logoEl) { logoEl.src = MFS_LOGOS[code] || ""; logoEl.alt = MFS_NAMES[code] || code; logoEl.hidden = !MFS_LOGOS[code]; }
   $("gp-home-mfs-provider").textContent = MFS_NAMES[code] || code;
   const type = $("gp-home-mfs-type");
   type.textContent = ch.account_type === "agent" ? t("এজেন্ট · ক্যাশ আউট", "Agent · Cash Out") : t("পার্সোনাল · সেন্ড মানি", "Personal · Send Money");
@@ -150,11 +156,9 @@ mfsForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const status = $("gp-home-mfs-status"), f = mfsForm.elements, btn = mfsForm.querySelector("[type=submit]");
   if (!selectedMfs || !walletState) return;
-  const sender = normalizeDigits(f.sender.value).replace(/[\s-]/g, "");
+  const sender = f.sender ? normalizeDigits(f.sender.value).replace(/[\s-]/g, "") : "";
   const trx = normalizeDigits(f.trx.value).toUpperCase();
   const amount = toPaisa(f.amount.value);
-  const phoneOk = selectedMfs.provider === "rocket" ? /^01[3-9][0-9]{8,9}$/ : /^01[3-9][0-9]{8}$/;
-  if (!phoneOk.test(sender)) { status.textContent = t("সঠিক প্রেরকের মোবাইল নম্বর দিন।", "Enter a valid sender mobile number."); return; }
   if (!trx) { status.textContent = t("ট্রানজেকশন আইডি দিন।", "Enter the Transaction ID."); return; }
   if (!checkTrxInput(f.trx, selectedMfs.provider, { showEmpty: true })) { f.trx.focus(); return; }
   if (!/^[A-Z0-9]{5,40}$/.test(trx)) { status.textContent = t("সঠিক ট্রানজেকশন আইডি দিন।", "Enter a valid Transaction ID."); return; }
@@ -170,8 +174,18 @@ mfsForm?.addEventListener("submit", async (e) => {
     for (const c of mfsDlg.querySelectorAll("[data-home-mfs]")) c.setAttribute("aria-pressed", "false");
     status.textContent = "";
     const notice = $("gp-home-mfs-notice"); notice.hidden = false; $("gp-home-mfs-receipt-mark").hidden=false;
-    notice.textContent = t("অ্যাড মানি আবেদন সফলভাবে জমা হয়েছে। বেটা সংস্করণে অ্যাডমিন লেনদেন যাচাই ও অনুমোদন করলে যাচাইকৃত অর্থ এবং প্রযোজ্য অনুমোদিত বোনাস ওয়ালেটে যুক্ত হবে।", "Add Money request submitted successfully. In beta, verified funds and any applicable approved bonus are credited after admin review.");
-  } catch (err) { status.textContent = errorText(err); f.pin.value = ""; if (["payment_used", "conflict", "invalid_trx", "trx_required"].includes(err?.code) || err?.status === 409) showTrxInvalid(f.trx, err?.code === "invalid_trx" || err?.code === "trx_required" ? errorText(err) : duplicateTrxMessage()); }
+    const endsAt = Number(txOut.result?.receipt?.countdown_ends_at || (Date.now() + ORDER_COUNTDOWN_MS));
+    if (window.__gpHomeCountdownTimer) clearInterval(window.__gpHomeCountdownTimer);
+    const paintCountdown = () => {
+      const rem = Math.max(0, endsAt - Date.now());
+      notice.textContent = rem > 0
+        ? t("অপেক্ষমাণ · " + formatCountdownClock(rem, false) + " — অ্যাড মানি আবেদন জমা হয়েছে। অ্যাডমিন অনুমোদন করলেই সাথে সাথে আপনার ওয়ালেটে টাকা যুক্ত হবে।", "Waiting · " + formatCountdownClock(rem, true) + " — Add Money submitted. Funds credit immediately once Admin approves.")
+        : t("পেন্ডিং — অ্যাড মানি আবেদন অ্যাডমিন যাচাইয়ের জন্য অপেক্ষা করছে। অনুমোদন করলেই ওয়ালেটে টাকা যুক্ত হবে।", "Pending — Add Money request is awaiting Admin approval.");
+      if (rem <= 0 && window.__gpHomeCountdownTimer) { clearInterval(window.__gpHomeCountdownTimer); window.__gpHomeCountdownTimer = null; }
+    };
+    paintCountdown();
+    window.__gpHomeCountdownTimer = setInterval(paintCountdown, 1000);
+  } catch (err) { status.textContent = errorText(err); f.pin.value = ""; if (["payment_used", "conflict", "invalid_trx", "trx_required", "sms_not_found", "amount_mismatch"].includes(err?.code) || err?.status === 409) showTrxInvalid(f.trx, ["invalid_trx", "trx_required", "sms_not_found", "amount_mismatch"].includes(err?.code) ? errorText(err) : duplicateTrxMessage()); }
   finally { resetCaptcha(mfsForm); btn.disabled = false; }
 });
 
@@ -339,3 +353,13 @@ wireWalletLockLifecycle({
 });
 
 wireTrxInput(mfsForm?.elements?.trx, () => selectedMfs?.provider || '', { expectedLength: p => p === 'bkash' ? 10 : 8 });
+
+for (const btn of document.querySelectorAll('[data-amount-presets="home-mfs"] [data-amt]')) {
+  btn.addEventListener('click', () => {
+    const inp = mfsForm?.elements?.amount;
+    if (!inp) return;
+    inp.value = btn.dataset.amt;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    for (const b of document.querySelectorAll('[data-amount-presets="home-mfs"] [data-amt]')) b.setAttribute('aria-pressed', String(b === btn));
+  });
+}

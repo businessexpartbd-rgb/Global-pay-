@@ -7,6 +7,7 @@ export function wireMobilePackAdmin({api,t,isActive}){
  const label=p=>(p.title?p.title+' · ':'')+(p.gb?p.gb+t(' জিবি',' GB'):t('আনলিমিটেড','Unlimited'))+' · '+p.days+t(' দিন',' days')+' · ৳'+p.price;
  const networks={gp:'Grameenphone',robi:'Robi',airtel:'Airtel',banglalink:'Banglalink',teletalk:'Teletalk'};
  const labels={pending:t('পেন্ডিং','Pending'),processing:t('প্রক্রিয়াধীন','Processing'),completed:t('কনফার্মড','Confirmed'),rejected:t('বাতিল','Rejected')};
+ const fmtCd=(ms)=>{const s=Math.max(0,Math.ceil(ms/1000)),mm=String(Math.floor(s/60)).padStart(2,'0'),ss=String(s%60).padStart(2,'0');return en?(mm+':'+ss):(mm+':'+ss).replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[d]);};
  let generation=0,editing=null,form=null;
 
  function field(text,input){const l=make('label',text);l.append(input);return l;}
@@ -88,6 +89,8 @@ export function wireMobilePackAdmin({api,t,isActive}){
     const name=(row.title?row.title+' · ':'')+(row.days!=null?((row.gb?row.gb+t(' জিবি',' GB'):t('আনলিমিটেড','Unlimited'))+' · '+row.days+t(' দিন',' days')):row.pack);
     card.append(make('strong',name+' · ৳'+(row.amount/100)+' · '+labels[row.status]),
      make('p',(networks[row.network]||row.network)+' · '+row.phone),
+     (()=>{const cp=make('button',t('নম্বর কপি','Copy number'));cp.type='button';cp.className='gp-admin-copy-btn';cp.onclick=async()=>{try{await navigator.clipboard.writeText(row.phone);cp.textContent=t('কপি হয়েছে','Copied');setTimeout(()=>{cp.textContent=t('নম্বর কপি','Copy number');},1500);}catch{}};return cp;})(),
+     ...(row.status==='pending'&&Number(row.countdown_ends_at)>Date.now()?[(()=>{const cd=make('small',t('অপেক্ষমাণ · ','Waiting · ')+fmtCd(Number(row.countdown_ends_at)-Date.now()),'gp-order-countdown');cd.dataset.packCountdownEnd=String(row.countdown_ends_at);return cd;})()]:[]),
      make('p',row.provider+' · '+row.destination+' · TrxID: '+row.trx),
      make('span',Number(row.sms_verified)===1?t('✓ SMS ভেরিফায়েড','✓ SMS Verified'):t('ম্যানুয়াল চেক','Manual check'),Number(row.sms_verified)===1?'sms-tag is-used':'sms-tag is-manual'));
     if(row.provider_ref)card.append(make('p',row.provider_ref));
@@ -118,3 +121,5 @@ export function wireMobilePackAdmin({api,t,isActive}){
  $('mobile-pack-admin-refresh').onclick=()=>void refresh();
  return {refresh,clear(){generation++;resetForm();status.textContent='';configs.replaceChildren();orders.replaceChildren();}};
 }
+
+setInterval(()=>{const els=document.querySelectorAll('[data-pack-countdown-end]');if(!els.length)return;const now=Date.now();const isEn=document.documentElement.lang==='en';for(const s of els){const rem=Number(s.dataset.packCountdownEnd||0)-now;if(rem>0){const sec=Math.max(0,Math.ceil(rem/1000)),txt=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');s.textContent=(isEn?'Waiting · ':'অপেক্ষমাণ · ')+(isEn?txt:txt.replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[d]));}else{s.textContent=isEn?'Pending':'পেন্ডিং';delete s.dataset.packCountdownEnd;}}},1000);

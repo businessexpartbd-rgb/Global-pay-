@@ -367,3 +367,24 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 
 body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle[aria-pressed=true] strong{color:#151515;font-weight:800;font-variant-numeric:tabular-nums}
 .tx-fee-recipient{font-size:12.5px;color:#5a4050;border-bottom:1px dashed #f1d9e6;margin-bottom:5px;padding-bottom:5px;overflow-wrap:anywhere}
+
+/* GB-46: Payment card header (logo + operator + account type pill), amount presets, countdown badge */
+.gp-paycard-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(15,23,42,.08)}
+.gp-paycard-logo{width:34px;height:34px;object-fit:contain;border-radius:8px;background:#fff;padding:3px;box-shadow:0 1px 3px rgba(15,23,42,.08);flex:0 0 34px}
+.gp-paycard-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.gp-paycard-title strong{font-size:15px;font-weight:700;color:#0f172a}
+.gp-paycard-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#eef2ff;color:#3730a3;border:1px solid rgba(55,48,163,.16)}
+.gp-amount-presets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+.gp-amount-presets button{appearance:none;border:1px solid rgba(15,23,42,.14);background:#fff;color:#0f172a;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.gp-amount-presets button[aria-pressed="true"],.gp-amount-presets button:hover{background:#0f766e;border-color:#0f766e;color:#fff}
+.gp-order-countdown{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid rgba(146,64,14,.2);font-variant-numeric:tabular-nums}
+.gp-admin-copy-btn{display:inline-flex;align-items:center;gap:4px;margin:4px 6px 4px 0;padding:4px 10px;border-radius:8px;border:1px solid rgba(15,23,42,.18);background:#f8fafc;color:#0f172a;font-size:12px;font-weight:600;cursor:pointer}
+
+/* GB-46: Wallet Add Money payment card header spacing & pill */
+.gp-wallet-pay-card{background:#fff;border:1px solid rgba(15,23,42,.1);border-radius:14px;padding:12px 14px;margin:10px 0}
+.gp-wallet-pay-card .gp-home-num-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(15,23,42,.08)}
+.gp-wallet-pay-card .gp-home-num-brand{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.gp-wallet-pay-card .gp-home-mfs-logo{width:34px;height:24px;object-fit:contain;flex:0 0 auto}
+.gp-wallet-pay-card .gp-home-type{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#fdf2f8;color:#9d174d;border:1px solid rgba(157,23,77,.18);white-space:nowrap}
+.gp-wallet-pay-card .gp-pay-num-row{display:flex;align-items:flex-end;gap:8px}
+.gp-wallet-pay-card .gp-pay-num-row label{flex:1;margin:0}

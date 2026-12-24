@@ -28,14 +28,16 @@ const t = (bn: string, english: string) => (en ? english : bn);
     </div>
     <form id="gp-home-mfs-form" class="gp-home-pop-form" hidden novalidate>
       <div class="gp-home-num-card">
-        <div class="gp-home-num-top"><strong id="gp-home-mfs-provider"></strong><span id="gp-home-mfs-type" class="gp-home-type"></span></div>
+        <div class="gp-home-num-top"><span class="gp-home-num-brand"><img id="gp-home-mfs-logo" class="gp-home-mfs-logo" src="/images/bkash.svg" alt="" width="40" height="24" hidden/><strong id="gp-home-mfs-provider"></strong></span><span id="gp-home-mfs-type" class="gp-home-type"></span></div>
         <small>{t('পেমেন্ট নম্বর','Payment number')}</small>
         <div class="gp-home-num-row"><span id="gp-home-mfs-number" class="gp-home-num"></span><button type="button" id="gp-home-mfs-copy" class="gp-home-copy">{t('কপি','Copy')}</button></div>
       </div>
       <p class="gp-home-beta">{t('বেটা মোডে অ্যাড মানি অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, Add Money requests are credited after Admin verification & approval, and you will receive a notification.')}</p>
-      <label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="01XXXXXXXXX" required/></label>
       <label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেট/উপায় ট্রানজেকশন আইডি','bKash/Nagad/Rocket/Upay transaction ID')}/></label>
-      <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="text" inputmode="decimal" autocomplete="off" required/></label>
+      <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="text" inputmode="decimal" autocomplete="off" required placeholder={t('যে পরিমাণ টাকা পাঠিয়েছেন','Amount you sent')}/></label>
+      <div class="gp-amount-presets" data-amount-presets="home-mfs" role="group" aria-label={t('দ্রুত পরিমাণ বাছাই','Quick amount presets')}>
+        {[50,100,200,500,1000,2000,5000].map(v => <button type="button" class="gp-amt-pill" data-amt={String(v)}>৳{en ? v.toLocaleString('en-BD') : v.toLocaleString('bn-BD')}</button>)}
+      </div>
       <label class="gp-home-pin" hidden>{t('৬ সংখ্যার পিন','6-digit PIN')}<span class="gp-home-pin-row"><input id="gp-home-mfs-tx-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"/><button type="button" class="gp-home-eye" data-pin-eye aria-pressed="false">{t('দেখুন','Show')}</button></span></label>
       <a id="gp-home-mfs-biometric-link" class="gp-home-pop-login-btn" hidden href={en?"/app/wallet/?lang=en&mode=deposit":"/app/wallet/?mode=deposit"}>{t("ওয়ালেটে ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন","Confirm with fingerprint in Wallet")}</a>
       <div class="gp-home-captcha" data-home-captcha="wallet-order"><div class="captcha-widget"></div><p class="gp-home-captcha-status" role="status">{t('নিরাপত্তা যাচাই প্রস্তুত হচ্ছে…','Preparing security check…')}</p></div>

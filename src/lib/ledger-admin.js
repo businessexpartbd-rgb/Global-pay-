@@ -1,3 +1,4 @@
+import { countdownRemainingMs, formatCountdownClock } from './order-countdown.js';
 import { walletImage } from "./wallet-image.js";
 import { BANK_COUNTRIES, BANK_CURRENCIES, BANK_LOGOS, matchBankLogoKey, bankLogoSvgDataUri, resolveBankLogoSrc } from "./bank-logos.js";
 export function createLedgerAdmin({api,t,isActive}){
@@ -74,6 +75,19 @@ export function createLedgerAdmin({api,t,isActive}){
     const card=el('article','');card.append(el('strong',(row.kind==='external'?(row.flow==='send'?t('টাকা পাঠান','Send Money'):t('ক্যাশ আউট','Cash Out')):(names[row.kind]||row.kind))+' · ৳'+(row.amount/100).toFixed(2)+' · '+labels[row.status]));
     addProviderIcon(card,row.provider);
     for(const line of ['#'+row.seq+' · '+row.id,row.provider+' · '+row.destination+(row.destination_type?' · '+row.destination_type:'')+(row.payout_type?' · '+row.payout_type:''),row.uid,row.review_ref||'',row.kind==='deposit'?row.sender+' · '+row.trx:row.plan])if(line)card.append(el('p',line));
+    if(row.destination&&['external','recharge','deposit'].includes(row.kind)){
+     const cp=el('button',t('নম্বর কপি','Copy number'));cp.type='button';cp.className='gp-admin-copy-btn';
+     cp.onclick=async()=>{try{await navigator.clipboard.writeText(row.destination);cp.textContent=t('কপি হয়েছে','Copied');note(t('নম্বর কপি হয়েছে: ','Copied number: ')+row.destination);setTimeout(()=>{cp.textContent=t('নম্বর কপি','Copy number');},1600);}catch{note(t('কপি করা যায়নি।','Could not copy.'));}};
+     card.append(cp);
+    }
+    if(row.status==='pending'){
+     const rem=countdownRemainingMs(row);
+     if(rem>0){
+      const cd=el('small',t('অপেক্ষমাণ · ','Waiting · ')+formatCountdownClock(rem,en));
+      cd.className='gp-order-countdown';cd.dataset.adminCountdownEnd=String(row.countdown_ends_at||((Date.parse(String(row.created||'').replace(' ','T')+'Z')||Date.now())+300000));
+      card.append(cd);
+     }
+    }
     const options=row.kind==='deposit'&&row.status==='pending'?['approve','reject']:['external','recharge'].includes(row.kind)&&row.status==='pending'?['claim','refund']:row.status==='processing'?['settle','refund']:[];
     for(const action of options){
       const btn=el('button',actions[action]);btn.type='button';
@@ -778,3 +792,5 @@ export function createLedgerAdmin({api,t,isActive}){
 
  return {load,lock,loadArb,applyAdminFocus};
 }
+
+setInterval(()=>{const els=document.querySelectorAll('[data-admin-countdown-end]');if(!els.length)return;const now=Date.now();for(const s of els){const rem=Number(s.dataset.adminCountdownEnd||0)-now;if(rem>0)s.textContent=t('অপেক্ষমাণ · ','Waiting · ')+formatCountdownClock(rem,en);else{s.textContent=t('পেন্ডিং','Pending');delete s.dataset.adminCountdownEnd;}}},1000);

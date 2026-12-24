@@ -111,13 +111,13 @@ export async function customerDashboard({b,sql,db,uid,token,now,reply}){
     sql('SELECT coalesce((SELECT balance FROM gp_wallet_balances WHERE account=?),0) AS amount','user:'+uid),
     sql("SELECT coalesce(sum(amount+fee),0) AS amount FROM gp_wallet_order_state WHERE uid=? AND status IN ('pending','processing') AND kind IN ('external','recharge')",uid),
     sql("SELECT coalesce(sum(amount),0) AS amount FROM gp_bill_orders WHERE uid=? AND status IN ('pending','processing')",uid),
-    sql(`SELECT seq,id,kind,provider,destination,trx AS reference,amount,fee,status,created,
+    sql(`SELECT seq,id,kind,provider,destination,trx AS reference,amount,fee,status,created,countdown_ends_at,
         CASE WHEN kind='deposit' THEN 'credit' ELSE 'debit' END AS direction,
         coalesce((SELECT flow FROM gp_wallet_payout_meta WHERE order_id=gp_wallet_order_state.id),'') AS flow,
         coalesce((SELECT account_type FROM gp_wallet_payout_meta WHERE order_id=gp_wallet_order_state.id),'') AS payout_type
         FROM gp_wallet_order_state WHERE uid=? AND seq<?
       UNION ALL
-      SELECT seq,id,'incoming' AS kind,'globalpay' AS provider,'' AS destination,'' AS reference,amount,0 AS fee,'completed' AS status,created,'credit' AS direction,'' AS flow,'' AS payout_type
+      SELECT seq,id,'incoming' AS kind,'globalpay' AS provider,'' AS destination,'' AS reference,amount,0 AS fee,'completed' AS status,created,NULL AS countdown_ends_at,'credit' AS direction,'' AS flow,'' AS payout_type
         FROM gp_wallet_orders WHERE kind='internal' AND destination=? AND seq<?
       ORDER BY seq DESC LIMIT 100`,uid,before,uid,before),
     sql(`SELECT r.id,'bank_deposit' AS kind,coalesce(k.bank_name,r.country) AS provider,r.currency AS destination,r.transfer_ref AS reference,

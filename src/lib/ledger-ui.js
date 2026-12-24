@@ -1,4 +1,5 @@
 import {wireTrxInput,checkTrxInput,clearTrxSignal,showTrxInvalid,duplicateTrxMessage} from './trx-signal.js';
+import { countdownRemainingMs, formatCountdownClock } from './order-countdown.js';
 import {wireLockKeypad} from "./lock-keypad.js";
 import { saveWalletTabState, loadWalletTabState, clearWalletTabState } from "./tab-state.js";
 import {wireMobilePackUI} from './mobile-pack-ui.js';
@@ -421,7 +422,12 @@ function providerChange(){
  const channel=available.find(x=>x.id===selectedDepositId)||available[0]||null;
  selectedDepositId=channel?.id||'';
  $('provider-type').hidden=!channel;
- $('provider-type').textContent=channel?(channel.account_type==='agent'?t('Agent · Cash Out করে পাঠান','Agent · Use Cash Out'):t('Personal · Send Money করে পাঠান','Personal · Use Send Money')):'';
+ const pillText=!channel?'':channel.account_type==='agent'?t('এজেন্ট · ক্যাশ আউট','Agent · Cash Out'):channel.account_type==='merchant'?t('মার্চেন্ট · পেমেন্ট','Merchant · Payment'):t('পার্সোনাল · সেন্ড মানি','Personal · Send Money');
+ $('provider-type').textContent=pillText;
+ const dLogo=$('deposit-card-logo'),dOp=$('deposit-card-provider'),dPill=$('deposit-card-type');
+ if(dLogo){const ic=logos[p]||icons[p];if(ic&&channel){dLogo.src=ic;dLogo.alt=names[p]||p;dLogo.hidden=false;}else dLogo.hidden=true;}
+ if(dOp)dOp.textContent=names[p]||p;
+ if(dPill)dPill.textContent=pillText;
  if(kind==='deposit'){
   const list=$('deposit-number-list');
   list.replaceChildren();
@@ -472,9 +478,10 @@ for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>
   }
  }
  $('provider-box').hidden=kind==='internal'||['external','mfssend'].includes(kind);$('deposit-box').hidden=kind!=='deposit'||!providers.length;$('destination-box').hidden=kind==='deposit';$('plan-box').hidden=kind!=='recharge';
- $('transfer-check').hidden=kind!=='internal';form.elements.pin.required=false;form.elements.pin.disabled=false;form.elements.sender.required=kind==='deposit';form.elements.trx.required=kind==='deposit';form.elements.destination.required=kind!=='deposit';clearPinBoxes(form);clearBiometric('order');
- $('destination-label').textContent=kind==='internal'?t('প্রাপকের ওয়ালেট আইডি','Recipient wallet ID'):kind==='mfssend'?t('প্রাপকের সেন্ড মানি নম্বর','Recipient Send Money number'):kind==='external'?t('মার্চেন্ট / এজেন্ট / পার্সোনাল নম্বর','Merchant / Agent / Personal number'):t('প্রাপকের নম্বর','Recipient number');
- const destInput=form.elements.destination;destInput.inputMode=['external','mfssend'].includes(kind)?'numeric':'text';destInput.maxLength=['external','mfssend'].includes(kind)?12:36;destInput.placeholder=['external','mfssend'].includes(kind)?'01XXXXXXXXX':'';
+ $('transfer-check').hidden=kind!=='internal';if(form.elements.pin){form.elements.pin.required=false;form.elements.pin.disabled=false;}if(form.elements.sender)form.elements.sender.required=false;if(form.elements.trx)form.elements.trx.required=kind==='deposit';if(form.elements.destination)form.elements.destination.required=kind!=='deposit';clearPinBoxes(form);clearBiometric('order');
+ $('destination-label').textContent=kind==='internal'?t('প্রাপকের ওয়ালেট আইডি','Recipient wallet ID'):['mfssend','external'].includes(kind)?t('প্রাপকের নাম্বার','Recipient number'):t('প্রাপকের নম্বর','Recipient number');
+ const destInput=form.elements.destination;const isMfsOut=['external','mfssend'].includes(kind);const isNagadOut=isMfsOut&&$('provider').value==='nagad';destInput.inputMode=isMfsOut?'numeric':'text';destInput.maxLength=isNagadOut?16:isMfsOut?12:36;destInput.placeholder=isNagadOut?t('01XXXXXXXXX বা ১৬ ডিজিটের নগদ ভার্চুয়াল নম্বর','01XXXXXXXXX or 16-digit Nagad virtual number'):isMfsOut?'01XXXXXXXXX':'';
+ const presetWrap=document.querySelector('[data-amount-presets="order"]');if(presetWrap)presetWrap.hidden=kind!=='deposit';
  if($('order-balance-warning'))$('order-balance-warning').hidden=true;
  $('order-hint').textContent=kind==='internal'?t('আইডি নিশ্চিত করুন। চার্জ ০% (সম্পূর্ণ ফ্রি) — ট্রান্সফার সঙ্গে সঙ্গে সম্পন্ন হবে।','Verify the wallet ID. 0% fee (free) — completes immediately.'):kind==='deposit'?t('লেনদেনের সঠিক ট্রানজাকশন আইডি দিন। অ্যাডমিন প্রকৃত অর্থপ্রাপ্তি যাচাই ও অনুমোদন করলেই ব্যালেন্স যোগ হবে।','Enter the actual transaction reference. Balance credits only after Admin verifies real payment.'):kind==='external'?t('ক্যাশ আউটে ০.৫% চার্জ প্রযোজ্য এবং তা আপনার যাচাইকৃত ব্যালেন্স থেকে কাটা হবে।','0.5% Cash Out fee applies and is debited from your verified balance.'):kind==='mfssend'?t('বিকাশ, নগদ, রকেট বা উপায়ে সেন্ড মানি — চার্জ ০%। যাচাইকৃত ব্যালেন্স থেকে টাকা কাটা হবে।','Send Money to bKash, Nagad, Rocket or Upay — 0% fee, debited from your verified balance.'):t('মোবাইল রিচার্জের অনুরোধ প্রকৃত রিচার্জ যাচাইয়ের পর সম্পন্ন হবে।','Recharge requests complete after actual recharge is verified.');
  providerChange();setupPayoutPanels();updateOrderFeeBox();updateTransactionSummary();updateBiometricButtons();form.hidden=false;mountCaptcha(form);form.scrollIntoView({block:'nearest',behavior:'instant'});const subBtn=form.querySelector('[type=submit]');if(!providers.length){subBtn.disabled=true;msg(t('কোনো পেমেন্ট নম্বর চালু নেই।','No payment number is enabled.'));}else if(captchaStates.has(form)&&sitekey){subBtn.disabled=!captchaStates.get(form).token;}else{subBtn.disabled=false;}
@@ -511,8 +518,8 @@ $('order').onsubmit=async e=>{
  if(['mfssend','external'].includes(kind)){
   body.flow=kind==='mfssend'?'send':'cashout';body.payoutType=payoutType;
   const num=String(body.destination||'').replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[\s-]/g,'').replace(/^\+?88/,'');body.destination=num;
-  const okNum=body.provider==='rocket'?/^01[3-9]\d{8,9}$/.test(num):/^01[3-9]\d{8}$/.test(num);
-  if(!okNum){msg(t('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)।','Enter a valid mobile number (01XXXXXXXXX).'));return}
+  const okNum=body.provider==='rocket'?/^01[3-9]\d{8,9}$/.test(num):body.provider==='nagad'?(/^01[3-9]\d{8}$/.test(num)||/^\d{16}$/.test(num)):/^01[3-9]\d{8}$/.test(num);
+  if(!okNum){msg(body.provider==='nagad'?t('১১ ডিজিটের মোবাইল নম্বর বা ১৬ ডিজিটের নগদ ভার্চুয়াল নম্বর দিন।','Enter an 11-digit mobile number or 16-digit Nagad virtual number.'):t('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)।','Enter a valid mobile number (01XXXXXXXXX).'));return}
   const need=kind==='external'?body.amount+Math.round(body.amount*5/1000):body.amount;
   if(need>Number(state.balance||0)){showBalanceWarning();return}
  }
@@ -551,6 +558,8 @@ window.addEventListener('pageshow',e=>{if(e.persisted){checkPinLockOnReturn();if
 window.addEventListener('focus',()=>{checkPinLockOnReturn()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)concealBalance();else{checkPinLockOnReturn();if(state&&!pinLocked&&!linking&&!busy)refresh()}});
 setInterval(()=>{if(state&&!linking&&!document.hidden&&!busy)refresh()},20000);
+setInterval(()=>{const els=document.querySelectorAll('[data-countdown-end]');if(!els.length)return;const now=Date.now();for(const s of els){const rem=Number(s.dataset.countdownEnd||0)-now;if(rem>0){s.textContent=t('অপেক্ষমাণ · ','Waiting · ')+formatCountdownClock(rem,en);}else{s.textContent=statuses.pending||t('পেন্ডিং','Pending');delete s.dataset.countdownEnd;s.classList.remove('gp-order-countdown');}}},1000);
+for(const b of document.querySelectorAll('[data-amount-presets="order"] [data-amt]'))b.addEventListener('click',()=>{const f=$('order');if(!f)return;f.elements.amount.value=b.dataset.amt||'';for(const x of document.querySelectorAll('[data-amount-presets="order"] [data-amt]'))x.setAttribute('aria-pressed',String(x===b));f.elements.amount.dispatchEvent(new Event('input',{bubbles:true}));});
 // Authenticated dashboard state is never persisted to browser storage.
 let view='home',identity=null,custom=null,visibleBalance=false,balanceTimer,historyCursor=null,historyRev=0,historyLoading=false;
 let banners=[],bannerIndex=0,bannerPaused=false,bannerTimer;
@@ -854,7 +863,8 @@ function renderHistoryList(){
   const amt=document.createElement('span');amt.className='hist-item-amt '+(isCredit?'is-credit':'is-debit');
   amt.textContent=(isCredit?'+':'-')+money(row.amount);
   const st=document.createElement('span');st.className='hist-status is-'+(row.status||'pending');
-  st.textContent=statuses[row.status]||row.status;
+  const remMs=row.status==='pending'?countdownRemainingMs(row):0;
+  if(remMs>0){st.textContent=t('অপেক্ষমাণ · ','Waiting · ')+formatCountdownClock(remMs,en);st.dataset.countdownEnd=String(row.countdown_ends_at||((Number(row.created)||Date.now())+300000));st.classList.add('gp-order-countdown');}else{st.textContent=statuses[row.status]||row.status;}
   right.append(amt,st);
   card.append(main,right);
   if(['deposit','internal','external','recharge','incoming'].includes(row.kind)){
@@ -1379,7 +1389,9 @@ function setupPayoutPanels(){
  for(const c of document.querySelectorAll('[data-payout-type]'))c.setAttribute('aria-pressed',String(c.dataset.payoutType===payoutType));
  const wo=$('payout-wallet-option');if(wo)wo.hidden=kind!=='mfssend';
  const lbl=$('destination-label');
- if(kind==='external'&&lbl)lbl.textContent=payoutType==='merchant'?t('মার্চেন্ট নম্বর','Merchant number'):payoutType==='agent'?t('এজেন্ট নম্বর','Agent number'):t('পার্সোনাল নম্বর','Personal number');
+ if(lbl)lbl.textContent=t('প্রাপকের নাম্বার','Recipient number');
+ const di=$('order')?.elements?.destination;
+ if(di){const isNagad=$('provider').value==='nagad';di.maxLength=isNagad?16:12;di.placeholder=isNagad?t('01XXXXXXXXX বা ১৬ ডিজিটের নগদ ভার্চুয়াল নম্বর','01XXXXXXXXX or 16-digit Nagad virtual number'):'01XXXXXXXXX';}
 }
 for(const c of document.querySelectorAll('[data-payout-pick]'))c.addEventListener('click',()=>{
  if(!state||!['external','mfssend'].includes(kind))return;

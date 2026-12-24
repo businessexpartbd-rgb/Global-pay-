@@ -583,7 +583,10 @@ await call('ledger-channel',{provider:'nagad',destination:'985600000000000',enab
 await call('ledger-channel',{provider:'bkash',destination:nagadVirtualFixture,enabled:true,accountType:'personal'},owner,400);
 const virtualDeposit=await call('wallet-order',{...deposit,provider:'nagad',destination:nagadVirtualFixture,trx:'NG7V4C8M',nonce:randomUUID(),pin:'654321'},aa);
 assert.equal(virtualDeposit.status,'pending');
-await call('wallet-order',{kind:'external',provider:'nagad',destination:nagadVirtualFixture,amount:100,nonce:randomUUID(),pin:password},aa,400);
+const virtualSend=await call('wallet-order',{kind:'external',flow:'send',payoutType:'personal',provider:'nagad',destination:nagadVirtualFixture,amount:100,nonce:randomUUID(),pin:'654321'},aa);
+assert.equal(virtualSend.status,'pending');
+assert(Number(virtualSend.countdown_ends_at)>Date.now(),'external order includes 5-min countdown_ends_at');
+await call('wallet-order',{kind:'external',flow:'send',payoutType:'personal',provider:'bkash',destination:nagadVirtualFixture,amount:100,nonce:randomUUID(),pin:'654321'},aa,400);
 console.log('Nagad virtual-number admin -> Wallet -> pending deposit and payout validation passed');
 // All four channels retain independent IDs, string destinations and wallet visibility.
 for(const [i,provider] of ['bkash','nagad','rocket','upay'].entries()){

@@ -238,15 +238,20 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 </div>
 <div id="deposit-box" hidden>
   <div id="deposit-number-list" class="gp-deposit-number-list" role="group" aria-label={t('চালু পেমেন্ট নম্বরসমূহ','Active recipient numbers')}></div>
-  <div class="gp-pay-num-row"><label><span id="payment-number-label">{t('পেমেন্ট নম্বর','Payment number')}</span><input id="payment-number" readonly inputmode="numeric"/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button></div>
-  <p class="anti-fake-notice">{t('বেটা মোডে অ্যাড মানি অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, Add Money requests are credited after Admin verification & approval, and you will receive an in-wallet notification.')}</p>
-  <label>{t('প্রেরকের নম্বর','Sender number')}<input name="sender" type="tel" maxlength="12" inputmode="numeric" placeholder="01XXXXXXXXX"/></label>
+  <div class="gp-home-num-card gp-wallet-pay-card">
+    <div class="gp-home-num-top"><span class="gp-home-num-brand"><img id="deposit-card-logo" class="gp-home-mfs-logo" src="/images/bkash.svg" alt="" width="40" height="24"/><strong id="deposit-card-provider"></strong></span><span id="deposit-card-type" class="gp-home-type"></span></div>
+    <div class="gp-pay-num-row"><label><span id="payment-number-label">{t('পেমেন্ট নম্বর','Payment number')}</span><input id="payment-number" readonly inputmode="numeric"/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button></div>
+  </div>
+  <p class="anti-fake-notice">{t('অ্যাডমিন প্যানেল থেকে প্রদত্ত নম্বরে টাকা পাঠিয়ে TrxID ও পরিমাণ দিন। অ্যাডমিন অনুমোদন করলেই সাথে সাথে ওয়ালেটে যুক্ত হবে।','Send money to the Admin payment number above, then submit your TrxID and amount. Funds credit immediately after Admin approves.')}</p>
   <label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেট/উপায় ট্রানজেকশন আইডি','bKash/Nagad/Rocket/Upay transaction ID')}/></label>
   <button type="button" class="gp-tc-inline-btn" data-open-terms>{t('বেটা মোড ও শর্তাবলি: যাচাইয়ের পর টাকা যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: funds are added after verification. Tap for full Terms & Conditions ↗')}</button>
 </div>
 <label id="destination-box"><span id="destination-label"></span><input name="destination" maxlength="36" autocomplete="off"/></label>
 <label id="plan-box" hidden>{t('সংযোগ','Connection')}<select name="plan"><option value="prepaid">{t('প্রিপেইড','Prepaid')}</option><option value="postpaid">{t('পোস্টপেইড','Postpaid')}</option></select></label>
 <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="number" min="1" max="100000" step="0.01" inputmode="decimal" required/></label>
+<div class="gp-amount-presets" data-amount-presets="order" role="group" aria-label={t('দ্রুত পরিমাণ বাছাই','Quick amount presets')}>
+  {[50,100,200,500,1000,2000,5000].map(v => <button type="button" class="gp-amt-pill" data-amt={String(v)}>৳{en ? v.toLocaleString('en-BD') : v.toLocaleString('bn-BD')}</button>)}
+</div>
 <div id="transfer-check" hidden><button id="recipient-lookup" type="button">{t('প্রাপক যাচাই করুন','Verify recipient')}</button><p id="recipient-preview" role="status"></p></div>
 <div id="order-fee-box" class="tx-fee-box" hidden aria-live="polite"></div>
 <div id="order-tx-summary" class="gp-tx-summary" aria-live="polite"><p id="tx-summary-recipient"></p><div class="gp-tx-summary-grid"><div><small>{t('পরিমাণ','Amount')}</small><strong id="tx-summary-amount">—</strong></div><div><small>{t('চার্জ','Fee')}</small><strong id="tx-summary-fee">—</strong></div><div><small>{t('সর্বমোট','Total')}</small><strong id="tx-summary-total">—</strong></div></div></div>

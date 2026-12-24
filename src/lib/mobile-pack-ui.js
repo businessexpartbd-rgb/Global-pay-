@@ -66,7 +66,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   return Date.parse(str);
  }
  function orderStartMs(row){const sub=toEpochMs(row?.submitted);return Number.isFinite(sub)?sub:toEpochMs(row?.created);}
- function waitRemaining(row,now=Date.now()){const start=orderStartMs(row);return Number.isFinite(start)?WAIT_MS-(now-start):-1;}
+ function waitRemaining(row,now=Date.now()){const end=toEpochMs(row?.countdown_ends_at);if(Number.isFinite(end))return end-now;const start=orderStartMs(row);return Number.isFinite(start)?WAIT_MS-(now-start):-1;}
  function clockText(ms){
   const total=Math.max(0,Math.ceil(ms/1000)),mm=String(Math.floor(total/60)).padStart(2,'0'),ss=String(total%60).padStart(2,'0');
   const txt=mm+':'+ss;
@@ -171,7 +171,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   const choices=gatewayChoices(row);
   let chosen=choices.find(g=>g.id&&g.id===selectedChannel)||choices.find(g=>g.provider===row.provider&&g.destination===row.destination)||choices[0];
   selectedChannel=chosen.id||'';selectedProvider=chosen.provider||row.provider||'';
-  const methodOf=g=>g.account_type==='agent'?t('ক্যাশ আউট','Cash Out'):t('সেন্ড মানি','Send Money');
+  const methodOf=g=>g.account_type==='agent'?t('এজেন্ট · ক্যাশ আউট','Agent · Cash Out'):g.account_type==='merchant'?t('মার্চেন্ট · পেমেন্ট','Merchant · Payment'):t('পার্সোনাল · সেন্ড মানি','Personal · Send Money');
   box.append(make('p',choices.length>1?t('যেকোনো একটি পেমেন্ট মাধ্যম বেছে নিন','Choose any payment method'):t('পেমেন্ট মাধ্যম','Payment method'),'recharge-pack-gateway-title'));
   const grid=make('div',undefined,'recharge-pack-gateway-choices');
   grid.setAttribute('role','radiogroup');
@@ -221,6 +221,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   }
  }
  trxInput?.addEventListener('input',clearTrxError);
+ if(trxInput)wireTrxInput(trxInput,()=>selectedProvider||order?.provider||'',{expectedLength:p=>p==='bkash'?10:8});
 
  function showPayment(row){
   order=row;selectedChannel='';selectedProvider=row.provider||'';
@@ -527,4 +528,3 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
  void loadSlider();
 }
 
-wireTrxInput(trxInput,()=>selectedProvider||order?.provider||'',{expectedLength:p=>p==='bkash'?10:8});
