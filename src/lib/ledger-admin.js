@@ -28,7 +28,7 @@ export function createLedgerAdmin({api,t,isActive}){
     const cards=[
      [t('মোট ডিপোজিট (D1)','Total Deposits'),fmt(s.totalDeposits)],
      [t('মোট উইথড্র','Total Withdrawals'),fmt(s.totalWithdrawals)],
-     [t('৫% ক্যাশ আউট ফি','5% Cash Out Fees'),fmt(s.totalFees)],
+     [t('০.৫% ক্যাশ আউট ফি','0.5% Cash Out Fees'),fmt(s.totalFees)],
      [t('সকল ইউজারের ব্যালেন্স','Verified Balances'),fmt(s.totalUserBalances)],
      [t('অপেক্ষমাণ ডিপোজিট','Pending Deposits'),String(s.pendingDeposits)+' · '+t('ব্যাংক: ','Bank: ')+String(s.pendingBankReceipts)],
     ];

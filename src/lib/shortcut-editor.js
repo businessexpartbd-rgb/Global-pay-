@@ -79,12 +79,13 @@ export function wireShortcutEditor({ t, en, sheet }) {
   if (!sheet || !servicesGrid || !list) return null;
   const allIds = [...servicesGrid.children].map((c) => c.dataset.open).filter(Boolean);
   const uid = () => document.body.dataset.walletUid || "";
+  const labelText = (b) => { const c = b.cloneNode(true); c.querySelectorAll("i,svg,[data-wallet-notice-badge]").forEach((n) => n.remove()); return c.textContent.trim(); };
   const meta = new Map();
   for (const b of list.children) {
-    if (b.dataset.open) meta.set(b.dataset.open, { name: b.textContent.trim(), icon: b.querySelector("i")?.cloneNode(true) || null });
+    if (b.dataset.open) meta.set(b.dataset.open, { name: labelText(b), icon: b.querySelector("i")?.cloneNode(true) || null });
   }
   for (const b of servicesGrid.children) {
-    if (b.dataset.open && !meta.has(b.dataset.open)) meta.set(b.dataset.open, { name: b.textContent.trim(), icon: b.querySelector("i")?.cloneNode(true) || null });
+    if (b.dataset.open && !meta.has(b.dataset.open)) meta.set(b.dataset.open, { name: labelText(b), icon: b.querySelector("i")?.cloneNode(true) || null });
   }
   let prefs = loadPrefs(localStorage, uid(), allIds);
   applyPrefsToHome(prefs);

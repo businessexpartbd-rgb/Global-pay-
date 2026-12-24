@@ -39,7 +39,7 @@ const payoutTypes=['personal','merchant','agent'];
 const sessionCookie = '__Host-gp-wallet';
 const lifetime = 30 * 86400;
 const mode = env => env.GP_WALLET_MODE === 'manual';
-export const CASHOUT_FEE_RATE = 0.05; // 5% real server-enforced Cash Out fee
+export const CASHOUT_FEE_RATE = 0.005; // 0.5% real server-enforced Cash Out fee
 export const calcCashoutFee = amount => Math.round(amount * CASHOUT_FEE_RATE);
 function maskPhone(p){
  if(!p||typeof p!=='string')return '';
@@ -221,7 +221,7 @@ export async function customerLedger(c) {
    const receiver=await sql('SELECT name FROM gp_wallet_profiles WHERE uid=?',destination).first();
    if(!receiver||receiver.name!==b.recipientName)return reply(409,{code:'recipient_changed'});
  }else if(kind==='external'){
-   // Cash Out (5% server-enforced fee) and MFS Send Money (0% fee): both debit the verified D1 balance atomically.
+   // Cash Out (0.5% server-enforced fee) and MFS Send Money (0% fee): both debit the verified D1 balance atomically.
    if(!channels.includes(provider)||!phone(destination,provider)||sender||rawTrx||plan)return reply(400);
    if(b.flow!==undefined&&!['send','cashout'].includes(b.flow))return reply(400);
    payoutFlow=b.flow==='send'?'send':'cashout';

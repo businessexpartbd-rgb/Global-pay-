@@ -283,25 +283,25 @@ assert.equal((await call('wallet-history',{before:history.rows[0].seq},bb)).rows
 assert(!(await call('wallet-history',{},aa)).rows.some(row=>row.kind==='incoming'));
 
 await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID()},bb,400);
-// Cash Out 5% fee: 5000 paisa + 250 paisa (5% fee) = 5250 total debit from 9000 -> balance 3750
+// Cash Out 0.5% fee: 5000 paisa + 25 paisa (0.5% fee) = 5025 total debit from 9000 -> balance 3975
 const payout=await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:5000,nonce:randomUUID(),pin:password},bb);
 assert.equal(payout.status,'pending');
-assert.equal(payout.fee,250);
-assert.equal(payout.totalDebit,5250);
-assert.equal((await call('wallet-state',{},bb)).reserved,5250);
+assert.equal(payout.fee,25);
+assert.equal(payout.totalDebit,5025);
+assert.equal((await call('wallet-state',{},bb)).reserved,5025);
 await call('ledger-action',{id:payout.id,decision:'settle',amount:5000,confirmed:true},owner,400);
 await call('ledger-action',{id:payout.id,decision:'claim',amount:5000,reference:'LOCAL-CLAIM',confirmed:true},owner);
 await call('ledger-action',{id:payout.id,decision:'settle',amount:5000,reference:'LOCAL-SETTLE',confirmed:true},owner);
 assert.equal((await call('wallet-state',{},bb)).reserved,0);
-assert.equal((await call('wallet-state',{},bb)).balance,3750);
-// Cash Out overdraft rejection when balance < amount + 5% fee (3750 < 3600 + 180 = 3780)
-await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:3600,nonce:randomUUID(),pin:password},bb,409);
+assert.equal((await call('wallet-state',{},bb)).balance,3975);
+// Cash Out overdraft rejection when balance < amount + 0.5% fee (3975 < 3960 + 20 = 3980)
+await call('wallet-order',{kind:'external',provider:'nagad',destination:'01700000004',amount:3960,nonce:randomUUID(),pin:password},bb,409);
 await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID(),pin:'000000'},bb,403);
 const recharge=await call('wallet-order',{kind:'recharge',provider:'gp',destination:'01700000004',plan:'prepaid',amount:1000,nonce:randomUUID(),pin:password},bb);
 assert.equal(recharge.status,'pending');
 await call('ledger-action',{id:recharge.id,decision:'claim',amount:1000,reference:'LOCAL-RC-CLAIM',confirmed:true},owner);
 await call('ledger-action',{id:recharge.id,decision:'settle',amount:1000,reference:'LOCAL-RC-SETTLE',confirmed:true},owner);
-assert.equal((await call('wallet-state',{},bb)).balance,2750);
+assert.equal((await call('wallet-state',{},bb)).balance,2975);
 // Per-country international exchange rates: admin save (validated, owner-only) and customer read.
 assert.equal((await call('wallet-bank-rates',{},bb,200,base,'203.0.113.77')).rates.some(r=>r.country==='BD'&&r.rate_paisa===100),true);
 await call('ledger-bank-rate-save',{country:'MY',currency:'MYR',ratePaisa:3050},bb,401);
@@ -322,8 +322,8 @@ assert.equal(histA.summary.totalDeposits,11000);
 assert.equal(histA.summary.balance,2000);
 const histB=await call('wallet-history',{},bb);
 assert.equal(histB.summary.totalWithdrawals,6000);
-assert.equal(histB.summary.totalFees,250);
-assert.equal(histB.summary.balance,2750);
+assert.equal(histB.summary.totalFees,25);
+assert.equal(histB.summary.balance,2975);
 
 // Bangladesh + International bank save (Savings/Current, Routing, optional SWIFT, Auto Logo & Custom Logo upload)
 await call('ledger-bank-save',{id:'bd-islami',country:'BD',currency:'BDT',bankName:'Islami Bank Bangladesh',accountType:'savings',beneficiary:'Global Pay BD',accountNumber:'01700000000',routingNumber:'125270123',iban:'',swift:'',branch:'Motijheel',instructions:'Send any amount from 1 BDT',logoUrl:'',logoKey:'',logoData:raster,enabled:true},owner);
@@ -344,10 +344,10 @@ const bdTxId=randomUUID();
 const bdSub=await call('wallet-bank-submit',{id:bdTxId,bankId:'bd-islami',amountMinor:100,transferRef:'',pin:password},bb);
 assert.equal(bdSub.status,'pending');
 assert.equal(bdSub.bdtPaisa,100);
-assert.equal((await call('wallet-state',{},bb)).balance,2750);
+assert.equal((await call('wallet-state',{},bb)).balance,2975);
 // Admin approves real BD bank transfer -> NOW balance credits +100 -> 2850!
 await call('ledger-bank-review',{id:bdTxId,decision:'approve',reference:'BANK-OK-01'},owner);
-assert.equal((await call('wallet-state',{},bb)).balance,2850);
+assert.equal((await call('wallet-state',{},bb)).balance,3075);
 
 // International SA bank submit requiring 6-digit PIN + Turnstile -> stays pending until Admin approves
 const bankId=randomUUID();
@@ -356,9 +356,9 @@ await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000
 await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001',pin:'999999'},bb,403); // wrong PIN
 const bankSub=await call('wallet-bank-submit',{id:bankId,bankId:'sa-alrajhi',amountMinor:10000,transferRef:'SARREF001',pin:password},bb);
 assert.equal(bankSub.status,'pending');
-assert.equal((await call('wallet-state',{},bb)).balance,2850);
+assert.equal((await call('wallet-state',{},bb)).balance,3075);
 await call('ledger-bank-review',{id:bankId,decision:'approve',reference:'SA-OK-001'},owner);
-assert.equal((await call('wallet-state',{},bb)).balance,322850);
+assert.equal((await call('wallet-state',{},bb)).balance,323075);
 const histBAfterBank=await call('wallet-history',{},bb);
 assert(histBAfterBank.rows.some(r=>r.kind==='bank_deposit'&&r.reference==='SARREF001'),'bank receipt appears in unified wallet history');
 
@@ -379,7 +379,7 @@ const billRes=await call('wallet-bill-submit',{billerId:'desco-test',account:'BI
 assert.equal(billRes.status,'pending');
 await call('ledger-bill-review',{id:billRes.id,status:'processing'},owner);
 await call('ledger-bill-review',{id:billRes.id,status:'completed',reference:'LOCAL-BILL-TEST'},owner);
-assert.equal((await call('wallet-state',{},bb)).balance,322350);
+assert.equal((await call('wallet-state',{},bb)).balance,322575);
 
 // bKash-style 5-minute PIN Lock (423 pin_locked without logging out -> unlock with 6-digit PIN, ZERO Turnstile)
 await call('wallet-pin-lock',{},aa);
@@ -531,12 +531,12 @@ console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin 
  }
  for(const [provider,payoutType] of [['bkash','merchant'],['nagad','agent'],['upay','personal'],['rocket','merchant']]){
   const r=await call('wallet-order',{kind:'external',flow:'cashout',payoutType,provider,destination:'01800000005',amount:1000,nonce:randomUUID(),pin:pinA},cc);
-  assert.equal(r.status,'pending');assert.equal(r.fee,50);assert.equal(r.totalDebit,1050);
+  assert.equal(r.status,'pending');assert.equal(r.fee,5);assert.equal(r.totalDebit,1005);
   assert.equal(r.receipt.flow,'cashout');assert.equal(r.receipt.payout_type,payoutType);
-  expect-=1050;assert.equal(await balOf(cc),expect);
+  expect-=1005;assert.equal(await balOf(cc),expect);
  }
  const legacy=await call('wallet-order',{kind:'external',provider:'bkash',destination:'01800000005',amount:100,nonce:randomUUID(),pin:pinA},cc);
- assert.equal(legacy.fee,5);assert.equal(legacy.receipt.flow,'cashout');assert.equal(legacy.receipt.payout_type,'merchant');expect-=105;
+ assert.equal(legacy.fee,1);assert.equal(legacy.receipt.flow,'cashout');assert.equal(legacy.receipt.payout_type,'merchant');expect-=101;
  assert.equal(await balOf(cc),expect);
  await call('wallet-order',{kind:'external',flow:'send',payoutType:'personal',provider:'bkash',destination:'01700000004',amount:100,nonce:randomUUID(),pin:'111111'},cc,403);
  await call('wallet-order',{kind:'external',flow:'cashout',payoutType:'merchant',provider:'bkash',destination:'01700000004',amount:100,nonce:randomUUID()},cc,400);
@@ -548,9 +548,9 @@ console.log('6-digit PIN, 5-min PIN lock, Change PIN, unified D1 history, Admin 
  const overAmount=Math.min(10000000,Math.floor(expect/100)*100+100);
  const over=await call('wallet-order',{kind:'external',flow:'send',provider:'nagad',destination:'01700000004',amount:overAmount,nonce:randomUUID(),pin:pinA},cc,409);
  assert.equal(over.code,'insufficient_balance');
- // Cash Out: amount itself fits, but amount + 5% fee exceeds balance
+ // Cash Out: amount itself fits, but amount + 0.5% fee exceeds balance
  const fit=Math.floor(expect/100)*100;
- if(fit>=100&&fit<=expect&&fit+Math.round(fit*0.05)>expect){
+ if(fit>=100&&fit<=expect&&fit+Math.round(fit*5/1000)>expect){
   const oc=await call('wallet-order',{kind:'external',flow:'cashout',provider:'nagad',destination:'01700000004',amount:fit,nonce:randomUUID(),pin:pinA},cc,409);
   assert.equal(oc.code,'insufficient_balance');
  }

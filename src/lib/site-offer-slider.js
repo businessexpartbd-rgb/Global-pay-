@@ -8,7 +8,7 @@ const pick = (pair) => (Array.isArray(pair) ? pair[en() ? 1 : 0] : String(pair |
 const INTERVAL = 3000, ANIM = 550;
 
 const CHIPS = {
-  1: [["৫% ক্যাশ আউট", "5% Cash Out"], ["০% ইন্টারেস্ট অ্যাড মানি", "0% Interest Add Money"]],
+  1: [["০.৫% ক্যাশ আউট", "0.5% Cash Out"], ["০% ইন্টারেস্ট অ্যাড মানি", "0% Interest Add Money"]],
   2: [["৳১,০০০ অ্যাড মানি", "৳1,000 Add Money"], ["স্পেশাল ধামাকা অফার", "Special Dhamaka Offer"]],
   3: [["শুক্রবার স্পেশাল", "Friday Special"], ["৳৫,০০০ → ৳৬,০০০", "৳5,000 → ৳6,000"], ["২০% বোনাস*", "20% Bonus*"]],
   4: [["সাপ্তাহিক অফার", "Weekly Offer"], ["গোল্ডেন রিওয়ার্ড", "Golden Rewards"]],
