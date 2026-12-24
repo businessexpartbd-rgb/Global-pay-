@@ -498,7 +498,7 @@ export async function POST({ request, cookies, locals }) {
       // Never replace the session or extend the calculator unlock lease here.
       adminCookie(sid);
       const lease=await sql("SELECT unlock_until FROM gp_admin_calc_lease WHERE session_hash=?",hash).first();
-      return reply(200,{authenticated:true,unlockUntil:Number(lease?.unlock_until||0)>now?Number(lease.unlock_until):0});
+      return reply(200,{authenticated:true,unlockUntil:Number(lease?.unlock_until||0)>now?Number(lease.unlock_until):0,adminKey:session.team_admin_id==null?"owner":"team-"+session.team_admin_id});
     }
     if (a === "calc-keepalive") {
       // Do not recreate an expired/revoked lease, including after a tab exits.

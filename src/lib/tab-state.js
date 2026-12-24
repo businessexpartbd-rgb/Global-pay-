@@ -43,21 +43,28 @@ export function sanitizeAdminState(raw = {}) {
   return { sectionId, title, scrollTop, pageScrollY, filters, drafts, updatedAt: Date.now() };
 }
 
-export function saveAdminTabState(state, storage = typeof sessionStorage !== "undefined" ? sessionStorage : null) {
+export function adminTabStateKey(adminKey) {
+  const k = String(adminKey || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
+  return k ? ADMIN_TAB_STATE_KEY + ":" + k : ADMIN_TAB_STATE_KEY;
+}
+function adminStore() {
+  try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; }
+}
+export function saveAdminTabState(state, storage = adminStore(), adminKey = "") {
   if (!storage) return null;
   const clean = sanitizeAdminState(state);
   if (!clean) return null;
   try {
-    storage.setItem(ADMIN_TAB_STATE_KEY, JSON.stringify(clean));
+    storage.setItem(adminTabStateKey(adminKey), JSON.stringify(clean));
   } catch {}
   return clean;
 }
 
-export function loadAdminTabState(storage = typeof sessionStorage !== "undefined" ? sessionStorage : null, hash = typeof location !== "undefined" ? location.hash : "") {
+export function loadAdminTabState(storage = adminStore(), hash = typeof location !== "undefined" ? location.hash : "", adminKey = "") {
   let parsed = null;
   if (storage) {
     try {
-      const raw = storage.getItem(ADMIN_TAB_STATE_KEY);
+      const raw = storage.getItem(adminTabStateKey(adminKey));
       if (raw) parsed = sanitizeAdminState(JSON.parse(raw));
     } catch {}
   }
@@ -70,8 +77,17 @@ export function loadAdminTabState(storage = typeof sessionStorage !== "undefined
   return parsed;
 }
 
-export function clearAdminTabState(storage = typeof sessionStorage !== "undefined" ? sessionStorage : null) {
-  try { storage?.removeItem(ADMIN_TAB_STATE_KEY); } catch {}
+export function clearAdminTabState(storage = adminStore(), adminKey = "") {
+  try {
+    if (!storage) return;
+    storage.removeItem(ADMIN_TAB_STATE_KEY);
+    if (adminKey) storage.removeItem(adminTabStateKey(adminKey));
+    // Also drop every per-admin copy + the legacy unkeyed copy on explicit logout.
+    const keys = [];
+    for (let i = 0; i < (storage.length || 0); i++) { const k = storage.key(i); if (k && k.startsWith(ADMIN_TAB_STATE_KEY)) keys.push(k); }
+    for (const k of keys) storage.removeItem(k);
+    try { sessionStorage.removeItem(ADMIN_TAB_STATE_KEY); } catch {}
+  } catch {}
 }
 
 export function setAdminHash(sectionId) {

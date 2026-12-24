@@ -3,7 +3,7 @@
 // background return, and bfcache restore — while allowing seamless internal wallet nav
 // and NEVER requiring PIN/biometric just to view balance once unlocked.
 import { startAuthentication } from "@simplewebauthn/browser";
-import { wireWalletLockLifecycle } from "./wallet-lock-lifecycle.js";
+import { wireWalletLockLifecycle, markTabUnlocked, clearTabUnlocked } from "./wallet-lock-lifecycle.js";
 import { detectBiometricSupport, isBioSupported, onBioDetected, withBiometricPrompt, isBiometricPromptActive, normalizeDigits } from "./tx-pin-modal.js";
 import { formatBiometricError, isSilentAutoPromptError } from "./biometric-errors.js";
 import { wirePinViewport, syncPinViewport } from "./pin-viewport.js";
@@ -122,6 +122,7 @@ export function initWalletHomeLock() {
   }
 
   function lockUI({ triggerAutoBio = true } = {}) {
+    clearTabUnlocked();
     if (!signedIn || !hasPin) {
       unlockUI();
       return;
@@ -146,6 +147,7 @@ export function initWalletHomeLock() {
 
   function unlockUI() {
     locked = false;
+    if (signedIn) markTabUnlocked();
     autoBioAttempted = false;
     html.classList.remove("gp-force-locked", "gp-stay-nav");
     body.classList.remove("gp-lock-required");
@@ -206,6 +208,7 @@ export function initWalletHomeLock() {
 
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async () => {
+      clearTabUnlocked();
       clearWalletTabState();
       await api("wallet-logout").catch(() => {});
       location.reload();

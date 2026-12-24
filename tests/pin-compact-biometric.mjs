@@ -25,7 +25,7 @@ for (const [name, src] of [['/app/index.astro', appIndex], ['/app/wallet.astro',
 assert.ok(appIndex.includes('wallet-home-lock.js'), '/app/index.astro wires wallet-home-lock.js');
 assert.ok(pinCss.includes('visibility: hidden !important') && pinCss.includes('pointer-events: none !important'), 'CSS hides wallet behind overlay even when JS fails');
 assert.ok(bootJs.includes('gp-force-locked') && bootJs.includes('visibilitychange') && bootJs.includes('pageshow'), 'boot script enforces lock on cold open, background return, and bfcache');
-assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v9';") && swJs.includes("'/wallet-lock-boot.js'"), 'SW bumped to v9 and precaches wallet-lock-boot.js');
+assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v10';") && swJs.includes("'/wallet-lock-boot.js'"), 'SW bumped to v10 and precaches wallet-lock-boot.js');
 
 // 2. Lock lifecycle behavioural tests (cold open, reload, expired stay, internal nav, visibilitychange, bfcache)
 {
@@ -137,4 +137,11 @@ const balHomeSlice = walletUi.slice(walletUi.indexOf('balance.onclick = async ()
 assert.ok(!/gpRequestTxAuth|confirmTxWithModal|tx-pin-modal|wallet-passkey/.test(balLedgerSlice), 'wallet balance toggle never requires PIN or biometric');
 assert.ok(!/gpRequestTxAuth|confirmHomeTx|tx-pin-modal|wallet-passkey/.test(balHomeSlice), 'home balance tap never requires PIN or biometric');
 
+// GB-39 / t220u: reload while unlocked stays unlocked; cold open locks
+{ const { createLockLifecycle } = await import('../src/lib/wallet-lock-lifecycle.js');
+  const mkS = (init) => { const m = new Map(init); const calls = []; const lc = createLockLifecycle({ storage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }, lockServer: async () => calls.push(1), isBiometricActive: () => false }); return { lc, calls, m }; };
+  let x = mkS([['gp_wallet_unlocked_tab', '1']]); assert.equal(await x.lc.onEntry({ navigationType: 'reload' }), false);
+  x = mkS([]); assert.equal(await x.lc.onEntry({ navigationType: 'navigate' }), true);
+  assert.ok(read('public/wallet-lock-boot.js').includes('reloadStay'), 'boot reload stay');
+}
 console.log('pin-compact-biometric: all checks passed');

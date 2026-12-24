@@ -134,6 +134,7 @@ function shake(e) {
 function closeModal(result) {
   const e = els();
   if (e) {
+    e.modal.classList.remove("is-open");
     e.modal.hidden = true;
     e.input.value = "";
     e.error.textContent = "";
@@ -238,18 +239,33 @@ function openModal(opts = {}, presetError = "") {
   const bioOk = opts.allowBiometric !== false && bioSupported && count > 0 && isDeviceBioEnabled(uid);
   e.bio.hidden = !bioOk;
   e.modal.hidden = false;
+  e.modal.classList.remove("is-open");
+  void e.modal.offsetWidth;
+  e.modal.classList.add("is-open");
+  // Focus synchronously inside the user's tap so the native numeric keyboard rises with the sheet.
+  try { e.input.focus({ preventScroll: true }); } catch { try { e.input.focus(); } catch {} }
   syncPinViewport();
   renderSlots(e);
   if (presetError) shake(e);
-  setTimeout(() => {
-    try { e.input.focus({ preventScroll: true }); } catch { try { e.input.focus(); } catch {} }
-  }, 30);
   return new Promise((resolve) => { pending = { resolve, opts }; });
 }
 
+function refreshBioButtonIfOpen(opts) {
+  const e = els();
+  if (!e || e.modal.hidden || !pending) return;
+  const uid = opts.uid || window.gpWalletUid || "";
+  const count = Number(opts.passkeyCount ?? window.gpWalletPasskeyCount ?? 0);
+  e.bio.hidden = !(opts.allowBiometric !== false && bioSupported && count > 0 && isDeviceBioEnabled(uid));
+}
+
 export async function requestTxAuth(opts = {}) {
-  await detectBiometricSupport();
-  const result = await openModal(opts);
+  // Open + focus synchronously (no await before focus) to keep transient user activation
+  // so Android/iOS raise the native numeric keyboard together with the bottom sheet.
+  const opened = openModal(opts);
+  if (!bioSupported) {
+    void detectBiometricSupport().then(() => refreshBioButtonIfOpen(pending?.opts || opts)).catch(() => {});
+  }
+  const result = await opened;
   if (!result) return null;
   const wrongText = () => {
     const e = els();

@@ -1,4 +1,13 @@
 import { saveAdminTabState, loadAdminTabState, clearAdminTabState, setAdminHash, captureSafeFormDrafts, applySafeFormDrafts } from "./tab-state.js";
+let currentAdminKey="";
+const ADMIN_UNLOCKED_TAB_KEY="gp_admin_unlocked_tab";
+function markAdminTabUnlocked(){try{sessionStorage.setItem(ADMIN_UNLOCKED_TAB_KEY,"1")}catch{}}
+function clearAdminTabUnlocked(){try{sessionStorage.removeItem(ADMIN_UNLOCKED_TAB_KEY)}catch{}}
+function isAdminTabUnlocked(){try{return sessionStorage.getItem(ADMIN_UNLOCKED_TAB_KEY)==="1"}catch{return false}}
+function adminNavType(){try{return performance.getEntriesByType?.("navigation")?.[0]?.type||"navigate"}catch{return "navigate"}}
+let adminReloadHome=false;
+const saveAdminState=(s)=>saveAdminTabState(s,undefined,currentAdminKey);
+const loadAdminState=()=>loadAdminTabState(undefined,typeof location!=="undefined"?location.hash:"",currentAdminKey);
 import {wireMobilePackAdmin} from './mobile-pack-admin.js';
 import {wireOfferPushAdmin} from './offer-push-admin.js';
 import {wireSmsVerifyAdmin} from './sms-verify-admin.js';
@@ -672,12 +681,22 @@ async function unlockPanel(until) {
   if(v!==version||!checkCalculatorLease())return;
   ledgerAdmin.applyAdminFocus?.();
   void refreshBillAdmin();
-  restoreAdminSectionAfterUnlock();
+  markAdminTabUnlocked();
+  if(adminReloadHome){
+    // Refresh while already unlocked: stay unlocked but land on the Admin homepage/main tab.
+    adminReloadHome=false;
+    closeAdminPopup({preserveState:true});
+    setAdminHash("");
+    window.scrollTo({top:0,behavior:"instant"});
+  }else{
+    restoreAdminSectionAfterUnlock();
+  }
 }
 
 function coverToCalculator() {
   hideLoading();
   persistCurrentAdminSection();
+  clearAdminTabUnlocked();
   resetManualSelection(true); uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
   closeAdminPopup({ preserveState: true });
@@ -694,7 +713,8 @@ function coverToCalculator() {
 
 function lock() {
   hideLoading();
-  clearAdminTabState();
+  clearAdminTabUnlocked();
+  clearAdminTabState(undefined,currentAdminKey);
   setAdminHash("");
   authenticatedSession=false;
   resetManualSelection(true); uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
@@ -1080,6 +1100,14 @@ $("change-email-form").onsubmit = async (e) => {
   const proof=consumeReloadProof();
   const session=await api("admin-session",{},10000);
   authenticatedSession=!!session.authenticated;
+  if(typeof session.adminKey==="string")currentAdminKey=session.adminKey;
+  // Same-tab reload while this tab was unlocked: stay unlocked (server lease must still be valid),
+  // and land on the Admin homepage/main tab.
+  if(adminNavType()==="reload"&&isAdminTabUnlocked()&&authenticatedSession&&Number(session.unlockUntil)>Date.now()){
+   adminReloadHome=true;
+   await unlockPanel(session.unlockUntil);
+   return;
+  }
   if(proof&&authenticatedSession){
    try{
     const restored=await api("calc-reload",{reloadNonce:proof.nonce,unlockUntil:proof.unlockUntil},10000);
@@ -1407,10 +1435,23 @@ function relockForReentry(){
  }).catch(()=>{});
  coverToCalculator();
 }
+let adminUnloading=false;
+let adminBgTimer=null;
+addEventListener("beforeunload",()=>{adminUnloading=true;if(adminBgTimer){clearTimeout(adminBgTimer);adminBgTimer=null;}});
 document.addEventListener("visibilitychange",()=>{
- if(document.hidden)relockForReentry();
+ if(document.hidden){
+  if(adminUnloading)return;
+  if(adminBgTimer)clearTimeout(adminBgTimer);
+  // Grace window so a reload's hidden event that precedes beforeunload is not treated as backgrounding.
+  adminBgTimer=setTimeout(()=>{adminBgTimer=null;if(!adminUnloading)relockForReentry();},350);
+ }else if(adminBgTimer){clearTimeout(adminBgTimer);adminBgTimer=null;}
 });
-addEventListener("pagehide",relockForReentry);
+addEventListener("pagehide",e=>{
+ if(e&&e.persisted){relockForReentry();return;}
+ if(adminUnloading)return; // same-tab reload keeps the server lease alive
+ relockForReentry();
+});
+addEventListener("pageshow",()=>{adminUnloading=false;});
 setInterval(()=>{
  if(checkCalculatorLease()&&!document.hidden&&navigator.onLine){
   void renewActiveCalculator();
@@ -1428,14 +1469,14 @@ function persistCurrentAdminSection(){
  const content=$("admin-dialog-content");
  if(adminDialog?.open&&popupRestore?.target?.id){
   const {filters,drafts}=captureSafeFormDrafts(popupRestore.target);
-  saveAdminTabState({sectionId:popupRestore.target.id,title:$("admin-dialog-title")?.textContent||"",scrollTop:content?.scrollTop||0,pageScrollY:window.scrollY||0,filters,drafts});
+  saveAdminState({sectionId:popupRestore.target.id,title:$("admin-dialog-title")?.textContent||"",scrollTop:content?.scrollTop||0,pageScrollY:window.scrollY||0,filters,drafts});
  }else{
-  saveAdminTabState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
+  saveAdminState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
  }
 }
 function restoreAdminSectionAfterUnlock(){
  if(!active)return;
- const saved=loadAdminTabState();
+ const saved=loadAdminState();
  if(!saved)return;
  if(saved.sectionId){
   const navLink=document.querySelector('[data-admin-nav="'+saved.sectionId+'"]');
@@ -1455,7 +1496,7 @@ function closeAdminPopup(opts={}){
  adminDialog.close();
  restorePopup();
  if(!preservingPopupOnClose&&active){
-  saveAdminTabState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
+  saveAdminState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
   setAdminHash("");
  }
  preservingPopupOnClose=false;
@@ -1479,7 +1520,7 @@ adminDialog?.addEventListener("close",()=>{
  if(!adminDialog.open){
   restorePopup();
   if(!preservingPopupOnClose&&active){
-   saveAdminTabState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
+   saveAdminState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
    setAdminHash("");
   }
  }
@@ -1492,7 +1533,7 @@ $("admin-dialog-content")?.addEventListener("submit",()=>{
  if(popupRestore?.target?.id){
   setTimeout(()=>{
    if(!active||!popupRestore?.target?.id)return;
-   saveAdminTabState({sectionId:popupRestore.target.id,title:$("admin-dialog-title")?.textContent||"",scrollTop:$("admin-dialog-content")?.scrollTop||0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
+   saveAdminState({sectionId:popupRestore.target.id,title:$("admin-dialog-title")?.textContent||"",scrollTop:$("admin-dialog-content")?.scrollTop||0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
   },600);
  }
 },true);

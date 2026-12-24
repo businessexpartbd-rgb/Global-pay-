@@ -3,7 +3,7 @@ import {wireMobilePackUI} from './mobile-pack-ui.js';
 import {wireAutoRechargeUI} from './auto-recharge-ui.js';
 import {wireProfileDrawer} from "./wallet-profile-drawer.js";
 import {collectTxAuth,detectBiometricSupport,isBioSupported,onBioDetected,withBiometricPrompt,isBiometricPromptActive} from "./tx-pin-modal.js";
-import {wireWalletLockLifecycle} from "./wallet-lock-lifecycle.js";
+import {wireWalletLockLifecycle,markTabUnlocked,clearTabUnlocked} from "./wallet-lock-lifecycle.js";
 import {walletNotices} from "./wallet-notices.js";
 import {qrRecipient,isBanglaQR,drawWalletQR,createWalletScanner} from "./wallet-qr.js";
 import { startRegistration,startAuthentication,browserSupportsWebAuthn } from "@simplewebauthn/browser";
@@ -147,6 +147,7 @@ async function runPinLockBiometric({silentOnGestureBlock=false}={}){
  }
 }
 function showPinLock(info={}){
+ clearTabUnlocked();
  if($('recharge-offers')?.open)$('recharge-offers').close();
  pinLocked=true;clearTimeout(pinLockTimer);concealBalance();
  document.documentElement.classList.remove('gp-stay-nav');
@@ -181,6 +182,7 @@ function showPinLock(info={}){
 }
 function hidePinLock(){
  pinLocked=false;autoBioAttempted=false;
+ if(document.body.dataset.walletSignedIn!=='0')markTabUnlocked();
  document.documentElement.classList.remove('gp-force-locked','gp-stay-nav');
  document.body.classList.remove('gp-lock-required');
  const overlay=$('pin-lock-overlay');if(overlay)overlay.hidden=true;
@@ -216,7 +218,7 @@ async function api(action,body={}){
  return data;
 }
 function fail(e){if(e?.code==='pin_locked')return;msg(e.code==='pin_required'||e.code==='invalid_pin'?t('সঠিক ৬ সংখ্যার শুধু নাম্বার পিন দিন।','Enter a valid 6-digit numeric PIN.'):e.code==='wrong_pin'||e.code==='wrong_password'?t('পিন সঠিক নয়। আবার চেষ্টা করুন।','Incorrect PIN. Try again.'):e.code==='pin_setup_required'?t('প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।','Set a 6-digit PIN from your Profile first.'):e.code==='not_enabled'?t('ওয়ালেট এখনো চালু হয়নি।','Wallet is not enabled yet.'):e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient balance.'):e.status===409?t('অনুরোধটি দ্বন্দ্বপূর্ণ। হিসাব যাচাই করুন।','Request conflict. Check your history.'):e.status===429?t('কিছুক্ষণ পর আবার চেষ্টা করুন।','Try again later.'):e.status===401?t('লগইন প্রয়োজন বা তথ্য ভুল।','Sign in required or incorrect credentials.'):t('কাজটি হয়নি। সংযোগ ও তথ্য যাচাই করুন।','Unable to continue. Check details and connection.'))}
-function hide(){hidePinLock();clearTimeout(pinLockTimer);document.body.classList.add('wallet-signed-out');document.body.classList.remove('wallet-service-open');clearDashboard();state=null;linking=false;$('auth').hidden=false;$('wallet-panel').hidden=true;$('order').hidden=true;$('wallet-history').replaceChildren();$('wallet-id').value='';nonce=signature=undefined;warmAuthCaptchas();mountVisibleCaptchas()}
+function hide(){document.body.dataset.walletSignedIn='0';clearTabUnlocked();hidePinLock();clearTimeout(pinLockTimer);document.body.classList.add('wallet-signed-out');document.body.classList.remove('wallet-service-open');clearDashboard();state=null;linking=false;$('auth').hidden=false;$('wallet-panel').hidden=true;$('order').hidden=true;$('wallet-history').replaceChildren();$('wallet-id').value='';nonce=signature=undefined;warmAuthCaptchas();mountVisibleCaptchas()}
 function mountVisibleCaptchas(){for(const [form,st] of captchaStates){if(st.mounted)continue;if(form.closest('[hidden]'))continue;mountCaptcha(form)}}
 function entry(row){
  const el=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('div');
@@ -237,7 +239,7 @@ async function refresh(){
  if(initialMode==='international'){initialMode=null;setTimeout(()=>$('open-international-transfer')?.click(),0)}
  if(initialMode==='support'){initialMode=null;setTimeout(()=>$('open-wallet-support')?.click(),0)}
  if(initialMode){const selected=[...document.querySelectorAll('[data-mode]')].find(b=>b.dataset.mode===initialMode);initialMode=null;setTimeout(()=>selected?.click(),0);}
- }catch(e){if(rev!==revision)return;document.body.classList.remove('wallet-booting');if(e.code==='pin_locked')return;if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
+ }catch(e){if(rev!==revision)return;document.body.classList.remove('wallet-booting');if(e.code==='pin_locked'){clearTabUnlocked();document.body.classList.remove('wallet-booting');if(state){showPinLock({pinIsSixDigit:state.pinIsSixDigit!==false,passkeyCount:state.passkeyCount||0,profile:{name:custom?.display_name||identity?.name||'',phoneMasked:identity?.phone||'',avatar:custom?.avatar||null}})}else{document.documentElement.classList.remove('gp-stay-nav');document.documentElement.classList.add('gp-force-locked');document.body.classList.add('gp-lock-required');const ov=$('pin-lock-overlay');if(ov)ov.hidden=false;showPinLock({pinIsSixDigit:true})}return}if(e.status===401)hide();else {hide();if(e.code==='not_enabled')$('auth').hidden=true;fail(e)}}
 }
 async function copy(text,btn){
  const val=String(text||'');if(!val)return false;
@@ -513,7 +515,7 @@ $('order').onsubmit=async e=>{
   const orderCap=captchaStates.get(form);
   if(orderCap&&sitekey&&!orderCap.token){msg(t('নিচের নিরাপত্তা যাচাই (Cloudflare) সম্পন্ন করুন।','Complete the Cloudflare verification below.'));return}
   if(kind==='internal'){
-   const recipient=await resolveRecipient(body.destination);
+   const wantedDest=qrRecipient(body.destination);const recipient=(verifiedRecipient&&wantedDest&&(verifiedRecipient.id===wantedDest||verifiedRecipient.id===body.destination))?verifiedRecipient:await resolveRecipient(body.destination);
    if(!recipient)return;
    body.recipientName=recipient.name;body.confirmed=true;
    if(!confirm(labels[kind]+' · '+money(body.amount)+' ('+t('চার্জ ০% ফ্রি','0% fee')+')\n'+recipient.name+'\n'+recipient.id))return;

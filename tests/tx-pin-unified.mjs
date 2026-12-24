@@ -106,6 +106,16 @@ const packs = read('src/lib/mobile-pack-ui.js');
 assert.ok(packs.includes("'পেমেন্ট যাচাইয়ের পর প্যাক চালু হবে।'"));
 assert.ok(!packs.includes('অ্যাডমিন পেমেন্ট যাচাই করে প্যাক চালু করবেন'));
 assert.ok(!/data-open-terms[^\n]*অ্যাডমিন অনুমোদন/.test(wallet));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v9'));
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v10'));
 
+// GB-39: synchronous modal open + focus, bottom-sheet
+{ const txm = read('src/lib/tx-pin-modal.js');
+  const reqBody = txm.slice(txm.indexOf('export async function requestTxAuth'), txm.indexOf('export async function collectTxAuth'));
+  assert.ok(reqBody.includes('const opened = openModal(opts);') && !reqBody.includes('await detectBiometricSupport()'), 'requestTxAuth opens modal synchronously');
+  const openBody = txm.slice(txm.indexOf('function openModal'), txm.indexOf('function refreshBioButtonIfOpen'));
+  assert.ok(openBody.includes('e.input.focus({ preventScroll: true })') && !openBody.includes('setTimeout'), 'synchronous focus');
+  const css = read('src/styles/pin-lock.css');
+  assert.ok(css.includes('gpTxSheetUp') && css.includes('bottom: var(--gp-kb-inset, 0px)'), 'bottom sheet + keyboard inset');
+  assert.ok(!/data-tx-keypad|gp-tx-keypad/.test(read('src/components/TxPinModal.astro')), 'no fake keypad');
+}
 console.log('tx-pin-unified: all checks passed');
