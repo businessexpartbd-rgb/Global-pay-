@@ -10,6 +10,8 @@
 export const STAY_KEY = "gp_wallet_stay";
 export const STAY_MAX_MS = 4000;
 export const UNLOCKED_TAB_KEY = "gp_wallet_unlocked_tab";
+export const INAPP_KEY = "gp_wallet_inapp_nav";
+export const INAPP_MAX_MS = 15000;
 const WALLET_PATHS = [/^\/$/, /^\/app\/?$/, /^\/app\/wallet\/?$/];
 
 export function isWalletPath(pathname) {
@@ -30,7 +32,7 @@ export function isTabUnlocked(s = store()) {
 }
 
 export function createLockLifecycle(env) {
-  const { storage, lockServer, isBiometricActive, isSignedIn, now = () => Date.now(), bootStayNav = false, bootReloadStay = false } = env;
+  const { storage, lockServer, isBiometricActive, isSignedIn, now = () => Date.now(), bootStayNav = false, bootReloadStay = false, bootInAppStay = false } = env;
   let internalNav = false;
   let lockedForExit = false;
   let bootConsumed = false;
@@ -51,6 +53,20 @@ export function createLockLifecycle(env) {
       return Number.isFinite(ts) && ts > 0 && Math.abs(now() - ts) <= STAY_MAX_MS;
     } catch { return false; }
   };
+  const takeInApp = () => {
+    try {
+      const raw = storage.getItem(INAPP_KEY);
+      storage.removeItem(INAPP_KEY);
+      const ts = Number(raw);
+      return Boolean(raw) && Number.isFinite(ts) && ts > 0 && Math.abs(now() - ts) <= INAPP_MAX_MS;
+    } catch { return false; }
+  };
+  const inAppPending = () => {
+    try {
+      const ts = Number(storage.getItem(INAPP_KEY));
+      return isTabUnlocked(storage) && ts > 0 && Math.abs(now() - ts) <= INAPP_MAX_MS;
+    } catch { return false; }
+  };
   const setStay = () => { try { storage.setItem(STAY_KEY, String(now())); } catch {} };
   const clearStay = () => { try { storage.removeItem(STAY_KEY); } catch {} };
   const unlockedTab = () => isTabUnlocked(storage) || Boolean(bootReloadStay);
@@ -60,6 +76,10 @@ export function createLockLifecycle(env) {
     const stay = takeStay();
     const reload = navigationType === "reload";
     if (stay && !reload) return false;
+    // Same-origin in-app wallet navigation marked by the previous page (short-lived flag),
+    // while this tab is still unlocked: stay unlocked. Server 423 pin_locked still re-locks.
+    if (!reload && bootInAppStay && isTabUnlocked(storage)) { takeInApp(); return false; }
+    if (!reload && isTabUnlocked(storage) && takeInApp()) return false;
     // Same-tab reload while this tab was unlocked: keep unlocked (server 423 still re-locks).
     if (reload && unlockedTab()) return false;
     await lockServer("entry");
@@ -74,6 +94,7 @@ export function createLockLifecycle(env) {
       internalNav = true;
       if (typeof window !== "undefined") window.__gpInternalNavActive = true;
       setStay();
+      try { if (isTabUnlocked(storage)) storage.setItem(INAPP_KEY, String(now())); } catch {}
       setTimeout(() => {
         if (typeof document === "undefined" || document.visibilityState !== "hidden") {
           internalNav = false;
@@ -86,7 +107,7 @@ export function createLockLifecycle(env) {
   }
 
   async function onLeave(reason) {
-    if (internalNav) return "internal";
+    if (internalNav || inAppPending()) return "internal";
     if (isBiometricActive()) return "biometric";
     if (isSignedIn && !isSignedIn()) { clearStay(); return "signed_out"; }
     clearStay();
@@ -99,7 +120,7 @@ export function createLockLifecycle(env) {
 
   // pagehide that belongs to a same-tab reload/unload: keep the unlocked-tab flag, no server lock.
   function onUnloadForReload() {
-    if (internalNav) return "internal";
+    if (internalNav || inAppPending()) return "internal";
     return "reload_or_unload";
   }
 
@@ -144,6 +165,7 @@ export function wireWalletLockLifecycle({ lockRequest, isBiometricActive, isSign
     isSignedIn,
     bootStayNav: typeof window !== "undefined" && Boolean(window.__gpBootStayNav),
     bootReloadStay: typeof window !== "undefined" && Boolean(window.__gpBootReloadStay),
+    bootInAppStay: typeof window !== "undefined" && Boolean(window.__gpBootInAppStay),
   });
   if (typeof window !== "undefined") { window.__gpBootStayNav = false; }
   installInternalNavTracking(lifecycle);
@@ -163,6 +185,7 @@ export function wireWalletLockLifecycle({ lockRequest, isBiometricActive, isSign
     unloading = false;
     lifecycle.onReturnVisible();
     if (e.persisted) {
+      if (typeof window !== "undefined" && window.__gpBfStay) { window.__gpBfStay = false; return; }
       void lifecycle.onEntry({ navigationType: "back_forward" }).then((locked) => {
         if (locked) window.dispatchEvent(new CustomEvent("gp-wallet-relock"));
       });

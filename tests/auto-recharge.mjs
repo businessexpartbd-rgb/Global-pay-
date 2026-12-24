@@ -265,7 +265,7 @@ for (const [name, src] of [['auto-recharge-ui.js', arUi], ['auto-recharge-admin.
 }
 assert.ok(consoleAstro.includes('data-admin-nav="auto-recharge-admin"') && consoleAstro.includes('id="auto-recharge-admin"'));
 assert.ok(read('src/middleware.js').includes("/api/admin/auto-recharge"));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v15'));
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v16'));
 
 // GB-41 UI: PIN sheet stacks above Auto Recharge <dialog>, 5-minute copy, sticky unclipped header, Airtel logo
 {
@@ -275,6 +275,6 @@ assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v15'));
   assert.ok(walletAstro.includes('.ar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0'), 'sticky header');
   assert.ok(arUi.includes('/submit') && arUi.includes('countdown_ends_at'), 'submit right after verification; countdown from server deadline');
   assert.ok(read('migrations/0044_auto_recharge_countdown.sql').includes('countdown_ends_at'));
-  assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v15'), 'SW v13');
+  assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v16'), 'SW v13');
 }
 console.log('auto-recharge: all checks passed');

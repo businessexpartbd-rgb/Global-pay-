@@ -34,7 +34,7 @@ assert.ok(control.includes("LIMIT 200"), "console loads all missed notifications
 // (d) console badge red + refresh on return/reconnect
 assert.ok(consoleAstro.includes("#dc2626"), "red unread badge");
 assert.ok(consoleJs.includes("navigator.setAppBadge") && consoleJs.includes("gp-admin-push"), "console badge sync");
-assert.ok(read("public/app-sw.js").includes("gp-wallet-assets-v15"), "SW v12");
+assert.ok(read("public/app-sw.js").includes("gp-wallet-assets-v16"), "SW v12");
 
 // (e) zero admin fingerprint
 for (const f of [consoleJs, consoleAstro, calc]) assert.ok(!/webauthn|PublicKeyCredential|passkey/i.test(f), "no admin fingerprint");

@@ -50,5 +50,5 @@ assert.ok(ed.includes('document.getElementById("quick")') && ed.includes("#servi
 // header / footer layout
 assert.ok(css.includes("#sheet.sc-editing > .row{position:sticky;top:0") && css.includes("safe-area-inset-top") && css.includes("safe-area-inset-bottom"), "sticky header + safe area");
 assert.ok(css.includes("#sheet.sc-editing .sc-reset{order:21"), "footer reset");
-assert.ok(read("public/app-sw.js").includes("gp-wallet-assets-v15"), "SW v14");
+assert.ok(read("public/app-sw.js").includes("gp-wallet-assets-v16"), "SW v14");
 console.log("homepage-shortcuts: all checks passed");
