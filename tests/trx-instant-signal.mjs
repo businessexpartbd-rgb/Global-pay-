@@ -31,5 +31,5 @@ for (const f of ['src/pages/app/wallet.astro', 'src/pages/app/index.astro']) ass
 assert.ok(read('src/lib/ledger.js').includes('validateTrx(rawTrx,provider)'));
 assert.ok(read('src/lib/mobile-packs.js').includes('validateTrx('));
 assert.ok(read('src/lib/ledger.js').includes("code:'payment_used'"));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v18'), 'SW v17');
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v19'), 'SW v17');
 console.log('trx-instant-signal: ok');

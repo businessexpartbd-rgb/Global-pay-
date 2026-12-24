@@ -1,0 +1,6 @@
+/app-sw.js
+  Cache-Control: no-store, no-cache, must-revalidate
+/wallet-install.js
+  Cache-Control: no-store, no-cache, must-revalidate
+/wallet-lock-boot.js
+  Cache-Control: no-cache, must-revalidate

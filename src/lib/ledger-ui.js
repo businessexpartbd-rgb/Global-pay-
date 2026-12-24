@@ -1,5 +1,6 @@
 import {wireTrxInput,checkTrxInput,clearTrxSignal,showTrxInvalid,duplicateTrxMessage} from './trx-signal.js';
 import { countdownRemainingMs, formatCountdownClock } from './order-countdown.js';
+import { formatBalancePill } from './balance-display.js';
 import {wireLockKeypad} from "./lock-keypad.js";
 import { saveWalletTabState, loadWalletTabState, clearWalletTabState } from "./tab-state.js";
 import {wireMobilePackUI} from './mobile-pack-ui.js';
@@ -567,7 +568,7 @@ const defaultAvatar='/images/customer-avatar.svg';
 function renderBalance(){
  $('balance-toggle').setAttribute('aria-pressed',String(visibleBalance));
  $('balance-toggle').setAttribute('aria-label',visibleBalance?t('ব্যালেন্স লুকান','Hide balance'):t('ব্যালেন্স দেখুন','Show balance'));
- $('available').textContent=visibleBalance&&state?amountText(state.balance):t('ব্যালেন্স দেখুন','Show balance');
+ $('available').textContent=visibleBalance&&state?formatBalancePill(state.balance,en):t('ব্যালেন্স দেখুন','Show balance');
 }
 let balanceRevealTimer;
 function concealBalance(){clearTimeout(balanceTimer);clearTimeout(balanceRevealTimer);visibleBalance=false;const control=$('balance-toggle');control.classList.remove('is-loading','is-revealed');control.disabled=false;control.setAttribute('aria-busy','false');renderBalance()}
@@ -575,6 +576,8 @@ $('balance-toggle').onclick=()=>{
  if(!state)return;
  if(visibleBalance){concealBalance();return}
  const control=$('balance-toggle');clearTimeout(balanceRevealTimer);clearTimeout(balanceTimer);
+ // GB-47: always reveal the freshest server balance (no-store), without PIN/biometric.
+ const freshRev=revision;api('wallet-state').then(d=>{if(state&&freshRev===revision&&Number.isSafeInteger(d.balance)){state.balance=d.balance;if(visibleBalance)renderBalance();}}).catch(()=>{});
  control.disabled=true;control.classList.add('is-loading');control.setAttribute('aria-busy','true');
  $('available').textContent=t('দেখানো হচ্ছে…','Loading…');
  balanceRevealTimer=setTimeout(()=>{

@@ -67,7 +67,10 @@ async function loadHomeCustomerName(){
 void loadHomeCustomerName();
 wireProfileDrawer({trigger:$("home-profile-open"),name:$("home-customer-name"),avatar:$("home-customer-avatar")});
 window.addEventListener("pageshow",()=>{void loadHomeCustomerName();});
+import { formatBalancePill } from "./balance-display.js";
 const money = (cents) => "৳ " + (cents / 100).toLocaleString(en ? "en-BD" : "bn-BD", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+// GB-47: balance pill shows whole taka + official ".00" (paisa kept exact elsewhere).
+const balancePill = (cents) => "৳ " + formatBalancePill(cents, en);
 const balance = $("balance"), sheet = $("sheet"), list = $("list"), amount = $("value");
 let timer, balanceRequest = 0;
 function concealBalance() {
@@ -84,7 +87,7 @@ balance.onclick = async () => {
   if (balance.getAttribute("aria-busy") === "true") return;
   if (document.body.dataset.walletMode !== "manual") {
     balance.setAttribute("aria-pressed", "true");
-    balance.lastElementChild.textContent = money(0);
+    balance.lastElementChild.textContent = balancePill(0);
     timer = setTimeout(concealBalance, 5000);
     return;
   }
@@ -115,7 +118,7 @@ balance.onclick = async () => {
     if (!Number.isSafeInteger(data.balance)) throw new Error("Invalid balance");
     balance.setAttribute("aria-pressed", "true");
     balance.classList.add("balance-revealed");
-    balance.lastElementChild.textContent = money(data.balance);
+    balance.lastElementChild.textContent = balancePill(data.balance);
     timer = setTimeout(() => {balance.classList.remove("balance-revealed"); concealBalance();}, 5000);
   } catch {
     if (requestId === balanceRequest) {

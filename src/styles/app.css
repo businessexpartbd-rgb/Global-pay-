@@ -987,3 +987,9 @@ nav.wallet-home-bottom-nav :is(a,button):focus-visible{outline:2px solid #c20e5e
 .sc-status:empty{display:none}
 #sheet.sc-editing > #gp-dialog-ok{background-color:#fff0f6;box-shadow:0 -10px 0 0 #fff,0 -1px 0 #f3e3ec;margin-top:10px}
 #sheet.sc-editing > .sc-reset{background:#fff}
+
+/* GB-47: homepage balance pill auto-expands, bold amount */
+#balance{width:fit-content;max-width:100%;flex:0 1 auto;white-space:nowrap}
+#balance span{white-space:nowrap;font-variant-numeric:tabular-nums}
+#balance[aria-pressed="true"] span{font-weight:800}
+.wallet-home-person{min-width:0}

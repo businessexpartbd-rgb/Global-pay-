@@ -388,3 +388,12 @@ body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle[aria-pressed=
 .gp-wallet-pay-card .gp-home-type{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#fdf2f8;color:#9d174d;border:1px solid rgba(157,23,77,.18);white-space:nowrap}
 .gp-wallet-pay-card .gp-pay-num-row{display:flex;align-items:flex-end;gap:8px}
 .gp-wallet-pay-card .gp-pay-num-row label{flex:1;margin:0}
+
+/* GB-47: balance pill auto-expands with the amount, never clips, bold amount */
+.dash-balance{grid-template-columns:max-content;justify-content:start;max-width:100%}
+.dash-balance #balance-toggle,
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle{width:fit-content;min-width:132px;max-width:100%;flex:0 1 auto;overflow:visible}
+.dash-balance #balance-toggle strong,
+body.wallet-signed-in .wallet-topbar .dash-balance #balance-toggle strong{flex:0 0 auto;min-width:0;overflow:visible;text-overflow:clip;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.dash-account{min-width:0}
+.dash-identity{min-width:0}

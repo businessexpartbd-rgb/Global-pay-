@@ -42,3 +42,31 @@
     });
   }
 })();
+
+// GB-47: pick up new deployments for every existing user without clearing cache.
+(() => {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    try {
+      if (sessionStorage.getItem('gp_sw_reload_v19') === '1') return;
+      sessionStorage.setItem('gp_sw_reload_v19', '1');
+      // Same-tab reload keeps an already-unlocked wallet unlocked (GB-39/GB-45 rule).
+    } catch {}
+    location.reload();
+  });
+  let lastCheck = 0;
+  const checkForUpdate = () => {
+    const now = Date.now();
+    if (now - lastCheck < 30000) return;
+    lastCheck = now;
+    navigator.serviceWorker.getRegistration().then(reg => { if (reg) return reg.update(); }).catch(() => {});
+  };
+  window.addEventListener('load', checkForUpdate);
+  window.addEventListener('focus', checkForUpdate);
+  window.addEventListener('pageshow', checkForUpdate);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+})();

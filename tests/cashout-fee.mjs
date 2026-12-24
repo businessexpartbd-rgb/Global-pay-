@@ -32,5 +32,5 @@ assert.equal((astro.match(/id="order-tx-summary"/g) || []).length, 1);
 assert.ok(ui.includes("dup.hidden=kind==='external'"), 'duplicate summary hidden for Cash Out');
 assert.ok(ui.includes('box.append(rcp,r1,r2,r3)'), 'recipient row inside the single card');
 assert.ok(ui.includes("ক্যাশ আউট চার্জ (০.৫%)"));
-assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v18"), 'SW v15');
+assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v19"), 'SW v15');
 console.log('cashout-fee: ok');

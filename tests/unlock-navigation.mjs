@@ -48,7 +48,7 @@ assert.ok(boot.includes('inAppStay = navType !== "reload" && tabUnlocked()'), 'b
 assert.ok(boot.includes('"href"'), 'boot tracks location.href navigation');
 assert.ok(boot.includes('unloading || inAppNavPending()'), 'boot hidden during in-app nav does not clear unlocked flag');
 assert.ok(boot.includes('window.__gpBfStay = ok'), 'bfcache in-app return stays unlocked');
-assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v18"), 'SW v16');
+assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v19"), 'SW v16');
 
 // (d) opening options / forms / balance never prompts PIN; (f) final confirm does
 const ledger = read('src/lib/ledger-ui.js');

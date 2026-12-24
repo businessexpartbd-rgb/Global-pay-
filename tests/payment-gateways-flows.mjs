@@ -54,6 +54,6 @@ assert(packAdmin.includes('gp-admin-copy-btn') && packAdmin.includes('data-pack-
 const mig = fs.readFileSync('migrations/0045_order_countdowns.sql', 'utf8');
 assert(mig.includes('countdown_ends_at') && mig.includes('gp_wallet_orders') && mig.includes('gp_mobile_pack_orders'));
 const sw = fs.readFileSync('public/app-sw.js', 'utf8');
-assert(sw.includes('gp-wallet-assets-v18'), 'SW bumped to v18');
+assert(sw.includes('gp-wallet-assets-v19'), 'SW bumped to v18');
 
 console.log('payment-gateways-flows: ALL ASSERTIONS PASSED');
