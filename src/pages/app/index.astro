@@ -9,6 +9,8 @@ import Icon from '../../components/Icon.astro'
 import WalletArt from '../../components/WalletArt.astro'
 import '../../styles/app.css'
 import '../../styles/wallet-notices.css'
+import '../../styles/pin-lock.css'
+import WalletPinLockOverlay from '../../components/WalletPinLockOverlay.astro'
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string, english:string)=>en?english:bn
 // The public app home is the stable shell for both signed-in and guest customers.
@@ -19,17 +21,27 @@ Astro.response.headers.set('Vary','Cookie')
 // flashes the guest label for a logged-in customer. Guests keep the neutral label.
 let homeCustomerName='';
 let homeCustomerAvatar='';
+let walletSignedIn=false;
+let walletHasPin=false;
+let walletUid='';
+let walletPasskeyCount=0;
 if(env.GP_WALLET_MODE==='manual'){
  const walletSession=Astro.cookies.get('__Host-gp-wallet')?.value||'';
  if(walletSession){
   try{
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(walletSession))),n=>n.toString(16).padStart(2,'0')).join('');
-   const row=await env.DB.prepare(`SELECT p.name AS name, d.display_name AS display_name, d.avatar AS avatar
+   const row=await env.DB.prepare(`SELECT s.uid AS uid, u.pin_is_six_digit AS pin_is_six_digit, p.name AS name, d.display_name AS display_name, d.avatar AS avatar,
+     (SELECT COUNT(*) FROM gp_wallet_passkeys pk WHERE pk.uid=s.uid) AS passkey_count
      FROM gp_wallet_sessions s
+     JOIN gp_wallet_users u ON u.id=s.uid
      LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid
      LEFT JOIN gp_wallet_display d ON d.uid=s.uid
-     WHERE s.hash=? AND s.expires>?`).bind(hash,Date.now()).first() as {name:string|null,display_name:string|null,avatar:string|null}|null;
+     WHERE s.hash=? AND s.expires>?`).bind(hash,Date.now()).first() as {uid:string,pin_is_six_digit:number,name:string|null,display_name:string|null,avatar:string|null,passkey_count:number}|null;
    if(row){
+    walletSignedIn=true;
+    walletUid=row.uid||'';
+    walletHasPin=Boolean(row.pin_is_six_digit);
+    walletPasskeyCount=Number(row.passkey_count||0);
     const display=typeof row.display_name==='string'?row.display_name.trim():'';
     const real=typeof row.name==='string'?row.name.trim():'';
     homeCustomerName=(display||real).slice(0,100);
@@ -39,6 +51,7 @@ if(env.GP_WALLET_MODE==='manual'){
   }catch{}
  }
 }
+const walletNeedsPinLock=walletSignedIn&&walletHasPin;
 const services=[
  ['send','টাকা পাঠান','Send Money','আপনার Global Pay ওয়ালেট থেকে ০% চার্জে দ্রুত টাকা পাঠান।','Send money instantly with 0% fee from your Global Pay wallet.'],
  ['mobile','মোবাইল রিচার্জ','Mobile Recharge','বাংলাদেশের সব অপারেটরে দ্রুত মোবাইল রিচার্জ করুন।','Fast mobile recharge across all Bangladeshi operators.'],
@@ -78,9 +91,9 @@ const slides=[
 <head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
 <meta name="theme-color" content="#e2136e"/><meta name="robots" content="noindex,nofollow"/>
-<title>{t('ওয়ালেট','Wallet')}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="preload" as="image" href="/images/banners/instant-bonus.webp" fetchpriority="high"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="ওয়ালেট"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline defer src="/wallet-install.js"></script>
+<title>{t('ওয়ালেট','Wallet')}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="preload" as="image" href="/images/banners/instant-bonus.webp" fetchpriority="high"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="ওয়ালেট"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline src="/wallet-lock-boot.js"></script><script is:inline defer src="/wallet-install.js"></script>
 </head>
-<body data-wallet-mode={env.GP_WALLET_MODE==='manual'?'manual':'demo'} data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
+<body class={walletNeedsPinLock?'gp-lock-required':''} data-wallet-mode={env.GP_WALLET_MODE==='manual'?'manual':'demo'} data-wallet-signed-in={walletSignedIn?'1':'0'} data-wallet-has-pin={walletHasPin?'1':'0'} data-wallet-uid={walletUid} data-wallet-passkey-count={String(walletPasskeyCount)} data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 <a class="skip" href="#services">{t('সেবায় যান','Skip to services')}</a>
 <div class="shell" id="top">
 <header class="landscape-header">
@@ -225,8 +238,10 @@ const slides=[
 </style>
 <dialog id="bill-directory" class="travel-menu" aria-labelledby="bill-directory-title" aria-describedby="bill-directory-description"><div class="travel-menu-head"><div><h2 id="bill-directory-title">{t('বিল পে · অফিসিয়াল সেবা','Bill Pay · Official services')}</h2><p id="bill-directory-description">{t('সেবাদাতা নির্বাচন করুন। পেমেন্ট সংশ্লিষ্ট প্রতিষ্ঠানের সাইটে হবে, Global Pay Wallet থেকে টাকা কাটা হবে না।','Choose a provider. Payment takes place on the provider website, never from your Global Pay balance.')}</p></div><button type="button" id="bill-directory-close" aria-label={t('বন্ধ করুন','Close')}><Icon name="close"/></button></div><div class="bill-directory-body"><section class="bill-directory-group"><h3><Icon name="walletBill"/> {t('বিদ্যুৎ','Electricity')}</h3><div class="travel-menu-grid"><a class="travel-menu-item travel-menu-link" href="https://ocsms.desco.org.bd/login" target="_blank" rel="noopener noreferrer" aria-label={t('ডেসকো - অফিসিয়াল সাইট','DESCO - Official website')}><span class="travel-menu-icon"><Icon name="walletBill"/></span><span>{t('ডেসকো','DESCO')}</span><small>Official ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://www.dpdc.org.bd/index.php/customer-service/online-bill-payment" target="_blank" rel="noopener noreferrer" aria-label={t('ডিপিডিসি - অফিসিয়াল সাইট','DPDC - Official website')}><span class="travel-menu-icon"><Icon name="walletBill"/></span><span>{t('ডিপিডিসি','DPDC')}</span><small>Official ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('পল্লী বিদ্যুৎ - অফিসিয়াল সাইট','Palli Bidyut - Official website')}><span class="travel-menu-icon"><Icon name="walletBill"/></span><span>{t('পল্লী বিদ্যুৎ','Palli Bidyut')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('বিপিডিবি - অফিসিয়াল সাইট','BPDB - Official website')}><span class="travel-menu-icon"><Icon name="walletBill"/></span><span>{t('বিপিডিবি','BPDB')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('নেসকো - অফিসিয়াল সাইট','NESCO - Official website')}><span class="travel-menu-icon"><Icon name="walletBill"/></span><span>{t('নেসকো','NESCO')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('ওজোপাডিকো - অফিসিয়াল সাইট','WZPDCL - Official website')}><span class="travel-menu-icon"><Icon name="walletBill"/></span><span>{t('ওজোপাডিকো','WZPDCL')}</span><small>ekPay ↗</small></a></div></section><section class="bill-directory-group"><h3><Icon name="walletCash"/> {t('গ্যাস','Gas')}</h3><div class="travel-menu-grid"><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('তিতাস গ্যাস - অফিসিয়াল সাইট','Titas Gas - Official website')}><span class="travel-menu-icon"><Icon name="walletCash"/></span><span>{t('তিতাস গ্যাস','Titas Gas')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('জালালাবাদ গ্যাস - অফিসিয়াল সাইট','Jalalabad Gas - Official website')}><span class="travel-menu-icon"><Icon name="walletCash"/></span><span>{t('জালালাবাদ গ্যাস','Jalalabad Gas')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('বাখরাবাদ গ্যাস - অফিসিয়াল সাইট','Bakhrabad Gas - Official website')}><span class="travel-menu-icon"><Icon name="walletCash"/></span><span>{t('বাখরাবাদ গ্যাস','Bakhrabad Gas')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('কর্ণফুলী গ্যাস - অফিসিয়াল সাইট','Karnaphuli Gas - Official website')}><span class="travel-menu-icon"><Icon name="walletCash"/></span><span>{t('কর্ণফুলী গ্যাস','Karnaphuli Gas')}</span><small>ekPay ↗</small></a></div></section><section class="bill-directory-group"><h3><Icon name="walletAdd"/> {t('পানি','Water')}</h3><div class="travel-menu-grid"><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('ঢাকা ওয়াসা - অফিসিয়াল সাইট','Dhaka WASA - Official website')}><span class="travel-menu-icon"><Icon name="walletAdd"/></span><span>{t('ঢাকা ওয়াসা','Dhaka WASA')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('চট্টগ্রাম ওয়াসা - অফিসিয়াল সাইট','Chattogram WASA - Official website')}><span class="travel-menu-icon"><Icon name="walletAdd"/></span><span>{t('চট্টগ্রাম ওয়াসা','Chattogram WASA')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('খুলনা ওয়াসা - অফিসিয়াল সাইট','Khulna WASA - Official website')}><span class="travel-menu-icon"><Icon name="walletAdd"/></span><span>{t('খুলনা ওয়াসা','Khulna WASA')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('রাজশাহী ওয়াসা - অফিসিয়াল সাইট','Rajshahi WASA - Official website')}><span class="travel-menu-icon"><Icon name="walletAdd"/></span><span>{t('রাজশাহী ওয়াসা','Rajshahi WASA')}</span><small>ekPay ↗</small></a></div></section><section class="bill-directory-group"><h3><Icon name="walletMobile"/> {t('টেলিফোন','Telephone')}</h3><div class="travel-menu-grid"><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('বিটিসিএল - অফিসিয়াল সাইট','BTCL - Official website')}><span class="travel-menu-icon"><Icon name="walletMobile"/></span><span>{t('বিটিসিএল','BTCL')}</span><small>ekPay ↗</small></a></div></section><section class="bill-directory-group"><h3><Icon name="walletBag"/> {t('অন্যান্য','Other')}</h3><div class="travel-menu-grid"><a class="travel-menu-item travel-menu-link" href="https://ekpay.gov.bd/" target="_blank" rel="noopener noreferrer" aria-label={t('সরকারি বিল ও ফি - অফিসিয়াল সাইট','Government bills & fees - Official website')}><span class="travel-menu-icon"><Icon name="walletBag"/></span><span>{t('সরকারি বিল ও ফি','Government bills & fees')}</span><small>ekPay ↗</small></a><a class="travel-menu-item travel-menu-link" href="https://www.bkash.com/en/products-services/pay-bill" target="_blank" rel="noopener noreferrer" aria-label={t('বিকাশ বিল পে - অফিসিয়াল সাইট','bKash Pay Bill - Official website')}><span class="travel-menu-icon"><Icon name="walletBag"/></span><span>{t('বিকাশ বিল পে','bKash Pay Bill')}</span><small>bKash ↗</small></a></div></section></div><p class="travel-menu-foot">{t('নির্দিষ্ট সেবাদাতার নিজস্ব পেমেন্ট পোর্টাল না থাকলে সরকারি ekPay গেটওয়ে খোলা হবে। সেখানে সেবাটি উপলব্ধ কি না যাচাই করুন।','Where a provider-specific portal is unavailable, the government ekPay gateway opens. Check availability there.')}</p></dialog><style is:global>.bill-directory-body{padding:6px 12px}.bill-directory-group{margin:12px 0 18px}.bill-directory-group h3{display:flex;align-items:center;gap:8px;font-size:15px;color:#9b104c;margin:0 4px}.bill-directory-group h3 svg{width:20px;height:20px}.bill-directory-group .travel-menu-grid{padding:10px 0}.bill-directory-group .travel-menu-item{min-height:68px}</style>
 <WalletHomePopups en={en}/>
+<WalletPinLockOverlay en={en} initiallyVisible={walletNeedsPinLock}/>
 <script src="../../lib/wallet-ui.js"></script>
 <script>
+  import "../../lib/wallet-home-lock.js";
   import "../../lib/wallet-home-popups.js";
 </script>
 </body></html>

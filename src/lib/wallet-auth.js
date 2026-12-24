@@ -13,6 +13,29 @@ const normalize=v=>{
  const s=v.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
  return /^01[3-9][0-9]{8}$/.test(s)?'+88'+s:/^\+8801[3-9][0-9]{8}$/.test(s)?s:null;
 };
+const ALLOWED_WEBAUTHN_HOSTS=['wallet.globalpay.agency','globalpay.agency','www.globalpay.agency'];
+export function resolveWebAuthnRegisterRpId(hostname){
+ const h=String(hostname||'').toLowerCase();
+ if(h==='globalpay.agency'||h.endsWith('.globalpay.agency'))return 'globalpay.agency';
+ return h;
+}
+export function isCompatibleWebAuthnRp(rp,hostname){
+ const r=String(rp||'').toLowerCase(),h=String(hostname||'').toLowerCase();
+ return Boolean(r&&h&&(r===h||h.endsWith('.'+r)));
+}
+export function selectPasskeysForHost(rows,hostname){
+ const all=Array.isArray(rows)?rows:[];
+ if(!all.length)return {status:'none',rows:[],rpID:resolveWebAuthnRegisterRpId(hostname)};
+ const compatible=all.filter(r=>isCompatibleWebAuthnRp(r.rp,hostname));
+ if(!compatible.length)return {status:'rp_mismatch',rows:[],registeredRp:String(all[0].rp||''),rpID:resolveWebAuthnRegisterRpId(hostname)};
+ const parentRp=resolveWebAuthnRegisterRpId(hostname);
+ const parentRows=compatible.filter(r=>String(r.rp||'').toLowerCase()===parentRp);
+ if(parentRows.length)return {status:'ok',rows:parentRows,rpID:parentRp};
+ const hostLower=String(hostname||'').toLowerCase();
+ const hostRows=compatible.filter(r=>String(r.rp||'').toLowerCase()===hostLower);
+ if(hostRows.length)return {status:'ok',rows:hostRows,rpID:hostLower};
+ return {status:'ok',rows:[compatible[0]],rpID:String(compatible[0].rp)};
+}
 export const normalizePin=v=>typeof v==='string'?v.trim().replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))):'';
 export const validPin=v=>typeof v==='string'&&/^[0-9]{6}$/.test(normalizePin(v));
 const validLegacyPassword=p=>typeof p==='string'&&p.length>=8&&p.length<=128;
@@ -257,9 +280,13 @@ export async function walletAuth(c){
    const [row,rec,pk]=await db.batch([
      sql('SELECT name,phone,phone_verified FROM gp_wallet_profiles WHERE uid=?',user.uid),
      sql('SELECT email FROM gp_wallet_recovery_emails WHERE uid=?',user.uid),
-     sql('SELECT count(*) AS n FROM gp_wallet_passkeys WHERE uid=?',user.uid),
+     sql('SELECT rp FROM gp_wallet_passkeys WHERE uid=?',user.uid),
    ]);
-   return reply(200,{profile:row.results[0]||null,recoveryEmail:rec.results[0]?.email||null,pinIsSixDigit:Boolean(user.pin_is_six_digit),passkeyCount:Number(pk.results[0]?.n||0)});
+   const reqOrigin=request.headers.get('origin')||request.url||'';
+   let reqHost='';try{reqHost=new URL(reqOrigin).hostname;}catch{}
+   const allPk=pk.results||[];
+   const selPk=reqHost?selectPasskeysForHost(allPk,reqHost):{status:allPk.length?'ok':'none',rows:allPk};
+   return reply(200,{profile:row.results[0]||null,recoveryEmail:rec.results[0]?.email||null,pinIsSixDigit:Boolean(user.pin_is_six_digit),passkeyCount:selPk.status==='ok'?selPk.rows.length:0,totalPasskeyCount:allPk.length,passkeyRpMismatch:selPk.status==='rp_mismatch'});
  }
  if(a==='wallet-phone-login'){
    const phone=normalize(b.phone);
@@ -275,8 +302,8 @@ export async function walletAuth(c){
  const origin=request.headers.get('origin');
  if(!origin)return reply(403);
  const rp=new URL(origin);
- if(rp.protocol!=='https:'||!['wallet.globalpay.agency','globalpay.agency','www.globalpay.agency'].includes(rp.hostname))return reply(403);
- const rpID=rp.hostname;
+ if(rp.protocol!=='https:'||!ALLOWED_WEBAUTHN_HOSTS.includes(rp.hostname))return reply(403);
+ const registerRpID=resolveWebAuthnRegisterRpId(rp.hostname);
  if(a==='wallet-passkey-register-options'||a==='wallet-passkey-login-options'){
    const register=a==='wallet-passkey-register-options';
    if(await limited('passkey-req:'+(register&&user?user.uid:'global'),30,900000))return reply(429);
@@ -285,10 +312,10 @@ export async function walletAuth(c){
      if(!user||!(await checkCredential(c,user.uid,b.password)).ok)return reply(401);
      const profile=await sql('SELECT name,phone FROM gp_wallet_profiles WHERE uid=?',user.uid).first();
      if(!profile)return reply(409,{code:'phone_required'});
-     const existing=await sql('SELECT id FROM gp_wallet_passkeys WHERE uid=? AND rp=?',user.uid,rpID).all();
+     const existing=await sql('SELECT id FROM gp_wallet_passkeys WHERE uid=? AND rp=?',user.uid,registerRpID).all();
      if(existing.results.length>=10)return reply(409,{code:'passkey_limit'});
-     options=await generateRegistrationOptions({rpName:'Global Pay',rpID,userID:textBytes(user.uid),userName:profile.phone,userDisplayName:profile.name,attestationType:'none',excludeCredentials:existing.results,authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'}});
-   }else options=await generateAuthenticationOptions({rpID,userVerification:'required'});
+     options=await generateRegistrationOptions({rpName:'Global Pay',rpID:registerRpID,userID:textBytes(user.uid),userName:profile.phone,userDisplayName:profile.name,attestationType:'none',excludeCredentials:existing.results,authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'}});
+   }else options=await generateAuthenticationOptions({rpID:registerRpID,userVerification:'required'});
    const secret=random(),hash=await digest(secret);
    await db.batch([sql('DELETE FROM gp_wallet_passkey_challenges WHERE expires<=? OR hash=?',now,await digest(cookies.get(PASSKEY)?.value||'')),sql('INSERT INTO gp_wallet_passkey_challenges VALUES(?,?,?,?,?,?,?)',hash,options.challenge,origin,register?'register':'login',register?user.uid:null,register?token:'',now+180000)]);
    set(cookies,PASSKEY,secret,180);return reply(200,{options});
@@ -298,30 +325,32 @@ export async function walletAuth(c){
    const hash=await digest(cookies.get(PASSKEY)?.value||'');
    const challenge=await sql('DELETE FROM gp_wallet_passkey_challenges WHERE hash=? AND purpose=? AND origin=? AND expires>? AND (uid IS NULL OR (uid=? AND session_hash=?)) RETURNING *',hash,register?'register':'login',origin,now,user?.uid||'',token).first();
    set(cookies,PASSKEY,'',0);
-   if(!challenge||!b.response||typeof b.response.id!=='string')return reply(401);
+   if(!challenge||!b.response||typeof b.response.id!=='string')return reply(401,{code:'challenge_expired'});
    try{
      if(register){
-       const result=await verifyRegistrationResponse({response:b.response,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true});
-       if(!result.verified||!result.registrationInfo)return reply(401);
+       const result=await verifyRegistrationResponse({response:b.response,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:registerRpID,requireUserVerification:true});
+       if(!result.verified||!result.registrationInfo)return reply(401,{code:'passkey_verify_failed'});
        const credential=result.registrationInfo.credential;
-       const inserted=await sql('INSERT INTO gp_wallet_passkeys(id,uid,rp,public_key,counter,created) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?) RETURNING id',credential.id,user.uid,rpID,encode(credential.publicKey),credential.counter,now,token,user.uid,now).first();
+       const inserted=await sql('INSERT INTO gp_wallet_passkeys(id,uid,rp,public_key,counter,created) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?) RETURNING id',credential.id,user.uid,registerRpID,encode(credential.publicKey),credential.counter,now,token,user.uid,now).first();
        return reply(inserted?200:401);
      }
-     const row=await sql('SELECT * FROM gp_wallet_passkeys WHERE id=? AND rp=?',b.response.id,rpID).first();
-     if(!row||b.response.response?.userHandle!==encode(textBytes(row.uid)))return reply(401);
-     const result=await verifyAuthenticationResponse({response:b.response,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:rpID,credential:{id:row.id,publicKey:decode(row.public_key),counter:row.counter},requireUserVerification:true});
-     if(!result.verified)return reply(401);
+     const row=await sql('SELECT * FROM gp_wallet_passkeys WHERE id=?',b.response.id).first();
+     if(!row||!isCompatibleWebAuthnRp(row.rp,rp.hostname)||b.response.response?.userHandle!==encode(textBytes(row.uid)))return reply(401,{code:'passkey_verify_failed'});
+     const result=await verifyAuthenticationResponse({response:b.response,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:row.rp,credential:{id:row.id,publicKey:decode(row.public_key),counter:row.counter},requireUserVerification:true});
+     if(!result.verified)return reply(401,{code:'passkey_verify_failed'});
      const update=await sql('UPDATE gp_wallet_passkeys SET counter=? WHERE id=? AND counter=? RETURNING id',result.authenticationInfo.newCounter,row.id,row.counter).first();
      if(!update)return reply(409);
      await createSession(c,row.uid);return reply(200,{id:row.uid});
-   }catch{return reply(401)}
+   }catch{return reply(401,{code:'passkey_verify_failed'})}
  }
  if(a==='wallet-passkey-unlock-options'||a==='wallet-passkey-tx-options'){
    if(!user)return reply(401);
-   if(await limited('passkey-bio-req:'+user.uid,30,900000))return reply(429);
-   const existing=await sql('SELECT id FROM gp_wallet_passkeys WHERE uid=? AND rp=?',user.uid,rpID).all();
-   if(!existing.results.length)return reply(404,{code:'no_passkey'});
-   const options=await generateAuthenticationOptions({rpID,userVerification:'required',allowCredentials:existing.results.map(r=>({id:r.id}))});
+   if(await limited('passkey-bio-req:'+user.uid,30,900000))return reply(429,{code:'too_many_attempts'});
+   const allRows=await sql('SELECT id,rp FROM gp_wallet_passkeys WHERE uid=?',user.uid).all();
+   const sel=selectPasskeysForHost(allRows.results,rp.hostname);
+   if(sel.status==='none')return reply(404,{code:'no_passkey'});
+   if(sel.status==='rp_mismatch')return reply(409,{code:'passkey_rp_mismatch',registeredRp:sel.registeredRp});
+   const options=await generateAuthenticationOptions({rpID:sel.rpID,userVerification:'required',allowCredentials:sel.rows.map(r=>({id:r.id}))});
    const purpose=a==='wallet-passkey-unlock-options'?'unlock':'tx';
    const secret=random(),hash=await digest(secret);
    await db.batch([
@@ -336,12 +365,12 @@ export async function walletAuth(c){
    const hash=await digest(cookies.get(PASSKEY)?.value||'');
    const challenge=await sql('DELETE FROM gp_wallet_passkey_challenges WHERE hash=? AND purpose=? AND origin=? AND expires>? AND uid=? AND session_hash=? RETURNING *',hash,purpose,origin,now,user.uid,token).first();
    set(cookies,PASSKEY,'',0);
-   if(!challenge||!b.response||typeof b.response.id!=='string')return reply(401);
+   if(!challenge||!b.response||typeof b.response.id!=='string')return reply(401,{code:'challenge_expired'});
    try{
-     const row=await sql('SELECT * FROM gp_wallet_passkeys WHERE id=? AND uid=? AND rp=?',b.response.id,user.uid,rpID).first();
-     if(!row)return reply(401);
-     const result=await verifyAuthenticationResponse({response:b.response,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:rpID,credential:{id:row.id,publicKey:decode(row.public_key),counter:row.counter},requireUserVerification:true});
-     if(!result.verified)return reply(401);
+     const row=await sql('SELECT * FROM gp_wallet_passkeys WHERE id=? AND uid=?',b.response.id,user.uid).first();
+     if(!row||!isCompatibleWebAuthnRp(row.rp,rp.hostname))return reply(401,{code:'passkey_verify_failed'});
+     const result=await verifyAuthenticationResponse({response:b.response,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:row.rp,credential:{id:row.id,publicKey:decode(row.public_key),counter:row.counter},requireUserVerification:true});
+     if(!result.verified)return reply(401,{code:'passkey_verify_failed'});
      const update=await sql('UPDATE gp_wallet_passkeys SET counter=? WHERE id=? AND counter=? RETURNING id',result.authenticationInfo.newCounter,row.id,row.counter).first();
      if(!update)return reply(409);
      if(purpose==='unlock'){
@@ -351,7 +380,7 @@ export async function walletAuth(c){
      const bioSecret=random(),bioHash=await digest(bioSecret);
      await sql("INSERT INTO gp_wallet_passkey_challenges VALUES(?,?,'','tx_verified',?,?,?)",bioHash,bioHash,user.uid,token,now+60000).run();
      return reply(200,{biometricToken:bioSecret,expiresInMs:60000});
-   }catch{return reply(401)}
+   }catch{return reply(401,{code:'passkey_verify_failed'})}
  }
  return reply(400);
 }

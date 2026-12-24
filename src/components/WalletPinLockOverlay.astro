@@ -1,0 +1,49 @@
+---
+import BrandLogo from "./BrandLogo.astro";
+import PasswordField from "./WalletPasswordField.astro";
+import WalletPinBoxes from "./WalletPinBoxes.astro";
+interface Props {
+  en: boolean;
+  initiallyVisible?: boolean;
+  showUpgradeFields?: boolean;
+}
+const { en, initiallyVisible = false, showUpgradeFields = false } = Astro.props;
+const t = (bn: string, english: string) => (en ? english : bn);
+---
+<section
+  id="pin-lock-overlay"
+  class="pin-lock-overlay gp-sensitive"
+  hidden={!initiallyVisible}
+  aria-modal="true"
+  role="dialog"
+  aria-labelledby="pin-lock-title"
+  data-en={en ? "1" : "0"}
+>
+  <div class="pin-lock-card">
+    <BrandLogo width="128" height="80" class="pin-lock-brand" label="Global Pay"/>
+    <h2 id="pin-lock-title" class="sr-only">{t('ওয়ালেট আনলক','Unlock wallet')}</h2>
+    <p id="pin-lock-user" class="sr-only"></p>
+    <p id="pin-lock-sub" class="sr-only"></p>
+    <form id="pin-unlock-form" class="pin-unlock-form" novalidate>
+      <WalletPinBoxes
+        id="pin-unlock-input"
+        label={t('আনলক করতে পিন দিন','Enter PIN to unlock')}
+        name="pin"
+        en={en}
+        autoSubmit={true}
+        minimal={true}
+        inlineFingerprintId="pin-lock-biometric-btn"
+        inlineFingerprintLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন','Unlock with Fingerprint')}
+      />
+      {showUpgradeFields && (
+        <div id="pin-upgrade-fields" hidden>
+          <p class="small">{t('এখন থেকে সব লেনদেনের জন্য ৬ সংখ্যার শুধু নাম্বার পিন সেট করুন:','Set your 6-digit numeric PIN for all future transactions:')}</p>
+          <PasswordField id="pin-upgrade-new" label={t('নতুন ৬ সংখ্যার পিন','New 6-digit PIN')} name="newPin" autocomplete="new-password" pin={true} en={en}/>
+          <PasswordField id="pin-upgrade-confirm" label={t('নতুন পিন আবার লিখুন','Confirm new PIN')} name="confirmPin" autocomplete="new-password" pin={true} en={en}/>
+        </div>
+      )}
+      <p id="pin-lock-error" class="pin-lock-error" role="status" aria-live="polite"></p>
+      <button type="button" id="pin-lock-logout" class="pin-lock-switch-link">{t('অ্যাকাউন্ট পরিবর্তন / লগআউট','Switch account / Sign out')}</button>
+    </form>
+  </div>
+</section>

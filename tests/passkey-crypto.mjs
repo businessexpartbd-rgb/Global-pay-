@@ -14,7 +14,8 @@ export async function passkeyTest({fetcher,account,password}){
  const {publicKey,privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
  const jwk=publicKey.export({format:'jwk'}),id=randomBytes(32),id64=enc(id);
  const cose=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,Buffer.from(jwk.x,'base64url')],[-3,Buffer.from(jwk.y,'base64url')]]));
- const rpHash=digest('wallet.globalpay.agency');
+ assert.equal(registration.options.rp.id,'globalpay.agency');
+ const rpHash=digest(registration.options.rp.id);
  const authData=Buffer.concat([rpHash,Buffer.from([0x45]),Buffer.alloc(4),Buffer.alloc(16),Buffer.from([0,id.length]),id,Buffer.from(cose)]);
  const client=Buffer.from(JSON.stringify({type:'webauthn.create',challenge:registration.options.challenge,origin,crossOrigin:false}));
  const attestation=encodeCBOR(new Map([['fmt','none'],['attStmt',new Map()],['authData',authData]]));

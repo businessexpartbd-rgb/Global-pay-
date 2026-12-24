@@ -12,6 +12,8 @@ import WalletPinBoxes from "../../components/WalletPinBoxes.astro";
 import BrandLogo from "../../components/BrandLogo.astro";
 import TxPinModal from "../../components/TxPinModal.astro";
 import "../../styles/transaction-pin.css";
+import "../../styles/pin-lock.css";
+import WalletPinLockOverlay from "../../components/WalletPinLockOverlay.astro";
 import {mobilePacks as rechargePacks,rechargeNetworks} from "../../lib/mobile-pack-catalog.js";
 const en=Astro.url.searchParams.get('lang')==='en'
 const t=(bn:string,english:string)=>en?english:bn
@@ -24,14 +26,37 @@ const carrierOffers=[
 ]
 const rechargeNumber=new Intl.NumberFormat(en?'en-BD':'bn-BD',{useGrouping:false})
 Astro.response.headers.set('Cache-Control','private, no-store')
+Astro.response.headers.set('Vary','Cookie')
+let walletSignedIn=false;
+let walletHasPin=false;
+let walletUid='';
+let walletPasskeyCount=0;
+const walletSessionCookie=Astro.cookies.get('__Host-gp-wallet')?.value||'';
+if(walletSessionCookie){
+ try{
+  const sHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(walletSessionCookie))),n=>n.toString(16).padStart(2,'0')).join('');
+  const sRow=await env.DB.prepare(`SELECT s.uid AS uid, u.pin_is_six_digit AS pin_is_six_digit,
+    (SELECT COUNT(*) FROM gp_wallet_passkeys pk WHERE pk.uid=s.uid) AS passkey_count
+    FROM gp_wallet_sessions s
+    JOIN gp_wallet_users u ON u.id=s.uid
+    WHERE s.hash=? AND s.expires>?`).bind(sHash,Date.now()).first() as {uid:string,pin_is_six_digit:number,passkey_count:number}|null;
+  if(sRow){
+   walletSignedIn=true;
+   walletUid=sRow.uid||'';
+   walletHasPin=Boolean(sRow.pin_is_six_digit);
+   walletPasskeyCount=Number(sRow.passkey_count||0);
+  }
+ }catch{}
+}
+const walletNeedsPinLock=walletSignedIn&&walletHasPin;
 Astro.response.headers.set('X-Frame-Options','DENY')
 Astro.response.headers.set('Referrer-Policy','no-referrer')
 Astro.response.headers.set('Permissions-Policy','camera=(self), microphone=(), geolocation=()')
 Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://play-lh.googleusercontent.com; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 ---
 <!doctype html>
-<html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/><link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin/><link rel="dns-prefetch" href="https://challenges.cloudflare.com"/><script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script><meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#e2136e"/><title>{en ? 'Wallet' : 'ওয়ালেট'}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="ওয়ালেট"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline defer src="/wallet-install.js"></script></head>
-<body class="wallet-booting" data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
+<html lang={en?'en':'bn'}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/><link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin/><link rel="dns-prefetch" href="https://challenges.cloudflare.com"/><script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script><meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#e2136e"/><title>{en ? 'Wallet' : 'ওয়ালেট'}</title><link rel="icon" href="/global-pay-favicon.png"/><link rel="manifest" href="/app.webmanifest"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/><meta name="apple-mobile-web-app-title" content="ওয়ালেট"/><link rel="apple-touch-icon" sizes="180x180" href="/images/wallet-180.png"/><meta name="mobile-web-app-capable" content="yes"/><script is:inline src="/wallet-lock-boot.js"></script><script is:inline defer src="/wallet-install.js"></script></head>
+<body class={walletNeedsPinLock ? "wallet-booting gp-lock-required" : "wallet-booting"} data-wallet-signed-in={walletSignedIn ? "1" : "0"} data-wallet-has-pin={walletHasPin ? "1" : "0"} data-wallet-uid={walletUid} data-wallet-passkey-count={String(walletPasskeyCount)} data-turnstile-sitekey={env.GP_TURNSTILE_SITE_KEY || ""}>
 <header id="wallet-public-header"><a href={en?'/app/?lang=en':'/app/'}><BrandLogo width="46" height="30" label="Global Pay"/> Global Pay</a><a href="#auth" id="guest-profile-link" aria-label={t('অতিথি — লগইন করুন','Guest — sign in')}><img src="/images/customer-avatar.svg" alt="" width="28" height="28"/><span>{t('অতিথি','Guest')}</span></a><a href={en?'?lang=bn':'?lang=en'}>{en?'বাংলা':'EN'}</a></header>
 <main>
 <div id="wallet-loading" hidden aria-hidden="true"></div>
@@ -375,10 +400,11 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
   <button type="submit" id="pin-change-submit" class="auth-primary">{t('পিন পরিবর্তন করুন','Change PIN')}</button>
   <p id="pin-change-status" class="small" role="status" aria-live="polite"></p>
 </form></details>
+<details id="settings-biometric"><summary><Icon name="fingerprint"/>{t("ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক আনলক","Fingerprint / Biometric Unlock")}</summary><div id="passkey-card" class="profile-bio-card"><div class="bio-toggle-row"><div class="bio-toggle-copy"><h3>{t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক আনলক','Fingerprint / Biometric Unlock')}<span id="passkey-status-badge" class="profile-bio-badge is-inactive">{t('বন্ধ আছে','Off')}</span></h3><p class="small">{t('চালু করলে এই ডিভাইসের ফিঙ্গারপ্রিন্ট বা ফেস আইডি দিয়ে দ্রুত ওয়ালেট আনলক করতে পারবেন। ৬ সংখ্যার পিন সবসময় চালু থাকবে।','Unlock your wallet faster with Fingerprint or Face ID on this device. Your 6-digit PIN always remains available.')}</p></div><button type="button" id="bio-unlock-switch" class="bio-switch" role="switch" aria-checked="false" aria-label={t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক আনলক','Fingerprint / Biometric Unlock')}><span class="bio-switch-thumb" aria-hidden="true"></span></button></div><p id="passkey-device-hint" class="small bio-unsupported-note" hidden>{t("এই ডিভাইস বা ব্রাউজারে বায়োমেট্রিক আনলক সাপোর্ট করে না — পিন দিয়ে ব্যবহার করুন।","Biometric unlock is not supported on this device or browser — use your PIN.")}</p><p id="bio-toggle-status" class="small bio-status-note" role="status" aria-live="polite"></p><form id="passkey-form" hidden><PasswordField id="wallet-password-10" label={t('নিশ্চিত করতে বর্তমান ৬ সংখ্যার পিন দিন','Enter current 6-digit PIN to confirm')} name="password" autocomplete="current-password" flexible={true} en={en}/><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="auth-primary" name="intent" value="add">{t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক চালু করুন','Enable Fingerprint / Biometric')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব ডিভাইসের বায়োমেট্রিক বাতিল করুন','Revoke all registered devices')}</button></div></form></div></details>
 <details id="settings-recovery"><summary><Icon name="recovery"/>{t("রিকভারি ইমেইল ও ফোন","Recovery email & phone")}</summary><p id="recovery-state" class="small"></p>
 <form id="recovery-email-form"><label>{t('রিকভারি ইমেইল','Recovery email')}<input type="email" name="email" autocomplete="email" maxlength="254" inputmode="email" placeholder="you@example.com" required/></label><PasswordField id="wallet-password-9" label={t('বর্তমান পিন','Current PIN')} name="password" autocomplete="current-password" flexible={true} en={en}/><button class="auth-secondary" id="recovery-email-save">{t('রিকভারি ইমেইল সংরক্ষণ করুন','Save recovery email')}</button></form>
 <button type="button" id="link-phone">{t('মোবাইল নম্বর যাচাই করুন','Verify mobile number')}</button></details>
-<details id="settings-biometric"><summary><Icon name="fingerprint"/>{t("ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক আনলক","Fingerprint / Biometric Unlock")}</summary><div id="passkey-card" class="profile-bio-card"><div class="bio-toggle-row"><div class="bio-toggle-copy"><h3>{t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক আনলক','Fingerprint / Biometric Unlock')}<span id="passkey-status-badge" class="profile-bio-badge is-inactive">{t('বন্ধ আছে','Off')}</span></h3><p class="small">{t('চালু করলে এই ডিভাইসের ফিঙ্গারপ্রিন্ট বা ফেস আইডি দিয়ে দ্রুত ওয়ালেট আনলক করতে পারবেন। ৬ সংখ্যার পিন সবসময় চালু থাকবে।','Unlock your wallet faster with Fingerprint or Face ID on this device. Your 6-digit PIN always remains available.')}</p></div><button type="button" id="bio-unlock-switch" class="bio-switch" role="switch" aria-checked="false" aria-label={t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক আনলক','Fingerprint / Biometric Unlock')}><span class="bio-switch-thumb" aria-hidden="true"></span></button></div><p id="passkey-device-hint" class="small bio-unsupported-note" hidden>{t("এই ডিভাইস বা ব্রাউজারে বায়োমেট্রিক আনলক সাপোর্ট করে না — পিন দিয়ে ব্যবহার করুন।","Biometric unlock is not supported on this device or browser — use your PIN.")}</p><p id="bio-toggle-status" class="small bio-status-note" role="status" aria-live="polite"></p><form id="passkey-form" hidden><PasswordField id="wallet-password-10" label={t('নিশ্চিত করতে বর্তমান ৬ সংখ্যার পিন দিন','Enter current 6-digit PIN to confirm')} name="password" autocomplete="current-password" flexible={true} en={en}/><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="auth-primary" name="intent" value="add">{t('ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক চালু করুন','Enable Fingerprint / Biometric')}</button><button class="auth-secondary" name="intent" value="revoke">{t('সব ডিভাইসের বায়োমেট্রিক বাতিল করুন','Revoke all registered devices')}</button></div></form></div></details>
+
 </section>
 <details id="settings-devices"><summary><Icon name="devices"/>{t("ডিভাইস ও লগআউট","Devices & sign out")}</summary><section><button id="wallet-logout">{t('লগআউট','Sign out')}</button><button id="wallet-revoke">{t('সব ডিভাইস থেকে লগআউট','Sign out all devices')}</button></section></details>
 <details id="settings-preferences"><summary><Icon name="preferences"/>{t("অ্যাপ ও পছন্দ","App & preferences")}</summary><WalletInstall/>
@@ -398,27 +424,9 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div class="qr-two-tabs" role="tablist" aria-label={t('QR অপশন','QR options')}><button id="qr-scan-tab" type="button" role="tab" aria-selected="true" aria-controls="qr-scan-panel">{t('স্ক্যান করুন','Scan QR')}</button><button id="qr-mine-tab" type="button" role="tab" aria-selected="false" aria-controls="qr-mine-panel">{t('আমার QR','My QR')}</button></div>
 <div id="qr-scan-panel" role="tabpanel" aria-labelledby="qr-scan-tab"><div class="qr-camera-frame"><video id="qr-video" autoplay muted playsinline hidden></video><span aria-hidden="true" class="qr-target"></span></div><p id="qr-status" role="status" class="small"></p><button id="qr-start" type="button">{t('আবার স্ক্যান করুন','Scan again')}</button></div>
 <div id="qr-mine-panel" role="tabpanel" aria-labelledby="qr-mine-tab" hidden><canvas id="my-qr" aria-label={t('আমার ওয়ালেটের QR','My wallet QR')}></canvas></div>
-</dialog><section id="pin-lock-overlay" class="pin-lock-overlay gp-sensitive" hidden aria-modal="true" role="dialog" aria-labelledby="pin-lock-title">
-  <div class="pin-lock-card">
-    <BrandLogo width="128" height="80" class="pin-lock-brand" label="Global Pay"/>
-    <h2 id="pin-lock-title" class="sr-only">{t('ওয়ালেট আনলক','Unlock wallet')}</h2>
-    <p id="pin-lock-user" class="sr-only"></p>
-    <p id="pin-lock-sub" class="sr-only"></p>
-    <form id="pin-unlock-form" class="pin-unlock-form">
-      <WalletPinBoxes id="pin-unlock-input" label={t('আনলক করতে পিন দিন','Enter PIN to unlock')} name="pin" en={en} autoSubmit={true} minimal={true}/>
-      <div id="pin-upgrade-fields" hidden>
-        <p class="small">{t('এখন থেকে সব লেনদেনের জন্য ৬ সংখ্যার শুধু নাম্বার পিন সেট করুন:','Set your 6-digit numeric PIN for all future transactions:')}</p>
-        <PasswordField id="pin-upgrade-new" label={t('নতুন ৬ সংখ্যার পিন','New 6-digit PIN')} name="newPin" autocomplete="new-password" pin={true} en={en}/>
-        <PasswordField id="pin-upgrade-confirm" label={t('নতুন পিন আবার লিখুন','Confirm new PIN')} name="confirmPin" autocomplete="new-password" pin={true} en={en}/>
-      </div>
-      <p id="pin-lock-error" class="pin-lock-error" role="status" aria-live="polite"></p>
-      <button type="button" id="pin-lock-biometric-btn" class="pin-lock-fp-btn" hidden aria-label={t('ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন','Unlock with Fingerprint')}><Icon name="fingerprint"/></button>
-      <button type="button" id="pin-lock-logout" class="pin-lock-switch-link">{t('অ্যাকাউন্ট পরিবর্তন / লগআউট','Switch account / Sign out')}</button>
-    </form>
-  </div>
-</section>
+</dialog></main>
+<WalletPinLockOverlay en={en} initiallyVisible={walletNeedsPinLock} showUpgradeFields={true}/>
 <TxPinModal en={en}/>
-</main>
 <script src="../../lib/ledger-ui.js"></script>
 
 <dialog id="gp-terms-dialog" class="gp-modal-sheet" aria-labelledby="gp-terms-title">
@@ -567,37 +575,7 @@ button,input,select{font:inherit;min-height:44px;border-radius:10px}button{borde
 input,select,textarea{font-size:16px!important;-webkit-appearance:none;appearance:none;color:#1f1629;background:#fff}
 button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 .dash-nav{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.pin-lock-overlay{position:fixed;inset:0;z-index:9999;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;overflow:auto;padding:calc(32px + env(safe-area-inset-top,0px)) 24px calc(32px + env(safe-area-inset-bottom,0px));background:#fff}
-.pin-lock-overlay[hidden]{display:none!important}
-.pin-lock-card{width:100%;max-width:340px;color:#1f1629;padding:8px 0;text-align:center;background:transparent;border:0;box-shadow:none}
-.pin-lock-brand{width:128px;height:80px;margin:0 auto 28px;display:block}
-.pin-unlock-form{display:flex;flex-direction:column;align-items:center;margin:0;text-align:center}
-.gp-pin-boxes-wrap.is-minimal{width:100%;background:none;border:0;padding:0;margin:0}
-.gp-pin-minimal-label{display:block;font-size:13px;font-weight:500;letter-spacing:.01em;color:#6e5665;margin:0 0 18px;text-align:center}
-.gp-pin-slots-shell{position:relative;width:100%;max-width:264px;height:52px;margin:0 auto;display:flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none}
-.gp-pin-slots{display:flex;align-items:center;justify-content:space-between;width:100%;height:100%;padding:0 6px;gap:10px;pointer-events:none}
-.gp-pin-slot{position:relative;flex:1;height:40px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;border-radius:0;box-shadow:none}
-.gp-pin-slot::after{content:"";position:absolute;left:50%;bottom:4px;transform:translateX(-50%);width:14px;height:1.5px;border-radius:999px;background:rgba(110,86,101,.22);transition:background-color 180ms ease,width 180ms ease}
-.gp-pin-slot.is-active::after{width:20px;height:2px;background:#e2136e;animation:gpPinPulse 1.1s ease-in-out infinite}
-.gp-pin-slot.is-filled::after{background:transparent}
-.gp-pin-dot{display:block;width:12px;height:12px;border-radius:50%;background:#1f1629;transform:scale(0);opacity:0;transition:transform 140ms cubic-bezier(.22,1.2,.36,1),opacity 120ms ease}
-.gp-pin-slot.is-filled .gp-pin-dot{transform:scale(1);opacity:1}
-.gp-pin-slot.is-revealed{font-size:20px;font-weight:700;color:#1f1629}
-.gp-pin-slot.is-revealed .gp-pin-dot{display:none}
-.gp-pin-overlay-input{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;outline:none!important;background:transparent!important;color:transparent!important;caret-color:transparent!important;opacity:0!important;box-shadow:none!important;font-size:16px!important;z-index:2;cursor:text}
-.gp-pin-slots-shell.is-shake{animation:gpPinShake 360ms cubic-bezier(.36,.07,.19,.97)}
-@keyframes gpPinPulse{0%,100%{opacity:1}50%{opacity:.3}}
-@keyframes gpPinShake{0%,100%{transform:translateX(0)}18%{transform:translateX(-8px)}36%{transform:translateX(8px)}54%{transform:translateX(-6px)}72%{transform:translateX(6px)}88%{transform:translateX(-3px)}}
-.pin-lock-error{color:#b91c1c;font-size:13px;font-weight:600;margin:12px 0 0;text-align:center}
-.pin-lock-error:empty{display:none}
-.pin-lock-fp-btn{margin:24px auto 0;width:54px;height:54px;border-radius:999px;border:1px solid rgba(226,19,110,.22);background:rgba(226,19,110,.06);color:#c20e5e;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:transform 140ms ease,background-color 140ms ease,border-color 140ms ease}
-.pin-lock-fp-btn svg{width:26px;height:26px}
-.pin-lock-fp-btn:active{transform:scale(.95);background:rgba(226,19,110,.14)}
-.pin-lock-fp-btn:focus-visible{outline:2px solid #e2136e;outline-offset:3px}
-.pin-lock-fp-btn[hidden]{display:none!important}
-.pin-lock-switch-link{margin-top:26px;padding:6px 10px;border:0;background:transparent;color:#7a6070;font-size:12px;font-weight:500;opacity:.75;cursor:pointer;text-decoration:none}
-.pin-lock-switch-link:hover{opacity:1;color:#9b104c}
+
 .bio-toggle-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:8px}
 .bio-toggle-copy{flex:1;min-width:0}
 .bio-toggle-copy h3{margin:0 0 6px;font-size:15px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}

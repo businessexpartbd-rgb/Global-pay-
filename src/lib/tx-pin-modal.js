@@ -1,96 +1,125 @@
-// Unified transaction confirmation: minimal borderless 6-digit PIN modal + optional biometric.
-// Server-side verification is unchanged: the PIN (or a server-issued biometric token) is
-// still sent with the transaction request and verified by the Worker.
-//
-// Reusable API for other flows (e.g. Auto-Recharge):
-//   const auth = await window.gpRequestTxAuth({ titleBn, titleEn, summaryBn, summaryEn, allowBiometric });
-//   -> null (cancelled) | { mode: 'pin', pin } | { mode: 'biometric', assertion, biometricToken }
-//   auth.wrongPin()  -> call when the server rejected the PIN (reopens modal with shake)
-//   auth.done()      -> call when finished
-
+// Unified minimal borderless 6-digit transaction PIN + right-side biometric confirmation modal.
+// Exposes window.gpRequestTxAuth(opts) -> null | { mode:'pin', pin } | { mode:'biometric', assertion, biometricToken }
 import { startAuthentication } from "@simplewebauthn/browser";
+import { formatBiometricError } from "./biometric-errors.js";
+import { wirePinViewport, syncPinViewport } from "./pin-viewport.js";
 
-const normPin = (v) => String(v || "").replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d))).replace(/[^0-9]/g, "").slice(0, 6);
-
-// ---------- biometric capability (detected upfront, cached) ----------
+const BIO_PREF_PREFIX = "gp_bio_unlock_enabled:";
 let bioSupported = false;
-let bioDetectPromise = null;
+let bioCheckPromise = null;
+let bioPromptActive = false;
 const bioListeners = new Set();
 
-export function detectBiometricSupport() {
-  if (bioDetectPromise) return bioDetectPromise;
-  bioDetectPromise = (async () => {
-    try {
-      if (!(window.isSecureContext && typeof PublicKeyCredential !== "undefined" && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function")) return false;
-      return Boolean(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
-    } catch {
-      return false;
-    }
-  })().then((ok) => {
-    bioSupported = ok;
-    window.gpBioSupported = ok;
-    for (const fn of bioListeners) { try { fn(ok); } catch {} }
-    return ok;
-  });
-  return bioDetectPromise;
-}
 export function isBioSupported() { return bioSupported; }
-export function onBioDetected(fn) { bioListeners.add(fn); if (bioDetectPromise) bioDetectPromise.then(() => fn(bioSupported)); }
+export function onBioDetected(fn) {
+  if (typeof fn !== "function") return () => {};
+  bioListeners.add(fn);
+  if (bioCheckPromise) void bioCheckPromise.then((ok) => { try { fn(ok); } catch {} });
+  return () => bioListeners.delete(fn);
+}
+export function isBiometricPromptActive() {
+  return Boolean(bioPromptActive || (typeof window !== "undefined" && window.__gpBiometricPromptActive));
+}
+export async function withBiometricPrompt(fn) {
+  bioPromptActive = true;
+  if (typeof window !== "undefined") window.__gpBiometricPromptActive = true;
+  try {
+    return await fn();
+  } finally {
+    setTimeout(() => {
+      bioPromptActive = false;
+      if (typeof window !== "undefined") window.__gpBiometricPromptActive = false;
+    }, 1200);
+  }
+}
+let pending = null;
+let wired = false;
 
-export function bioPrefKey(uid) { return "gp_bio_unlock_" + (uid || "default"); }
-export function isDeviceBioEnabled(uid) {
-  try { return localStorage.getItem(bioPrefKey(uid)) !== "0"; } catch { return true; }
+export function normalizeDigits(raw) {
+  return String(raw || "")
+    .replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+    .replace(/\D/g, "")
+    .slice(0, 6);
 }
 
-// ---------- biometric OS prompt guard (used by lock lifecycle) ----------
-let bioPromptDepth = 0;
-export function isBiometricPromptActive() { return bioPromptDepth > 0 || window.gpBiometricPromptActive === true; }
-export async function withBiometricPrompt(fn) {
-  bioPromptDepth++;
-  window.gpBiometricPromptActive = true;
-  try { return await fn(); }
-  finally {
-    // Keep the guard briefly after the prompt closes: visibility events can arrive late.
-    setTimeout(() => { bioPromptDepth = Math.max(0, bioPromptDepth - 1); if (!bioPromptDepth) window.gpBiometricPromptActive = false; }, 1500);
+export async function detectBiometricSupport() {
+  if (bioCheckPromise) return bioCheckPromise;
+  bioCheckPromise = (async () => {
+    try {
+      if (
+        typeof window !== "undefined" &&
+        window.isSecureContext &&
+        typeof PublicKeyCredential !== "undefined" &&
+        typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function"
+      ) {
+        bioSupported = Boolean(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+      } else {
+        bioSupported = false;
+      }
+    } catch {
+      bioSupported = false;
+    }
+    for (const fn of bioListeners) { try { fn(bioSupported); } catch {} }
+    return bioSupported;
+  })();
+  return bioCheckPromise;
+}
+
+function isDeviceBioEnabled(uid) {
+  try {
+    const id = uid || "default";
+    if (localStorage.getItem("gp_bio_unlock_" + id) === "0") return false;
+    if (localStorage.getItem(BIO_PREF_PREFIX + (uid || "anon")) === "0") return false;
+    return true;
+  } catch {
+    return true;
   }
 }
 
-async function apiCall(action, body = {}) {
-  const r = await fetch("/app/control", { method: "POST", headers: { "Content-Type": "application/json", "X-GP": "1" }, body: JSON.stringify({ ...body, action }), credentials: "same-origin", cache: "no-store" });
+async function controlApi(action, body = {}) {
+  const r = await fetch("/app/control", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-GP": "1" },
+    body: JSON.stringify({ action, ...body }),
+  });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw { status: r.status, code: data.code };
+  if (!r.ok) {
+    const err = new Error(data.code || "request_failed");
+    err.status = r.status;
+    err.code = data.code || "";
+    throw err;
+  }
   return data;
 }
-
-// ---------- modal ----------
-let wired = false;
-let pending = null;
 
 function els() {
   const modal = document.getElementById("tx-pin-modal");
   if (!modal) return null;
   return {
     modal,
-    form: document.getElementById("tx-pin-modal-form"),
-    input: document.getElementById("tx-pin-modal-input"),
     label: document.getElementById("tx-pin-modal-label"),
     summary: document.getElementById("tx-pin-modal-summary"),
+    form: document.getElementById("tx-pin-modal-form"),
+    input: document.getElementById("tx-pin-modal-input"),
+    shell: modal.querySelector("[data-pin-slots-shell]"),
+    slots: Array.from(modal.querySelectorAll("[data-pin-slot]")),
     error: document.getElementById("tx-pin-modal-error"),
     bio: document.getElementById("tx-pin-modal-biometric"),
     close: document.getElementById("tx-pin-modal-close"),
     cancel: document.getElementById("tx-pin-modal-cancel"),
-    shell: modal.querySelector("[data-pin-slots-shell]"),
   };
 }
 
 function renderSlots(e) {
-  const digits = normPin(e.input.value);
+  const digits = normalizeDigits(e.input.value);
   if (e.input.value !== digits) e.input.value = digits;
-  const slots = e.modal.querySelectorAll("[data-pin-slot]");
   const focused = document.activeElement === e.input;
-  slots.forEach((slot, i) => {
-    slot.classList.toggle("is-filled", Boolean(digits[i]));
-    slot.classList.toggle("is-active", focused && i === Math.min(digits.length, 5) && !digits[i]);
+  const activeIdx = Math.min(digits.length, 5);
+  e.slots.forEach((slot, i) => {
+    slot.classList.toggle("is-filled", i < digits.length);
+    slot.classList.toggle("is-active", focused && digits.length < 6 && i === activeIdx);
   });
   return digits;
 }
@@ -102,70 +131,104 @@ function shake(e) {
   e.shell.classList.add("is-shake");
 }
 
-function closeModal(e) {
-  e.modal.hidden = true;
-  e.input.value = "";
-  renderSlots(e);
-  document.body.classList.remove("tx-pin-open");
-}
-
-function finish(result) {
+function closeModal(result) {
   const e = els();
-  const p = pending;
+  if (e) {
+    e.modal.hidden = true;
+    e.input.value = "";
+    e.error.textContent = "";
+    renderSlots(e);
+  }
+  const cur = pending;
   pending = null;
-  if (e) closeModal(e);
-  if (p) p.resolve(result);
+  if (cur) cur.resolve(result);
 }
 
 function wire() {
+  if (wired) return;
   const e = els();
-  if (!e || wired) return e;
+  if (!e) return;
   wired = true;
-  const submitPin = () => {
-    const pin = renderSlots(e);
-    if (pin.length !== 6) return;
-    finish({ mode: "pin", pin });
-  };
-  e.input.addEventListener("input", () => { e.error.textContent = ""; submitPin(); });
-  e.input.addEventListener("focus", () => renderSlots(e));
-  e.input.addEventListener("blur", () => renderSlots(e));
-  e.input.addEventListener("paste", (ev) => {
-    ev.preventDefault();
-    e.input.value = normPin((ev.clipboardData || window.clipboardData)?.getData("text") || "");
+  wirePinViewport();
+
+  e.input.addEventListener("input", () => {
     e.error.textContent = "";
-    submitPin();
+    const digits = renderSlots(e);
+    if (digits.length === 6 && pending) {
+      e.form.requestSubmit();
+    }
+  });
+  e.input.addEventListener("focus", () => {
+    syncPinViewport();
     renderSlots(e);
   });
-  e.form.addEventListener("submit", (ev) => { ev.preventDefault(); submitPin(); });
-  e.close.addEventListener("click", () => finish(null));
-  e.cancel.addEventListener("click", () => finish(null));
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && pending && !e.modal.hidden) finish(null); });
-  e.bio.addEventListener("click", async () => {
+  e.input.addEventListener("blur", () => renderSlots(e));
+  e.input.addEventListener("paste", (ev) => {
+    const pasted = normalizeDigits(ev.clipboardData?.getData("text") || "");
+    if (!pasted) return;
+    ev.preventDefault();
+    e.input.value = pasted;
+    e.input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  if (e.shell) {
+    e.shell.addEventListener("click", () => {
+      try { e.input.focus({ preventScroll: true }); } catch { e.input.focus(); }
+    });
+  }
+
+  e.form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
     if (!pending) return;
-    e.bio.disabled = true;
-    e.error.textContent = "";
-    try {
-      const { options } = await apiCall("wallet-passkey-tx-options");
-      const assertion = await withBiometricPrompt(() => startAuthentication({ optionsJSON: options }));
-      const res = await apiCall("wallet-passkey-tx-verify", { response: assertion });
-      finish({ mode: "biometric", assertion, biometricToken: res.biometricToken });
-    } catch {
+    const pin = normalizeDigits(e.input.value);
+    if (pin.length !== 6) {
       const en = e.modal.dataset.en === "1";
-      e.error.textContent = en ? "Fingerprint verification was not completed. Enter your 6-digit PIN." : "ফিঙ্গারপ্রিন্ট যাচাই সম্পন্ন হয়নি। ৬ সংখ্যার পিন দিন।";
+      e.error.textContent = en ? "Enter your 6-digit PIN." : "৬ সংখ্যার পিন দিন।";
+      shake(e);
+      return;
+    }
+    closeModal({ mode: "pin", pin });
+  });
+
+  e.bio.addEventListener("click", async () => {
+    if (!pending || e.bio.disabled) return;
+    const en = e.modal.dataset.en === "1";
+    e.error.textContent = "";
+    e.bio.disabled = true;
+    const prevFlag = window.__gpBiometricPromptActive;
+    window.__gpBiometricPromptActive = true;
+    try {
+      const { options } = await controlApi("wallet-passkey-tx-options");
+      const assertion = await startAuthentication({ optionsJSON: options });
+      const res = await controlApi("wallet-passkey-tx-verify", { response: assertion });
+      closeModal({ mode: "biometric", assertion, biometricToken: res.biometricToken });
+    } catch (err) {
+      e.error.textContent = formatBiometricError(err, en);
+      shake(e);
     } finally {
+      setTimeout(() => { window.__gpBiometricPromptActive = prevFlag || false; }, 1200);
       e.bio.disabled = false;
     }
   });
-  return e;
+
+  const cancelHandler = () => closeModal(null);
+  e.close.addEventListener("click", cancelHandler);
+  e.cancel.addEventListener("click", cancelHandler);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && pending) closeModal(null);
+  });
 }
 
-function openModal(opts, presetError) {
-  const e = wire();
+function openModal(opts = {}, presetError = "") {
+  wire();
+  const e = els();
   if (!e) return Promise.resolve(null);
-  if (pending) finish(null);
   const en = opts.lang ? opts.lang === "en" : e.modal.dataset.en === "1";
-  e.label.textContent = (en ? opts.titleEn : opts.titleBn) || (en ? "Enter PIN to confirm" : "লেনদেন নিশ্চিত করতে পিন দিন");
-  const summary = (en ? opts.summaryEn : opts.summaryBn) || "";
+  e.modal.dataset.en = en ? "1" : "0";
+  const label = en
+    ? opts.labelEn || opts.label || "Enter PIN to confirm"
+    : opts.labelBn || opts.label || "লেনদেন নিশ্চিত করতে পিন দিন";
+  e.label.textContent = label;
+  const summary = en ? opts.summaryEn || opts.summary || "" : opts.summaryBn || opts.summary || "";
   e.summary.textContent = summary;
   e.summary.hidden = !summary;
   e.error.textContent = presetError || "";
@@ -175,9 +238,12 @@ function openModal(opts, presetError) {
   const bioOk = opts.allowBiometric !== false && bioSupported && count > 0 && isDeviceBioEnabled(uid);
   e.bio.hidden = !bioOk;
   e.modal.hidden = false;
+  syncPinViewport();
   renderSlots(e);
   if (presetError) shake(e);
-  setTimeout(() => { try { e.input.focus({ preventScroll: true }); } catch { e.input.focus(); } }, 40);
+  setTimeout(() => {
+    try { e.input.focus({ preventScroll: true }); } catch { try { e.input.focus(); } catch {} }
+  }, 30);
   return new Promise((resolve) => { pending = { resolve, opts }; });
 }
 
@@ -201,8 +267,6 @@ export async function requestTxAuth(opts = {}) {
   return result;
 }
 
-// Convenience for transaction submit handlers: opens the modal (retrying on wrong PIN
-// is handled by the caller through the returned auth), returns payload fields.
 export async function collectTxAuth(opts = {}) {
   const auth = await requestTxAuth(opts);
   if (!auth) return null;

@@ -1,11 +1,12 @@
 // Wallet open/exit PIN lock lifecycle.
 // - Fresh entry (cold load, reload, new tab, returning after leaving/backgrounding) locks
 //   the wallet server-side first, so the PIN unlock screen shows right at the start.
-// - Internal navigation between wallet pages keeps the unlocked state.
+// - Internal navigation between wallet pages keeps the unlocked state (one-time timestamped flag).
 // - The native biometric OS prompt (which briefly hides the tab) never locks.
 // - pagehide / visibilitychange->hidden locks, unless it was internal navigation or biometric.
 
 export const STAY_KEY = "gp_wallet_stay";
+export const STAY_MAX_MS = 4000;
 const WALLET_PATHS = [/^\/$/, /^\/app\/?$/, /^\/app\/wallet\/?$/];
 
 export function isWalletPath(pathname) {
@@ -13,14 +14,28 @@ export function isWalletPath(pathname) {
 }
 
 export function createLockLifecycle(env) {
-  const { storage, lockServer, isBiometricActive, isSignedIn } = env;
+  const { storage, lockServer, isBiometricActive, isSignedIn, now = () => Date.now(), bootStayNav = false } = env;
   let internalNav = false;
   let lockedForExit = false;
+  let bootConsumed = false;
 
   const takeStay = () => {
-    try { const v = storage.getItem(STAY_KEY) === "1"; storage.removeItem(STAY_KEY); return v; } catch { return false; }
+    if (!bootConsumed && bootStayNav) {
+      bootConsumed = true;
+      try { storage.removeItem(STAY_KEY); } catch {}
+      return true;
+    }
+    bootConsumed = true;
+    try {
+      const raw = storage.getItem(STAY_KEY);
+      storage.removeItem(STAY_KEY);
+      if (!raw) return false;
+      if (raw === "1") return true;
+      const ts = Number(raw);
+      return Number.isFinite(ts) && ts > 0 && Math.abs(now() - ts) <= STAY_MAX_MS;
+    } catch { return false; }
   };
-  const setStay = () => { try { storage.setItem(STAY_KEY, "1"); } catch {} };
+  const setStay = () => { try { storage.setItem(STAY_KEY, String(now())); } catch {} };
   const clearStay = () => { try { storage.removeItem(STAY_KEY); } catch {} };
 
   // Call once, before the first wallet-state request. Returns true if the wallet was locked.
@@ -28,7 +43,7 @@ export function createLockLifecycle(env) {
     const stay = takeStay();
     const reload = navigationType === "reload";
     if (stay && !reload) return false;
-    await lockServer();
+    await lockServer("entry");
     return true;
   }
 
@@ -37,8 +52,15 @@ export function createLockLifecycle(env) {
       const u = new URL(href, base);
       if (u.origin !== new URL(base).origin || !isWalletPath(u.pathname)) return false;
       internalNav = true;
+      if (typeof window !== "undefined") window.__gpInternalNavActive = true;
       setStay();
-      setTimeout(() => { if (typeof document === "undefined" || document.visibilityState !== "hidden") { internalNav = false; clearStay(); } }, 4000);
+      setTimeout(() => {
+        if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+          internalNav = false;
+          if (typeof window !== "undefined") window.__gpInternalNavActive = false;
+          clearStay();
+        }
+      }, STAY_MAX_MS);
       return true;
     } catch { return false; }
   }
@@ -54,7 +76,11 @@ export function createLockLifecycle(env) {
     return "locked";
   }
 
-  function onReturnVisible() { lockedForExit = false; }
+  function onReturnVisible() {
+    const wasLocked = lockedForExit;
+    lockedForExit = false;
+    return wasLocked;
+  }
 
   return { onEntry, markInternalNav, onLeave, onReturnVisible, isInternalNav: () => internalNav };
 }
@@ -89,7 +115,9 @@ export function wireWalletLockLifecycle({ lockRequest, isBiometricActive, isSign
     lockServer: (reason) => lockRequest(reason),
     isBiometricActive,
     isSignedIn,
+    bootStayNav: typeof window !== "undefined" && Boolean(window.__gpBootStayNav),
   });
+  if (typeof window !== "undefined") window.__gpBootStayNav = false;
   installInternalNavTracking(lifecycle);
   let navType = "navigate";
   try { navType = performance.getEntriesByType("navigation")[0]?.type || "navigate"; } catch {}
@@ -98,11 +126,17 @@ export function wireWalletLockLifecycle({ lockRequest, isBiometricActive, isSign
   window.addEventListener("pagehide", () => leave("pagehide"));
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") leave("hidden");
-    else lifecycle.onReturnVisible();
+    else if (lifecycle.onReturnVisible()) {
+      window.dispatchEvent(new CustomEvent("gp-wallet-relock"));
+    }
   });
   window.addEventListener("pageshow", (e) => {
     lifecycle.onReturnVisible();
-    if (e.persisted) void lifecycle.onEntry({ navigationType: "back_forward" }).then((locked) => { if (locked) window.dispatchEvent(new CustomEvent("gp-wallet-relock")); });
+    if (e.persisted) {
+      void lifecycle.onEntry({ navigationType: "back_forward" }).then((locked) => {
+        if (locked) window.dispatchEvent(new CustomEvent("gp-wallet-relock"));
+      });
+    }
   });
   return { lifecycle, entry };
 }

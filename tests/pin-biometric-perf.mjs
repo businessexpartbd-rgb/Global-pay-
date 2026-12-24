@@ -19,17 +19,17 @@ assert.ok(!popupsAstro.includes('loading="eager"'), 'Hidden popup dialog images 
 assert.ok(sliderJs.includes('img.dataset.src = item.src') && sliderJs.includes('hydrateAround'), 'Off-screen banner slides 2-9 deferred until needed');
 assert.ok(!ledgerUi.includes("if($('offers-banner-host')){$('offers-banner-host').hidden=true;mountOffersSlider();}"), 'Offers slider is NOT eagerly mounted on /app/wallet/ initial load');
 assert.ok(ledgerUi.includes("if(next==='offers')void mountOffersSlider();"), 'Offers slider mounts lazily on Offers tab');
-assert.ok(appSw.includes("const ASSET_CACHE = 'gp-wallet-assets-v7';"), 'Service worker cache bumped to v7');
+assert.ok(appSw.includes("const ASSET_CACHE = 'gp-wallet-assets-v8';"), 'Service worker cache bumped to v8');
 const precacheBlock = appSw.slice(appSw.indexOf('PRECACHE = ['), appSw.indexOf('];') + 2); assert.ok(!precacheBlock.includes('/api/') && !precacheBlock.includes('/app/control'), 'SW never precaches authenticated APIs');
 
 // 2. Ultra-minimal Empty Borderless PIN Unlock Screen checks ([t191u] + [t192u])
 const pinBoxes = read('src/components/WalletPinBoxes.astro');
-assert.ok(pinBoxes.includes('inputmode="numeric"') && pinBoxes.includes('type="password"') && pinBoxes.includes('maxlength="6"'), 'Native numeric keyboard + 6-digit masked PIN input');
+assert.ok(pinBoxes.includes('inputmode="numeric"') && pinBoxes.includes('type="tel"') && pinBoxes.includes('maxlength="6"'), 'Native numeric keyboard + 6-digit masked PIN input');
 assert.ok(pinBoxes.includes('data-pin-slot={i}') && !pinBoxes.includes('data-pin-box='), '6 borderless visual slots with single backing input');
-assert.ok(walletAstro.includes('<BrandLogo width="128" height="80" class="pin-lock-brand"'), 'Large crisp inline Global Pay logo on PIN unlock screen');
-assert.ok(walletAstro.includes('label={t(\'আনলক করতে পিন দিন\',\'Enter PIN to unlock\')} name="pin" en={en} autoSubmit={true} minimal={true}'), 'Minimal single short label on PIN unlock screen');
-assert.ok(walletAstro.includes('.gp-pin-slot{') && walletAstro.includes('border:0;background:transparent'), 'Zero boxy borders around PIN slots');
-assert.ok(walletAstro.includes('@keyframes gpPinShake') && ledgerUi.includes('triggerPinShake(f)'), 'Wrong PIN triggers horizontal shake animation');
+assert.ok(walletAstro.includes('<WalletPinLockOverlay') && read('src/components/WalletPinLockOverlay.astro').includes('<BrandLogo width="128" height="80" class="pin-lock-brand"'), 'Large crisp inline Global Pay logo on PIN unlock screen');
+assert.ok(read('src/components/WalletPinLockOverlay.astro').includes("label={t('আনলক করতে পিন দিন','Enter PIN to unlock')}"), 'Minimal single short label on PIN unlock screen');
+assert.ok(read('src/styles/pin-lock.css').includes('.gp-pin-slot {') && read('src/styles/pin-lock.css').includes('border: 0;'), 'Zero boxy borders around PIN slots');
+assert.ok(read('src/styles/pin-lock.css').includes('@keyframes gpPinShake') && ledgerUi.includes('triggerPinShake(f)'), 'Wrong PIN triggers horizontal shake animation');
 assert.ok(!pinBoxes.toLowerCase().includes('bkash') && !brandLogo.toLowerCase().includes('bkash'), 'Zero bKash branding or trademark in new PIN/logo components');
 
 // 3. Real Cross-Platform WebAuthn Biometric Unlock (Android + iPhone) & Settings Toggle

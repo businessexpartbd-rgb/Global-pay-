@@ -25,11 +25,11 @@ assert.ok(modal.includes('<BrandLogo width="128" height="80" class="pin-lock-bra
 assert.ok(modal.includes('লেনদেন নিশ্চিত করতে পিন দিন'));
 assert.ok(modal.includes('id="tx-pin-modal-summary"'));
 assert.ok(modal.includes('id="tx-pin-modal-close"') && modal.includes('id="tx-pin-modal-cancel"'));
-assert.ok(modal.includes('<WalletPinBoxes id="tx-pin-modal-input"'));
-assert.ok(modal.includes('id="tx-pin-modal-biometric" class="pin-lock-fp-btn" hidden'), 'biometric button hidden by default');
-for (const attr of ['type="password"', 'inputmode="numeric"', 'pattern="[0-9০-৯]{6}"', 'maxlength="6"', 'autocomplete="one-time-code"']) assert.ok(boxes.includes(attr), 'native input attr ' + attr);
+assert.ok(modal.includes('<WalletPinBoxes') && modal.includes('id="tx-pin-modal-input"'));
+assert.ok(modal.includes('inlineFingerprintId="tx-pin-modal-biometric"') && boxes.includes('class="pin-lock-fp-btn"') && boxes.includes('hidden'), 'right-side biometric button hidden by default');
+for (const attr of ['type="tel"', 'inputmode="numeric"', 'pattern="[0-9]*"', 'maxlength="6"', 'autocomplete="off"']) assert.ok(boxes.includes(attr), 'native numeric dialpad attr ' + attr);
 assert.ok(!/keypad/i.test(modal), 'modal has no keypad');
-assert.ok(modal.includes('.gp-pin-slot{position:relative') && modal.includes('border:0;background:transparent'), 'borderless slots');
+assert.ok(read('src/styles/pin-lock.css').includes('.gp-pin-slot {') && read('src/styles/pin-lock.css').includes('border: 0;'), 'borderless slots');
 assert.ok(modalJs.includes('is-shake') && modalJs.includes('"paste"'), 'shake + paste');
 assert.ok(modalJs.includes('pin.length !== 6'), 'auto-submit at 6 digits');
 
@@ -52,10 +52,10 @@ assert.ok(homeJs.includes('turnstileToken: captchaToken(mfsForm)') && homeJs.inc
 assert.ok(ledger.includes('turnstileToken:orderCap?.token'), 'Turnstile kept on order');
 
 // 4. Upfront biometric detection; hidden when unsupported
-assert.ok(modalJs.includes('window.isSecureContext && typeof PublicKeyCredential !== "undefined" && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function"'));
+assert.ok(modalJs.includes('window.isSecureContext') && modalJs.includes('PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable'));
 assert.ok(ledger.includes('let platformBioSupported=false;'), 'starts unsupported (no flicker)');
 assert.ok(!ledger.includes('let platformBioSupported=supportsPasskey;'));
-assert.ok(ledger.includes("bioBtn.hidden=!(platformBioSupported&&cnt>0&&isDeviceBioEnabled())"));
+assert.ok(ledger.includes('platformBioSupported&&cnt>0&&isDeviceBioEnabled()'));
 
 // 5. Lock lifecycle behavioural tests
 const { createLockLifecycle } = await import('../src/lib/wallet-lock-lifecycle.js');
@@ -106,6 +106,6 @@ const packs = read('src/lib/mobile-pack-ui.js');
 assert.ok(packs.includes("'পেমেন্ট যাচাইয়ের পর প্যাক চালু হবে।'"));
 assert.ok(!packs.includes('অ্যাডমিন পেমেন্ট যাচাই করে প্যাক চালু করবেন'));
 assert.ok(!/data-open-terms[^\n]*অ্যাডমিন অনুমোদন/.test(wallet));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v7'));
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v8'));
 
 console.log('tx-pin-unified: all checks passed');

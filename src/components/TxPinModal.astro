@@ -1,9 +1,7 @@
 ---
-// Unified minimal borderless 6-digit transaction PIN + biometric confirmation modal.
-// Same clean style as the GB-31 #pin-lock-overlay. Native mobile numeric keyboard only
-// (native keyboard only). Driven by src/lib/tx-pin-modal.js -> window.gpRequestTxAuth.
+// Unified minimal borderless 6-digit transaction PIN + right-side biometric confirmation modal.
+// Driven by src/lib/tx-pin-modal.js -> window.gpRequestTxAuth. Native numeric dialpad only.
 import BrandLogo from "./BrandLogo.astro";
-import Icon from "./Icon.astro";
 import WalletPinBoxes from "./WalletPinBoxes.astro";
 interface Props { en: boolean }
 const { en } = Astro.props;
@@ -16,39 +14,17 @@ const t = (bn: string, english: string) => (en ? english : bn);
     <p id="tx-pin-modal-label" class="gp-pin-minimal-label tx-pin-label">{t('লেনদেন নিশ্চিত করতে পিন দিন','Enter PIN to confirm')}</p>
     <p id="tx-pin-modal-summary" class="tx-pin-summary" hidden></p>
     <form id="tx-pin-modal-form" class="pin-unlock-form" novalidate>
-      <WalletPinBoxes id="tx-pin-modal-input" label={t('লেনদেন নিশ্চিত করতে পিন দিন','Enter PIN to confirm')} name="txPin" en={en} minimal={true}/>
+      <WalletPinBoxes
+        id="tx-pin-modal-input"
+        label={t('লেনদেন নিশ্চিত করতে পিন দিন','Enter PIN to confirm')}
+        name="txPin"
+        en={en}
+        minimal={true}
+        inlineFingerprintId="tx-pin-modal-biometric"
+        inlineFingerprintLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}
+      />
       <p id="tx-pin-modal-error" class="pin-lock-error" role="status" aria-live="polite"></p>
-      <button type="button" id="tx-pin-modal-biometric" class="pin-lock-fp-btn" hidden aria-label={t('ফিঙ্গারপ্রিন্ট দিয়ে নিশ্চিত করুন','Confirm with Fingerprint')}><Icon name="fingerprint"/></button>
-      <button type="button" id="tx-pin-modal-cancel" class="pin-lock-switch-link">{t('বাতিল','Cancel')}</button>
+      <button type="button" id="tx-pin-modal-cancel" class="pin-lock-switch-link">{t('বাতিল করুন','Cancel')}</button>
     </form>
   </div>
 </section>
-<style is:global>
-.tx-pin-modal{z-index:10050}
-.tx-pin-card{position:relative}
-.tx-pin-close{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:40px;height:40px;min-width:40px;min-height:40px;border:0;border-radius:999px;background:transparent;color:#7a6070;font-size:20px;line-height:1;cursor:pointer;padding:0}
-.tx-pin-modal .gp-pin-minimal-label{display:block;margin:0 0 14px;font-size:14px;font-weight:600;color:#4a3543;text-align:center}
-.tx-pin-summary{display:inline-block;max-width:100%;margin:-4px auto 16px;padding:6px 12px;border-radius:999px;background:#fff2f8;color:#9b104c;font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
-.tx-pin-summary[hidden]{display:none!important}
-.tx-pin-modal .gp-pin-boxes-wrap.is-minimal{width:100%;background:none;border:0;padding:0;margin:0}
-.tx-pin-modal .gp-pin-boxes-wrap.is-minimal>.gp-pin-minimal-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.tx-pin-modal .gp-pin-single-wrap{position:relative;display:flex;justify-content:center;margin:0 auto;max-width:280px}
-.tx-pin-modal .gp-pin-slots{display:flex;gap:14px;justify-content:center;width:100%}
-.tx-pin-modal .gp-pin-slot{position:relative;flex:1;height:40px;display:flex;align-items:center;justify-content:center;border:0;background:transparent}
-.tx-pin-modal .gp-pin-slot::after{content:"";position:absolute;left:50%;bottom:4px;transform:translateX(-50%);width:18px;height:2px;border-radius:2px;background:#e6d3dd}
-.tx-pin-modal .gp-pin-slot.is-active::after{background:#e2136e}
-.tx-pin-modal .gp-pin-slot.is-filled::after{background:transparent}
-.tx-pin-modal .gp-pin-dot{width:14px;height:14px;border-radius:50%;background:#e2136e;transform:scale(0);opacity:0;transition:transform .12s ease,opacity .12s ease}
-.tx-pin-modal .gp-pin-slot.is-filled .gp-pin-dot{transform:scale(1);opacity:1}
-.tx-pin-modal .gp-pin-overlay-input{position:absolute;inset:0;width:100%;height:100%;opacity:.01;border:0!important;background:transparent!important;color:transparent;caret-color:transparent;font-size:16px;text-align:center}
-.tx-pin-modal .gp-pin-slots-shell.is-shake{animation:txPinShake .38s}
-@keyframes txPinShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
-.tx-pin-modal .pin-lock-brand{width:128px;height:80px;margin:0 auto 28px;display:block}
-.tx-pin-modal .pin-lock-error{color:#b91c1c;font-size:13px;font-weight:600;margin:12px 0 0;text-align:center}
-.tx-pin-modal .pin-lock-error:empty{display:none}
-.tx-pin-modal .pin-lock-fp-btn{margin:24px auto 0;width:54px;height:54px;border-radius:999px;border:1px solid rgba(226,19,110,.22);background:rgba(226,19,110,.06);color:#c20e5e;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
-.tx-pin-modal .pin-lock-fp-btn svg{width:26px;height:26px}
-.tx-pin-modal .pin-lock-fp-btn[hidden]{display:none!important}
-.tx-pin-modal .pin-lock-switch-link{display:block;margin:26px auto 0;padding:6px 10px;border:0;background:transparent;color:#7a6070;font-size:12px;font-weight:500;opacity:.8;cursor:pointer}
-.gp-tx-pin-inline[hidden]{display:none!important}
-</style>

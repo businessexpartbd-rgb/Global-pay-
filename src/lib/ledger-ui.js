@@ -10,6 +10,8 @@ import { walletImage } from "./wallet-image.js";
 import { icons } from "./brands.js";
 import { BANK_COUNTRIES, resolveBankLogoSrc } from "./bank-logos.js";
 import { initPrivacyShield } from "./privacy-shield.js";
+import { formatBiometricError, isSilentAutoPromptError } from "./biometric-errors.js";
+import { wirePinViewport, syncPinViewport } from "./pin-viewport.js";
 const en=document.documentElement.lang==='en';
 const t=(bn,eng)=>en?eng:bn;
 const $=id=>document.getElementById(id);
@@ -110,37 +112,76 @@ const statuses={pending:t('যাচাইয়ের অপেক্ষায়','P
 const names={bkash:'bKash',nagad:'Nagad',rocket:'Rocket',upay:'Upay',globalpay:'Global Pay',gp:'Grameenphone',robi:'Robi',airtel:'Airtel',banglalink:'Banglalink',teletalk:'Teletalk'};
 const logos={bkash:'/images/bkash.svg',nagad:'/images/nagad.png',rocket:'/images/rocket.svg',upay:'/images/upay.svg'};
 const PIN_LOCK_MS=300000;
-let pinLocked=false,lastActivityAt=Date.now(),pinLockTimer=null;
+let pinLocked=false,lastActivityAt=Date.now(),pinLockTimer=null,autoBioAttempted=false,bioUnlockBusy=false;
+wirePinViewport();
+function focusPinLockInput(){
+ setTimeout(()=>{
+  if(!pinLocked)return;
+  const inp=$('pin-unlock-input');
+  if(!inp)return;
+  try{inp.focus({preventScroll:true});}catch{try{inp.focus();}catch{}}
+ },35);
+}
+async function runPinLockBiometric({silentOnGestureBlock=false}={}){
+ if(bioUnlockBusy||!pinLocked)return;
+ const err=$('pin-lock-error'),btn=$('pin-lock-biometric-btn');
+ bioUnlockBusy=true;
+ if(!silentOnGestureBlock&&err)err.textContent='';
+ if(btn)btn.disabled=true;
+ try{
+  const {options}=await api('wallet-passkey-unlock-options');
+  const response=await withBiometricPrompt(()=>startAuthentication({optionsJSON:options}));
+  await api('wallet-passkey-unlock',{response});
+  hidePinLock();lastActivityAt=Date.now();await refresh();
+ }catch(ex){
+  if(silentOnGestureBlock&&isSilentAutoPromptError(ex)){
+   focusPinLockInput();
+  }else if(err){
+   err.textContent=formatBiometricError(ex,en);
+   const f=$('pin-unlock-form');if(f)triggerPinShake(f);
+  }
+ }finally{
+  bioUnlockBusy=false;
+  if(btn)btn.disabled=false;
+ }
+}
 function showPinLock(info={}){
- if($('recharge-offers').open)$('recharge-offers').close();
+ if($('recharge-offers')?.open)$('recharge-offers').close();
  pinLocked=true;clearTimeout(pinLockTimer);concealBalance();
+ document.documentElement.classList.remove('gp-stay-nav');
+ document.documentElement.classList.add('gp-force-locked');
+ document.body.classList.add('gp-lock-required');
+ document.body.dataset.walletSignedIn='1';
  const overlay=$('pin-lock-overlay');if(!overlay)return;
  const p=info.profile||{};
  const name=p.name||custom?.display_name||identity?.name||t('আমার ওয়ালেট','My wallet');
- $('pin-lock-user').textContent=p.phoneMasked?(name+' · '+p.phoneMasked):name;
- const needsUpgrade=info.pinIsSixDigit===false;
- $('pin-upgrade-fields').hidden=!needsUpgrade;
- for(const inp of $('pin-upgrade-fields').querySelectorAll('input')){inp.required=needsUpgrade;inp.disabled=!needsUpgrade}
- $('pin-lock-error').textContent='';
- $('pin-unlock-form').reset();clearPinBoxes($('pin-unlock-form'));closeProfileOverlays();
- closeWalletNotice();
- $('auth').hidden=true;$('wallet-panel').hidden=true;
- document.body.classList.remove('wallet-booting','wallet-signed-out');
- // The 423 response already contains the current account's D1 passkey count.
- // On an in-memory inactivity lock, use the most recent authenticated state.
- const count=Number(info.passkeyCount??state?.passkeyCount??0);
- const canUseBiometric=platformBioSupported&&count>0&&isDeviceBioEnabled(info.id||state?.id);
+ const phone=p.phoneMasked||identity?.phone||'';
+ if($('pin-lock-user'))$('pin-lock-user').textContent=phone?name+' · '+phone:name;
+ if($('pin-lock-error'))$('pin-lock-error').textContent='';
+ const upgrade=$('pin-upgrade-fields');
+ if(upgrade)upgrade.hidden=info.pinIsSixDigit!==false;
+ const inp=$('pin-unlock-input');
+ if(inp){inp.value='';inp.dispatchEvent(new Event('input',{bubbles:true}));}
+ const cnt=Number(info.passkeyCount??state?.passkeyCount??document.body.dataset.walletPasskeyCount??0);
+ const canUseBiometric=Boolean(platformBioSupported&&cnt>0&&isDeviceBioEnabled());
  const biometric=$('pin-lock-biometric-btn');
- biometric.hidden=!canUseBiometric;
- $('pin-lock-sub').textContent=canUseBiometric
+ if(biometric)biometric.hidden=!canUseBiometric;
+ if($('pin-lock-sub'))$('pin-lock-sub').textContent=canUseBiometric
   ?t('নিরাপত্তার জন্য ওয়ালেট লক হয়েছে। ফিঙ্গারপ্রিন্ট / নিরাপদ ডিভাইস যাচাই করুন, অথবা ৬ সংখ্যার পিন দিন।','Wallet locked for your security. Use biometric / secure device verification, or enter your 6-digit PIN.')
   :t('নিরাপত্তার জন্য ওয়ালেট লক হয়েছে। ৬ সংখ্যার পিন দিয়ে আনলক করুন।','Wallet locked for your security. Enter your 6-digit PIN to unlock.');
  overlay.hidden=false;
- // Do not summon the keyboard or auto-submit a biometric request.
- // Both verification routes always require a deliberate user action.
+ syncPinViewport();
+ if(canUseBiometric&&!autoBioAttempted){
+  autoBioAttempted=true;
+  void runPinLockBiometric({silentOnGestureBlock:true});
+ }else{
+  focusPinLockInput();
+ }
 }
 function hidePinLock(){
- pinLocked=false;
+ pinLocked=false;autoBioAttempted=false;
+ document.documentElement.classList.remove('gp-force-locked','gp-stay-nav');
+ document.body.classList.remove('gp-lock-required');
  const overlay=$('pin-lock-overlay');if(overlay)overlay.hidden=true;
 }
 function resetPinIdleTimer(){
@@ -224,8 +265,10 @@ onBioDetected(ok=>{
   updateBiometricButtons();
   const bioBtn=$('pin-lock-biometric-btn');
   if(bioBtn&&pinLocked){
-   const cnt=Number(state?.passkeyCount||0);
-   bioBtn.hidden=!(platformBioSupported&&cnt>0&&isDeviceBioEnabled());
+   const cnt=Number(state?.passkeyCount||document.body.dataset.walletPasskeyCount||0);
+   const okBio=Boolean(platformBioSupported&&cnt>0&&isDeviceBioEnabled());
+   bioBtn.hidden=!okBio;
+   if(okBio&&!autoBioAttempted){autoBioAttempted=true;void runPinLockBiometric({silentOnGestureBlock:true});}
   }
 });
 void detectBiometricSupport();
@@ -886,7 +929,7 @@ const gpLockWire=wireWalletLockLifecycle({
  lockRequest:()=>fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({action:'wallet-pin-lock'}),credentials:'same-origin',cache:'no-store',keepalive:true}).catch(()=>{}),
  isBiometricActive:()=>isBiometricPromptActive(),
 });
-window.addEventListener('gp-wallet-relock',()=>{if(state&&!pinLocked)void refresh()});
+window.addEventListener('gp-wallet-relock',()=>{if(state&&state.pinIsSixDigit!==false){autoBioAttempted=false;showPinLock({pinIsSixDigit:true,passkeyCount:state.passkeyCount||0,profile:{name:custom?.display_name||identity?.name||'',phoneMasked:identity?.phone||'',avatar:custom?.avatar||null}});}});
 gpLockWire.entry.then(()=>refresh(),()=>refresh());
 
 const notices=walletNotices({dialog:$('manual-wallet-messages'),list:$('manual-wallet-message-list'),closeButton:$('manual-wallet-message-close'),api,t,lang:en?'en-BD':'bn-BD',allowed:()=>!!state&&!pinLocked});
@@ -1486,18 +1529,7 @@ for(const slot of ['order','intl','bill']){
  if(btn)btn.onclick=()=>void runBiometricTx(slot);
 }
 if($('pin-lock-biometric-btn')){
- $('pin-lock-biometric-btn').onclick=async()=>{
-  const err=$('pin-lock-error'),btn=$('pin-lock-biometric-btn');
-  err.textContent='';btn.disabled=true;
-  try{
-   const {options}=await api('wallet-passkey-unlock-options');
-   const response=await withBiometricPrompt(()=>startAuthentication({optionsJSON:options}));
-   await api('wallet-passkey-unlock',{response});
-   hidePinLock();lastActivityAt=Date.now();await refresh();
-  }catch{
-   err.textContent=t('ডিভাইস যাচাই সম্পন্ন হয়নি। আবার চেষ্টা করুন অথবা ৬ সংখ্যার পিন দিন।','Device verification was not completed. Try again or enter your 6-digit PIN.');
-  }finally{btn.disabled=false}
- };
+ $('pin-lock-biometric-btn').onclick=()=>void runPinLockBiometric({silentOnGestureBlock:false});
 }
 // Update biometric badge on profile load & state refresh
 const _origPasskeySubmit=$('passkey-form')?.onsubmit;
