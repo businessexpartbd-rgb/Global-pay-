@@ -78,18 +78,30 @@
   }
   window.__gpMarkInAppNav = markInApp;
   try {
-    var proto = window.Location && window.Location.prototype;
-    if (proto && !proto.__gpBootNavTracked) {
+    // Chrome exposes assign/replace/href on the location instance itself; other engines on Location.prototype.
+    var targets = [window.location];
+    if (window.Location && window.Location.prototype) targets.push(window.Location.prototype);
+    targets.forEach(function (proto) {
+      if (!proto || proto.__gpBootNavTracked) return;
       ["assign", "replace"].forEach(function (name) {
         var orig = proto[name];
         if (typeof orig !== "function") return;
-        Object.defineProperty(proto, name, { configurable: true, writable: true, value: function (url) { markInApp(String(url)); return orig.call(this, url); } });
+        try { Object.defineProperty(proto, name, { configurable: true, writable: true, value: function (url) { markInApp(String(url)); return orig.call(this, url); } }); } catch (e) {}
       });
       var hd = Object.getOwnPropertyDescriptor(proto, "href");
-      if (hd && hd.set && hd.get) {
-        Object.defineProperty(proto, "href", { configurable: true, enumerable: hd.enumerable, get: function () { return hd.get.call(this); }, set: function (v) { markInApp(String(v)); return hd.set.call(this, v); } });
+      if (hd && hd.set && hd.get && hd.configurable) {
+        try { Object.defineProperty(proto, "href", { configurable: true, enumerable: hd.enumerable, get: function () { return hd.get.call(this); }, set: function (v) { markInApp(String(v)); return hd.set.call(this, v); } }); } catch (e) {}
       }
-      proto.__gpBootNavTracked = true;
+      try { proto.__gpBootNavTracked = true; } catch (e) {}
+    });
+  } catch (e) {}
+  // location.assign/replace/href are non-configurable in Chrome, so also watch the Navigation API,
+  // which reports script navigations (assign/replace/href) and back/forward with their destination.
+  try {
+    if (window.navigation && window.navigation.addEventListener) {
+      window.navigation.addEventListener("navigate", function (ev) {
+        try { if (ev && ev.destination && ev.destination.url) markInApp(ev.destination.url); } catch (e) {}
+      });
     }
   } catch (e) {}
   document.addEventListener("click", function (ev) {
