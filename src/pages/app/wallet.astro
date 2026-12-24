@@ -235,7 +235,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <section class="dash-summary"><div><small>{t('সম্পন্ন লেনদেন','Completed transactions')}</small><strong id="completed-count">—</strong></div><button id="history-shortcut" type="button">{t('হিসাব দেখুন','View history')} <Icon name="right"/></button></section>
 </div>
 <section id="send-view" hidden class="recharge-screen"><div class="recharge-top"><button id="send-back" type="button" aria-label={t('ফিরে যান','Back')}>←</button><h2>{t('সেন্ড মানি','Send Money')}</h2><img src="/images/global-pay-nav.svg" width="38" height="38" alt="Global Pay"/></div><label class="recharge-search"><input id="send-query" type="search" inputmode="tel" placeholder={t('নাম বা নম্বর দিন','Enter name or number')} autocomplete="off"/></label><div class="recharge-features"><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="5" width="15" height="22" rx="2"/><path d="M14 10h7M14 23h7"/><circle cx="10" cy="16" r="6"/><path d="M10 12v8m-2-6h4"/></svg></span>{t('রিকোয়েস্ট মানি','Request Money')}</div><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M26 11A11 11 0 0 0 7 8L4 11V4M6 21a11 11 0 0 0 19 3l3-3v7"/><path d="M5 11h6M21 21h6"/><circle cx="16" cy="16" r="6"/><path d="M16 12v8m-2-6h4"/></svg></span>{t('অটো পে','Auto Pay')}</div><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="9" r="4"/><circle cx="6.5" cy="13" r="3"/><circle cx="25.5" cy="13" r="3"/><path d="M9 26v-5a7 7 0 0 1 14 0v5H9ZM2 25v-5a5 5 0 0 1 5-5m23 10v-5a5 5 0 0 0-5-5"/></svg></span>{t('গ্রুপ সেন্ড মানি','Group Send Money')}</div></div><section class="recharge-contacts"><h3>{t('সাম্প্রতিক','Recent')}</h3><div id="send-recent"></div></section><section class="recharge-contacts"><h3>{t('সব কন্ট্যাক্ট','All Contacts')}</h3><div id="send-contacts"></div></section><p id="send-message" role="status"></p></section>
-<section id="recharge-view" hidden class="recharge-screen"><div class="recharge-top"><button id="recharge-back" type="button" aria-label={t('ফিরে যান','Back')}>←</button><h2>{t('মোবাইল রিচার্জ','Mobile Recharge')}</h2><img src="/images/global-pay-nav.svg" width="38" height="38" alt="Global Pay"/></div><label class="recharge-search"><input id="recharge-query" type="search" inputmode="tel" placeholder={t('নাম বা নম্বর দিন','Enter name or number')} autocomplete="off"/></label><div class="recharge-features"><button type="button" id="recharge-offers-open" aria-haspopup="dialog"><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="19" height="25" rx="3"/><path d="M11 8h8M12 25h7"/><circle cx="23" cy="15" r="7"/><path d="m20 18 6-6m-5 0h.01m4 6h.01"/></svg></span>{t('মাই অফার','My Offers')}</button><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="16" height="26" rx="3"/><path d="M13 7h6M14 25h4"/><circle cx="24" cy="11" r="6"/><path d="M24 8v6m-2-4h4"/></svg></span>{t('অটো-রিচার্জ','Auto Recharge')}</div><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M26 11A11 11 0 0 0 7 8L4 11V4M6 21a11 11 0 0 0 19 3l3-3v7"/><path d="M5 11h6M21 21h6"/><circle cx="16" cy="16" r="6"/><path d="M16 12v8m-2-6h4"/></svg></span>{t('অটো পে','Auto Pay')}</div></div><section id="recharge-offer-slider" class="recharge-offer-slider" hidden aria-roledescription="carousel" aria-label={t('ইন্টারনেট প্যাক অফার','Internet pack offers')}><div class="recharge-offer-viewport" id="recharge-offer-viewport"><div class="recharge-offer-track" id="recharge-offer-track"></div></div><div class="recharge-offer-dots" id="recharge-offer-dots" aria-label={t('অফার নির্বাচন','Choose offer')}></div></section><section class="recharge-contacts"><h3>{t('আমার নম্বর','My number')}</h3><div id="recharge-mine"></div></section><section class="recharge-contacts"><h3>{t('সাম্প্রতিক','Recent')}</h3><div id="recharge-recent"></div></section><section class="recharge-contacts"><h3>{t('সব কন্ট্যাক্ট','All contacts')}</h3><div id="recharge-contacts"></div></section><p id="recharge-message" role="status"></p></section>
+<section id="recharge-view" hidden class="recharge-screen"><div class="recharge-top"><button id="recharge-back" type="button" aria-label={t('ফিরে যান','Back')}>←</button><h2>{t('মোবাইল রিচার্জ','Mobile Recharge')}</h2><img src="/images/global-pay-nav.svg" width="38" height="38" alt="Global Pay"/></div><label class="recharge-search"><input id="recharge-query" type="search" inputmode="tel" placeholder={t('নাম বা নম্বর দিন','Enter name or number')} autocomplete="off"/></label><div class="recharge-features"><button type="button" id="recharge-offers-open" aria-haspopup="dialog"><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="19" height="25" rx="3"/><path d="M11 8h8M12 25h7"/><circle cx="23" cy="15" r="7"/><path d="m20 18 6-6m-5 0h.01m4 6h.01"/></svg></span>{t('মাই অফার','My Offers')}</button><button type="button" id="auto-recharge-open" aria-haspopup="dialog"><span><svg class="service-line-icon gp-ar-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="14" height="24" rx="3" fill="#fff0f6"/><path d="M12 7.5h4M13 24.5h2"/><path d="M15.2 11.5 11.5 16.5h3.2l-.9 4.5 3.7-5h-3.2l.9-4.5Z" fill="#e2136e" stroke="#e2136e" stroke-width="1.1"/><path d="M24.5 10.5a5.5 5.5 0 0 1 1.5 7.5l-1.5 1.5m0 0h3m-3 0v-3"/></svg></span>{t('অটো রিচার্জ','Auto Recharge')}</button><div><span><svg class="service-line-icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M26 11A11 11 0 0 0 7 8L4 11V4M6 21a11 11 0 0 0 19 3l3-3v7"/><path d="M5 11h6M21 21h6"/><circle cx="16" cy="16" r="6"/><path d="M16 12v8m-2-6h4"/></svg></span>{t('অটো পে','Auto Pay')}</div></div><section id="recharge-offer-slider" class="recharge-offer-slider" hidden aria-roledescription="carousel" aria-label={t('ইন্টারনেট প্যাক অফার','Internet pack offers')}><div class="recharge-offer-viewport" id="recharge-offer-viewport"><div class="recharge-offer-track" id="recharge-offer-track"></div></div><div class="recharge-offer-dots" id="recharge-offer-dots" aria-label={t('অফার নির্বাচন','Choose offer')}></div></section><section class="recharge-contacts"><h3>{t('আমার নম্বর','My number')}</h3><div id="recharge-mine"></div></section><section class="recharge-contacts"><h3>{t('সাম্প্রতিক','Recent')}</h3><div id="recharge-recent"></div></section><section class="recharge-contacts"><h3>{t('সব কন্ট্যাক্ট','All contacts')}</h3><div id="recharge-contacts"></div></section><p id="recharge-message" role="status"></p></section>
 <dialog id="recharge-offers" aria-labelledby="recharge-offers-title">
   <div class="recharge-offers-head">
     <h2 id="recharge-offers-title">{t('মাই অফার','My Offers')}</h2>
@@ -266,6 +266,56 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
       <strong>৳{rechargeNumber.format(price)}</strong>
       <button type="button" data-recharge-pack={id} hidden>{t('কিনুন','Buy')}</button>
     </article>)}
+  </div>
+</dialog>
+<dialog id="auto-recharge-dialog" class="ar-dialog" aria-labelledby="ar-dialog-title">
+  <div class="ar-sheet">
+    <div class="ar-head">
+      <h2 id="ar-dialog-title">{t('অটো রিচার্জ','Auto Recharge')}</h2>
+      <button type="button" id="ar-close" class="ar-x" aria-label={t('বন্ধ করুন','Close')}>✕</button>
+    </div>
+    <p id="ar-status" class="ar-status" role="status" aria-live="polite"></p>
+
+    <div id="ar-step-1" class="ar-step">
+      <p class="ar-step-label">{t('ধাপ ১: অপারেটর নির্বাচন করুন','Step 1: Choose operator')}</p>
+      <div id="ar-operator-grid" class="ar-op-grid"></div>
+    </div>
+
+    <div id="ar-step-2" class="ar-step" hidden>
+      <button type="button" id="ar-back-op" class="ar-back-link">{t('← অপারেটর পরিবর্তন','← Change operator')}</button>
+      <div class="ar-selected-op"><img id="ar-selected-op-logo" width="34" height="34" alt=""/><strong id="ar-selected-op-name"></strong></div>
+      <div class="ar-bal-grid" aria-label={t('ব্যালেন্স বিবরণ','Balance breakdown')}>
+        <div class="ar-bal-box"><small>{t('মেইন ব্যালেন্স','Main balance')}</small><strong id="ar-bal-main">—</strong></div>
+        <div class="ar-bal-box is-virt"><small>{t('ভার্চুয়াল ক্রেডিট','Virtual credit')}</small><strong id="ar-bal-virtual">—</strong></div>
+      </div>
+      <form id="ar-form" class="ar-form" novalidate>
+        <label>{t('মোবাইল নম্বর','Mobile number')}<input name="phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" placeholder="01XXXXXXXXX" required/></label>
+        <label>{t('পরিমাণ (৳১০ – ৳১০,০০০)','Amount (BDT 10 – 10,000)')}<input name="amount" type="text" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="100" required/></label>
+        <p class="ar-muted">{t('পিন বা ফিঙ্গারপ্রিন্ট যাচাইয়ের পর ১০ সেকেন্ড কাউন্টডাউন চলবে। অ্যাডমিন অনুমোদন করলেই কেবল ব্যালেন্স থেকে টাকা কাটা হবে।','After PIN or biometric verification, a 10-second countdown runs. Balance is deducted only after Admin approval.')}</p>
+        <button type="submit" class="auth-primary">{t('পিন / বায়োমেট্রিক দিয়ে এগিয়ে যান','Continue with PIN / Biometric')}</button>
+      </form>
+    </div>
+
+    <div id="ar-step-4" class="ar-step ar-countdown-wrap" hidden>
+      <p class="ar-step-label">{t('অনুরোধ পাঠানো হচ্ছে… বাতিল করতে নিচে ট্যাপ করুন','Sending request… tap below to cancel')}</p>
+      <div class="ar-ring-box">
+        <svg viewBox="0 0 100 100" width="118" height="118" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="none" stroke="#f3dce7" stroke-width="7"/><circle id="ar-countdown-ring" cx="50" cy="50" r="45" fill="none" stroke="#e2136e" stroke-width="7" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="0" transform="rotate(-90 50 50)"/></svg>
+        <strong id="ar-countdown-num" class="ar-ring-num">10</strong>
+      </div>
+      <p id="ar-countdown-summary" class="ar-summary-chip"></p>
+      <p class="ar-muted">{t('কাউন্টডাউন চলাকালীন কোনো টাকা কাটা হবে না।','No balance is deducted during the countdown.')}</p>
+      <button type="button" id="ar-countdown-cancel" class="ar-cancel-btn">{t('বাতিল','Cancel')}</button>
+    </div>
+
+    <div id="ar-step-done" class="ar-step ar-done-wrap" hidden>
+      <div id="ar-done-info" class="ar-done-card"></div>
+      <button type="button" id="ar-done-new" class="auth-primary">{t('নতুন অটো রিচার্জ','New Auto Recharge')}</button>
+    </div>
+
+    <div class="ar-history">
+      <h3>{t('সাম্প্রতিক অটো রিচার্জ','Recent Auto-Recharge')}</h3>
+      <div id="ar-history-list"></div>
+    </div>
   </div>
 </dialog>
 
@@ -444,8 +494,51 @@ body.wallet-service-open #dashboard-identity{display:none}
 #send-view .recharge-top button,#recharge-view .recharge-top button,#payment-view .payment-top button{width:44px;height:44px;min-height:44px;margin:0;padding:0;background:transparent;font-size:28px;font-weight:400;text-align:left}
 #send-view .recharge-search,#recharge-view .recharge-search,#payment-view .payment-search{display:block;margin:0;padding:18px 16px 16px;border-bottom:5px solid #f6f6f6}
 #send-view .recharge-search input,#recharge-view .recharge-search input,#payment-view .payment-search input{height:52px;margin:0;padding:12px 16px;border:1px solid #dedede;border-radius:10px;background:#f7f7f7;font-size:16px}
-#send-view .recharge-features,#recharge-view .recharge-features,#payment-view .payment-feature-row{gap:12px;padding:14px 16px 18px;scroll-snap-type:x proximity}
-#send-view .recharge-features>div,#recharge-view .recharge-features>div,#payment-view .payment-feature-row>div{flex:0 0 118px;min-width:118px;height:114px;min-height:114px;border-radius:12px;scroll-snap-align:start;font-size:13px;line-height:1.4;text-align:center;padding:10px 6px;gap:8px}
+#send-view .recharge-features,#recharge-view .recharge-features,#payment-view .payment-feature-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 12px 18px;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none}
+#send-view .recharge-features::-webkit-scrollbar,#recharge-view .recharge-features::-webkit-scrollbar,#payment-view .payment-feature-row::-webkit-scrollbar{display:none}
+#send-view .recharge-features>div,#send-view .recharge-features>button,#recharge-view .recharge-features>div,#recharge-view .recharge-features>button,#payment-view .payment-feature-row>div{min-width:0;width:100%;height:108px;min-height:108px;border:1px solid #eee;border-radius:12px;background:#fff;color:#333;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:13px;font-weight:600;line-height:1.3;text-align:center;padding:10px 6px;gap:8px;margin:0;cursor:pointer;box-sizing:border-box}
+.ar-dialog{width:min(94vw,400px);padding:0;border:0;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.22);overflow:hidden}
+.ar-dialog::backdrop{background:rgba(20,10,18,.48)}
+.ar-sheet{padding:16px;background:#fff;max-height:86dvh;overflow-y:auto;display:grid;gap:12px}
+.ar-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ar-head h2{margin:0;font-size:18px;color:#2b1522}
+.ar-x{width:34px;height:34px;min-width:34px;min-height:34px;border:0;border-radius:999px;background:#f7eef3;color:#5a3b4c;font-size:16px;cursor:pointer;padding:0;margin:0}
+.ar-status{margin:0;font-size:13px;color:#146c36;font-weight:600}
+.ar-status.is-error{color:#b91c1c}
+.ar-status:empty{display:none}
+.ar-step-label{margin:0 0 8px;font-size:13.5px;font-weight:600;color:#4a3543}
+.ar-op-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ar-op-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 6px;border:1px solid #ead8e2;border-radius:12px;background:#fff;color:#2b1522;font-size:12.5px;font-weight:600;cursor:pointer;margin:0}
+.ar-op-btn:active{border-color:#e2136e;background:#fff5fa}
+.ar-op-btn img{width:42px;height:42px;object-fit:contain}
+.ar-back-link{background:transparent;border:0;color:#c20e5e;font-weight:600;font-size:13px;padding:0;margin:0 0 8px;cursor:pointer;text-align:left}
+.ar-selected-op{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#fff5fa;margin-bottom:10px}
+.ar-bal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.ar-bal-box{padding:8px 10px;border-radius:10px;border:1px solid #ead8e2;background:#fff;display:grid;gap:2px}
+.ar-bal-box.is-virt{background:#f8f5ff;border-color:#dfd4f7}
+.ar-bal-box small{font-size:11px;color:#6a5260}
+.ar-bal-box strong{font-size:14px;color:#2b1522}
+.ar-form{display:grid;gap:10px}
+.ar-form label{display:grid;gap:4px;font-size:13px;font-weight:600;color:#3d2534}
+.ar-form input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d9c5d0;border-radius:10px;font-size:15px}
+.ar-muted{margin:0;font-size:12px;color:#6a5260;line-height:1.4}
+.ar-countdown-wrap,.ar-done-wrap{text-align:center;display:grid;gap:10px;justify-items:center}
+.ar-ring-box{position:relative;width:118px;height:118px;display:grid;place-items:center}
+.ar-ring-num{position:absolute;font-size:34px;font-weight:800;color:#e2136e}
+.ar-summary-chip{margin:0;padding:6px 12px;border-radius:999px;background:#fff2f8;color:#9b104c;font-size:13px;font-weight:600}
+.ar-cancel-btn{width:100%;padding:12px;border:1.5px solid #d92d20;border-radius:12px;background:#fff5f5;color:#b42318;font-size:15px;font-weight:700;cursor:pointer}
+.ar-done-card{width:100%;box-sizing:border-box;padding:14px;border-radius:14px;background:#f4fbf7;border:1px solid #b5e4c7;display:grid;gap:6px;justify-items:center}
+.ar-done-title{font-size:16px;color:#146c36}
+.ar-done-card p{margin:0;font-size:13px;color:#2b1522}
+.ar-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
+.ar-badge-pending_approval{background:#fff4d9;color:#8a5600}
+.ar-badge-approved{background:#e3f7ea;color:#146c36}
+.ar-badge-rejected,.ar-badge-cancelled{background:#fdecea;color:#a3261c}
+.ar-history{border-top:1px solid #f0e2ea;padding-top:10px;display:grid;gap:6px}
+.ar-history h3{margin:0;font-size:13.5px;color:#5a3b4c}
+.ar-hist-card{padding:8px 10px;border:1px solid #efe0e8;border-radius:10px;display:grid;gap:4px}
+.ar-hist-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ar-hist-left{display:flex;align-items:center;gap:6px;font-size:13px}
 #send-view .recharge-features span,#recharge-view .recharge-features span{font-size:26px;line-height:1;color:#c20e5e}
 #send-view .recharge-contacts,#recharge-view .recharge-contacts,#payment-view .payment-list{margin:0!important;padding:14px 16px!important;border:0!important;border-bottom:5px solid #f6f6f6!important;border-radius:0!important;box-shadow:none!important}
 #send-view .recharge-contacts h3,#recharge-view .recharge-contacts h3,#payment-view .payment-list h3{font-size:13px;margin:2px 0 12px;color:#777}

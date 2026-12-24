@@ -1,4 +1,5 @@
 import {wireMobilePackUI} from './mobile-pack-ui.js';
+import {wireAutoRechargeUI} from './auto-recharge-ui.js';
 import {wireProfileDrawer} from "./wallet-profile-drawer.js";
 import {collectTxAuth,detectBiometricSupport,isBioSupported,onBioDetected,withBiometricPrompt,isBiometricPromptActive} from "./tx-pin-modal.js";
 import {wireWalletLockLifecycle} from "./wallet-lock-lifecycle.js";
@@ -880,6 +881,7 @@ $('qr-start').onclick=()=>{scanner.stop();$('qr-status').textContent=t('স্�
 document.addEventListener('visibilitychange',()=>{if(document.hidden)scanner.stop()});
 window.addEventListener('pagehide',()=>{concealBalance();scanner.stop()});
 // Open/exit lock lifecycle: fresh entry locks first so the PIN screen shows immediately.
+wireAutoRechargeUI({t,en,getState:()=>state,onRefreshWallet:refresh});
 const gpLockWire=wireWalletLockLifecycle({
  lockRequest:()=>fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({action:'wallet-pin-lock'}),credentials:'same-origin',cache:'no-store',keepalive:true}).catch(()=>{}),
  isBiometricActive:()=>isBiometricPromptActive(),

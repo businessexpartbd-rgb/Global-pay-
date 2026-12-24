@@ -210,6 +210,7 @@ Astro.response.headers.set(
         <a href="#admin-review-board" data-admin-nav="admin-review-board"><span aria-hidden="true">📋</span><strong>{t('লেনদেন যাচাই','Review transactions')}</strong></a>
         <a href="#offer-push-admin" data-admin-nav="offer-push-admin"><span aria-hidden="true">🎁</span><strong>{t('অফার ও পুশ','Offers & push')}</strong></a>
         <a href="#manual-credit-admin" data-admin-nav="manual-credit-admin"><span aria-hidden="true">🪙</span><strong>{t('ওয়ালেট ক্রেডিট','Wallet credits')}</strong></a>
+        <a href="#auto-recharge-admin" data-admin-nav="auto-recharge-admin"><span aria-hidden="true">⚡</span><strong>{t('অটো রিচার্জ','Auto Recharge')}</strong></a>
         <a href="#mobile-pack-admin" data-admin-nav="mobile-pack-admin"><span aria-hidden="true">📶</span><strong>{t('মোবাইল ইন্টারনেট প্যাক','Mobile internet packs')}</strong></a>
         <a href="#sms-verify-admin" data-admin-nav="sms-verify-admin"><span aria-hidden="true">📩</span><strong>{t('SMS অটো-ভেরিফাই','SMS Auto-Verify')}</strong></a>
         <a href="#home-banners-admin" data-admin-nav="home-banners-admin"><span aria-hidden="true">🎞️</span><strong>{t('হোম ব্যানার স্লাইডার','Home Banner Slider')}</strong></a>
@@ -557,6 +558,23 @@ Astro.response.headers.set(
         </div>
         <div id="ta-preview-box" class="ta-preview-box"></div>
       </div>
+    </section>
+    <section id="auto-recharge-admin" hidden>
+      <div class="sms-admin-card">
+        <div class="sms-admin-row">
+          <strong>{t('অটো রিচার্জ অনুমোদন','Auto-Recharge Approval')}</strong>
+          <button id="ar-admin-refresh" type="button">{t('রিফ্রেশ','Refresh')}</button>
+        </div>
+        <p id="ar-admin-counts" class="sms-admin-hint">—</p>
+        <p id="ar-admin-status" class="sms-admin-hint" role="status" aria-live="polite"></p>
+        <div class="sms-copy-row" role="tablist">
+          <button type="button" data-ar-filter="pending_approval" aria-selected="true">{t('অপেক্ষমাণ','Pending')}</button>
+          <button type="button" data-ar-filter="approved" aria-selected="false">{t('অনুমোদিত','Approved')}</button>
+          <button type="button" data-ar-filter="rejected" aria-selected="false">{t('প্রত্যাখ্যাত','Rejected')}</button>
+          <button type="button" data-ar-filter="all" aria-selected="false">{t('সব','All')}</button>
+        </div>
+      </div>
+      <div id="ar-admin-list" class="arb-list"></div>
     </section>
     <section id="gemini-training-admin" hidden>
       <div class="sms-admin-card gt-status-card">
@@ -1591,6 +1609,11 @@ body.unlocked{background:#f6f4f7}
 #admin-dialog-content>section,#admin-dialog-content>details{border-radius:18px}
 #admin-section-dialog .sec-card{border-radius:14px}
 
+  .ar-admin-op { display: inline-flex; align-items: center; gap: 8px; }
+  .ar-admin-bals { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ar-bal-chip { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e9f7ef; color: #146c36; }
+  .ar-bal-chip.is-virt { background: #f3ecff; color: #5b21b6; }
+  .ar-admin-controls { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid #f0e2ea; }
   .gt-sparkle { vertical-align: -3px; color: #7b3fe4; flex: 0 0 auto; }
   .gt-title { display: inline-flex; align-items: center; gap: 6px; }
   .gt-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }

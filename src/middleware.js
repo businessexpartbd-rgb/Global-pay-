@@ -61,7 +61,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     path.startsWith('/_astro/') ||
     path.startsWith('/images/') ||
     path.startsWith('/app/console/') ||
-    path.startsWith('/api/admin/gemini-training')
+    path.startsWith('/api/admin/gemini-training') ||
+    path.startsWith('/api/admin/auto-recharge')
   ) {
     return next();
   }
