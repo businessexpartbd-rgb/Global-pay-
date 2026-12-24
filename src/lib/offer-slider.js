@@ -207,6 +207,15 @@ export async function openWalletTermsModal(initialLang) {
 }
 
 // ============================================================
+export function stripLeadingRulesHeading(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  let i = 0;
+  while (i < lines.length && !lines[i].trim()) i++;
+  const first = (lines[i] || '').trim().replace(/^#{1,3}\s+/, '').replace(/[:：]$/, '').trim();
+  if (/^(?:এই অফারের নিয়মাবলি|এই অফারের নিয়মাবলি|Offer Rules)$/i.test(first)) lines.splice(i, 1);
+  return lines.join('\n').trim();
+}
+
 // Banner Detail Popup (#home-banner-detail)
 // ============================================================
 function ensureDetailPopup() {
@@ -278,7 +287,8 @@ export function openOfferPopup(offer) {
   if (bannerTerms) {
     termsDetails.hidden = false;
     termsDetails.open = false;
-    renderSafeTermsText(termsBody, bannerTerms);
+    // The pink <summary> is the single heading: drop a redundant leading "এই অফারের নিয়মাবলি" / "Offer Rules" line.
+    renderSafeTermsText(termsBody, stripLeadingRulesHeading(bannerTerms));
   } else {
     termsDetails.hidden = true;
   }

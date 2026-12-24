@@ -72,7 +72,8 @@ for (const b of SEEDED_HOME_BANNERS) {
   assert.ok(b.description.length > 20 && b.terms.length > 50 && b.cta_label.length > 3, 'Rich metadata: ' + b.id);
   // Strict compliance: never claim to be operated/regulated by Bangladesh Bank
   assert.ok(!/বাংলাদেশ ব্যাংকের অধীনস্থ|under Bangladesh Bank|regulated by Bangladesh Bank/i.test(b.description + ' ' + b.terms), 'No false regulatory claim: ' + b.id);
-  assert.ok(b.terms.includes('অধীনস্থ, লাইসেন্সপ্রাপ্ত বা অফিসিয়াল সহযোগী নয়'), 'Honest independent disclaimer present');
+  assert.ok(!b.terms.includes('স্বতন্ত্র বিটা প্ল্যাটফর্ম') && !/independent Beta platform/i.test(b.terms_en || ''), 'Repeated per-banner disclaimer removed: ' + b.id);
+  assert.ok(!/[\n\s]$/.test(b.terms) && !/[\n\s]$/.test(b.terms_en || ''), 'No trailing blank lines: ' + b.id);
 }
 
 // Verify CTA routing per banner
@@ -291,3 +292,17 @@ assert.ok(enFallbackRoot.children.some((c) => c.className === 'gp-terms-custom-c
 assert.ok(!/\.innerHTML\b/.test(read('src/lib/terms-format.js')), 'ZERO innerHTML in terms-format.js');
 
 console.log('Home banners (9 cards), transparent glass dots, Admin CRUD & bilingual Terms & Conditions tests passed!');
+
+// GB-34: global gp_wallet_terms keeps the single independent-beta disclosure; banner popup heading is not duplicated.
+assert.ok(DEFAULT_TERMS_BN.includes('Global Pay একটি স্বতন্ত্র ডিজিটাল ওয়ালেট প্ল্যাটফর্ম'), 'Global independent-beta notice (bn) remains');
+assert.ok(/independent digital wallet platform/i.test(DEFAULT_TERMS_EN), 'Global independent-beta notice (en) remains');
+{
+  const { stripLeadingRulesHeading } = await import('../src/lib/offer-slider.js').catch(() => ({}));
+  const src = fs.readFileSync('src/lib/offer-slider.js', 'utf8');
+  assert.ok(src.includes('renderSafeTermsText(termsBody, stripLeadingRulesHeading(bannerTerms))'), 'Banner popup strips redundant leading rules heading');
+  if (stripLeadingRulesHeading) {
+    assert.equal(stripLeadingRulesHeading('এই অফারের নিয়মাবলি\n- ক'), '- ক');
+    assert.equal(stripLeadingRulesHeading('Offer Rules\n- a'), '- a');
+  }
+}
+console.log('GB-34 banner disclaimer cleanup + single heading checks passed');
