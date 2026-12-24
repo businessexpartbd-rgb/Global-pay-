@@ -25,7 +25,7 @@ for (const [name, src] of [['/app/index.astro', appIndex], ['/app/wallet.astro',
 assert.ok(appIndex.includes('wallet-home-lock.js'), '/app/index.astro wires wallet-home-lock.js');
 assert.ok(pinCss.includes('visibility: hidden !important') && pinCss.includes('pointer-events: none !important'), 'CSS hides wallet behind overlay even when JS fails');
 assert.ok(bootJs.includes('gp-force-locked') && bootJs.includes('visibilitychange') && bootJs.includes('pageshow'), 'boot script enforces lock on cold open, background return, and bfcache');
-assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v8';") && swJs.includes("'/wallet-lock-boot.js'"), 'SW bumped to v8 and precaches wallet-lock-boot.js');
+assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v9';") && swJs.includes("'/wallet-lock-boot.js'"), 'SW bumped to v9 and precaches wallet-lock-boot.js');
 
 // 2. Lock lifecycle behavioural tests (cold open, reload, expired stay, internal nav, visibilitychange, bfcache)
 {

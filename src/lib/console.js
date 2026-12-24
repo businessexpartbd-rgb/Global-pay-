@@ -1,3 +1,4 @@
+import { saveAdminTabState, loadAdminTabState, clearAdminTabState, setAdminHash, captureSafeFormDrafts, applySafeFormDrafts } from "./tab-state.js";
 import {wireMobilePackAdmin} from './mobile-pack-admin.js';
 import {wireOfferPushAdmin} from './offer-push-admin.js';
 import {wireSmsVerifyAdmin} from './sms-verify-admin.js';
@@ -671,13 +672,15 @@ async function unlockPanel(until) {
   if(v!==version||!checkCalculatorLease())return;
   ledgerAdmin.applyAdminFocus?.();
   void refreshBillAdmin();
+  restoreAdminSectionAfterUnlock();
 }
 
 function coverToCalculator() {
   hideLoading();
+  persistCurrentAdminSection();
   resetManualSelection(true); uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
-  closeAdminPopup();
+  closeAdminPopup({ preserveState: true });
   stopCalculatorTimer();
   calcUnlockDeadline=0;
   version++;
@@ -691,10 +694,12 @@ function coverToCalculator() {
 
 function lock() {
   hideLoading();
+  clearAdminTabState();
+  setAdminHash("");
   authenticatedSession=false;
   resetManualSelection(true); uidRevision++; historyRevision++; $("user-directory-rows")?.replaceChildren(); $("user-history-rows")?.replaceChildren(); $("user-history-names")?.replaceChildren(); $("admin-invite-result").textContent="";
   setExitLocked(true);
-  closeAdminPopup();
+  closeAdminPopup({ preserveState: false });
   stopCalculatorTimer();
   calcUnlockDeadline=0;
   version++;
@@ -1417,10 +1422,43 @@ setInterval(()=>{
 // forms and history so their existing listeners and data remain intact.
 const adminDialog=$("admin-section-dialog");
 let popupRestore=null;
-function closeAdminPopup(){
- if(!adminDialog?.open)return;
+let preservingPopupOnClose=false;
+function persistCurrentAdminSection(){
+ if(!active)return;
+ const content=$("admin-dialog-content");
+ if(adminDialog?.open&&popupRestore?.target?.id){
+  const {filters,drafts}=captureSafeFormDrafts(popupRestore.target);
+  saveAdminTabState({sectionId:popupRestore.target.id,title:$("admin-dialog-title")?.textContent||"",scrollTop:content?.scrollTop||0,pageScrollY:window.scrollY||0,filters,drafts});
+ }else{
+  saveAdminTabState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
+ }
+}
+function restoreAdminSectionAfterUnlock(){
+ if(!active)return;
+ const saved=loadAdminTabState();
+ if(!saved)return;
+ if(saved.sectionId){
+  const navLink=document.querySelector('[data-admin-nav="'+saved.sectionId+'"]');
+  const fallbackTitle=navLink?.querySelector("strong")?.textContent||saved.title||"";
+  if($(saved.sectionId)){
+   openAdminPopup(saved.sectionId,fallbackTitle,{fromRestore:true,savedState:saved});
+   return;
+  }
+ }
+ if(saved.pageScrollY>0){
+  setTimeout(()=>window.scrollTo({top:saved.pageScrollY,behavior:"instant"}),50);
+ }
+}
+function closeAdminPopup(opts={}){
+ preservingPopupOnClose=Boolean(opts&&opts.preserveState);
+ if(!adminDialog?.open){preservingPopupOnClose=false;return;}
  adminDialog.close();
  restorePopup();
+ if(!preservingPopupOnClose&&active){
+  saveAdminTabState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
+  setAdminHash("");
+ }
+ preservingPopupOnClose=false;
 }
 function restorePopup(){
  if(!popupRestore)return;
@@ -1437,11 +1475,31 @@ function restorePopup(){
  marker.replaceWith(target);
  popupRestore=null;
 }
-adminDialog?.addEventListener("close",()=>{if(!adminDialog.open)restorePopup();});
-$("admin-dialog-close")?.addEventListener("click",closeAdminPopup);
-function openAdminPopup(id,title){
+adminDialog?.addEventListener("close",()=>{
+ if(!adminDialog.open){
+  restorePopup();
+  if(!preservingPopupOnClose&&active){
+   saveAdminTabState({sectionId:"",title:"",scrollTop:0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
+   setAdminHash("");
+  }
+ }
+});
+$("admin-dialog-close")?.addEventListener("click",()=>closeAdminPopup({preserveState:false}));
+$("admin-dialog-content")?.addEventListener("input",()=>persistCurrentAdminSection(),true);
+$("admin-dialog-content")?.addEventListener("change",()=>persistCurrentAdminSection(),true);
+$("admin-dialog-content")?.addEventListener("scroll",()=>persistCurrentAdminSection(),{passive:true});
+$("admin-dialog-content")?.addEventListener("submit",()=>{
+ if(popupRestore?.target?.id){
+  setTimeout(()=>{
+   if(!active||!popupRestore?.target?.id)return;
+   saveAdminTabState({sectionId:popupRestore.target.id,title:$("admin-dialog-title")?.textContent||"",scrollTop:$("admin-dialog-content")?.scrollTop||0,pageScrollY:window.scrollY||0,filters:{},drafts:{}});
+  },600);
+ }
+},true);
+window.addEventListener("pagehide",()=>persistCurrentAdminSection());
+function openAdminPopup(id,title,opts={}){
  if(!active||!adminDialog)return;
- closeAdminPopup();
+ closeAdminPopup({preserveState:true});
  let target=$(id);
  if(!target)return;
  if(id==="queue"||id==="rows")target=target.closest("section");
@@ -1464,6 +1522,16 @@ function openAdminPopup(id,title){
  if(id==="terms-admin")void termsAdmin.refresh();
  if(id==="gemini-training-admin")void geminiTrainingAdmin.refresh();
  if(id==="auto-recharge-admin")void autoRechargeAdmin.refresh();
+ setAdminHash(id);
+ if(opts.fromRestore&&opts.savedState){
+  setTimeout(()=>{
+   applySafeFormDrafts(target,opts.savedState);
+   const content=$("admin-dialog-content");
+   if(content&&opts.savedState.scrollTop>0)content.scrollTop=opts.savedState.scrollTop;
+  },120);
+ }else{
+  persistCurrentAdminSection();
+ }
 }
 const mobilePackAdmin=wireMobilePackAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="mobile-pack-admin"});
 const offerPushAdmin=wireOfferPushAdmin({api,t,isActive:()=>active&&adminDialog.open&&popupRestore?.target.id==="offer-push-admin"});

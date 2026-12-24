@@ -1,3 +1,4 @@
+import { saveWalletTabState, loadWalletTabState, clearWalletTabState } from "./tab-state.js";
 import {wireMobilePackUI} from './mobile-pack-ui.js';
 import {wireAutoRechargeUI} from './auto-recharge-ui.js';
 import {wireProfileDrawer} from "./wallet-profile-drawer.js";
@@ -227,7 +228,7 @@ async function refresh(){
  const rev=++revision;
  try{
  const data=await api('wallet-state');if(rev!==revision)return;
- window.gpWalletUid=data.id;window.gpWalletPasskeyCount=Number(data.passkeyCount||0);hidePinLock();const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;resetPinIdleTimer();$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-signed-out','wallet-booting');applyTheme();if(wantsUnifiedHome){goUnifiedHome();return}if(first){switchView('home');void loadDashboard();}void loadProfile();
+ window.gpWalletUid=data.id;window.gpWalletPasskeyCount=Number(data.passkeyCount||0);hidePinLock();const first=!state||state.id!==data.id;if(state&&first)clearDashboard();state=data;resetPinIdleTimer();$('auth').hidden=true;$('wallet-panel').hidden=false;document.body.classList.add('wallet-signed-in');document.body.classList.remove('wallet-signed-out','wallet-booting');applyTheme();if(wantsUnifiedHome){goUnifiedHome();return}if(first){const savedTab=!initialMode?loadWalletTabState():null;const startView=savedTab&&savedTab.view?savedTab.view:'home';if(savedTab?.historyFilter)historyFilter=savedTab.historyFilter;switchView(startView);void loadDashboard();if(savedTab?.settingsOpen)setTimeout(()=>openProfileSettings('settings'),80);if(savedTab?.scrollY>0)setTimeout(()=>window.scrollTo({top:savedTab.scrollY,behavior:'instant'}),120);}void loadProfile();
  $('wallet-id').value=data.id;renderBalance();void loadWalletNoticeBadge();void loadReferral();
  if(first||view==='home')void updateCount();if(view==='history')void refreshPendingHistory();
  if(initialMode==='referral'){switchView('profile');$('profile-referral-details').open=true;initialMode=null;setTimeout(()=>$('referral-card')?.scrollIntoView({behavior:'smooth',block:'start'}),80)}
@@ -601,6 +602,7 @@ function switchView(next){
  if(next==='send')void renderSendContacts();
  for(const btn of document.querySelectorAll('[data-view]')){if(btn.dataset.view===next)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current')}
  if(next==='history')void loadHistory(true);
+ if(state&&!pinLocked)saveWalletTabState({view:next,historyFilter,settingsOpen:Boolean($('wallet-settings-dialog')?.open),scrollY:0});
  window.scrollTo({top:0,behavior:'instant'});scheduleBanner();
 }
 let sendRecords=[];
@@ -929,6 +931,7 @@ const gpLockWire=wireWalletLockLifecycle({
  lockRequest:()=>fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({action:'wallet-pin-lock'}),credentials:'same-origin',cache:'no-store',keepalive:true}).catch(()=>{}),
  isBiometricActive:()=>isBiometricPromptActive(),
 });
+window.addEventListener('pagehide',()=>{if(state&&!pinLocked)saveWalletTabState({view,historyFilter,settingsOpen:Boolean($('wallet-settings-dialog')?.open),scrollY:window.scrollY||0});});
 window.addEventListener('gp-wallet-relock',()=>{if(state&&state.pinIsSixDigit!==false){autoBioAttempted=false;showPinLock({pinIsSixDigit:true,passkeyCount:state.passkeyCount||0,profile:{name:custom?.display_name||identity?.name||'',phoneMasked:identity?.phone||'',avatar:custom?.avatar||null}});}});
 gpLockWire.entry.then(()=>refresh(),()=>refresh());
 
@@ -1223,6 +1226,7 @@ $('pin-unlock-form').onsubmit=async e=>{
  }finally{pinUnlockBusy=false;if(btn)btn.disabled=false}
 };
 $('pin-lock-logout').onclick=async()=>{
+ clearWalletTabState();
  try{await api('wallet-logout')}catch{}
  revision++;hide();msg('');
 };

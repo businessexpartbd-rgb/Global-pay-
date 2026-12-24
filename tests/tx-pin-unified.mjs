@@ -106,6 +106,6 @@ const packs = read('src/lib/mobile-pack-ui.js');
 assert.ok(packs.includes("'পেমেন্ট যাচাইয়ের পর প্যাক চালু হবে।'"));
 assert.ok(!packs.includes('অ্যাডমিন পেমেন্ট যাচাই করে প্যাক চালু করবেন'));
 assert.ok(!/data-open-terms[^\n]*অ্যাডমিন অনুমোদন/.test(wallet));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v8'));
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v9'));
 
 console.log('tx-pin-unified: all checks passed');

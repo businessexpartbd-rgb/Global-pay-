@@ -7,6 +7,7 @@ import { wireWalletLockLifecycle } from "./wallet-lock-lifecycle.js";
 import { detectBiometricSupport, isBioSupported, onBioDetected, withBiometricPrompt, isBiometricPromptActive, normalizeDigits } from "./tx-pin-modal.js";
 import { formatBiometricError, isSilentAutoPromptError } from "./biometric-errors.js";
 import { wirePinViewport, syncPinViewport } from "./pin-viewport.js";
+import { clearWalletTabState } from "./tab-state.js";
 
 const $ = (id) => document.getElementById(id);
 const en = document.documentElement.lang === "en";
@@ -205,6 +206,7 @@ export function initWalletHomeLock() {
 
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async () => {
+      clearWalletTabState();
       await api("wallet-logout").catch(() => {});
       location.reload();
     });
