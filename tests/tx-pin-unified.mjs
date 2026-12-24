@@ -106,7 +106,7 @@ const packs = read('src/lib/mobile-pack-ui.js');
 assert.ok(packs.includes("'পেমেন্ট যাচাইয়ের পর প্যাক চালু হবে।'"));
 assert.ok(!packs.includes('অ্যাডমিন পেমেন্ট যাচাই করে প্যাক চালু করবেন'));
 assert.ok(!/data-open-terms[^\n]*অ্যাডমিন অনুমোদন/.test(wallet));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v11'));
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v12'));
 
 // GB-39: synchronous modal open + focus, bottom-sheet
 { const txm = read('src/lib/tx-pin-modal.js');

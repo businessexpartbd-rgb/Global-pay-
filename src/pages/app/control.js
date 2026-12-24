@@ -818,7 +818,25 @@ export async function POST({ request, cookies, locals }) {
               .first()
               .catch(() => null)
           : null;
+      // GB-40: every undelivered admin notification (oldest first) so the service
+      // worker can show each missed alert separately with a unique tag.
+      const pendingRows = notif && notif.n > 0
+        ? await sql(
+            "SELECT n.id,n.kind,n.title,n.detail,n.amount,CASE WHEN n.kind='other' THEN n.actor ELSE (SELECT o.id FROM gp_wallet_orders o WHERE o.uid=n.actor AND o.created=n.created LIMIT 1) END AS target FROM gp_admin_notifications n WHERE n.id>coalesce((SELECT delivered FROM gp_notif_cursor WHERE session=?),0) ORDER BY n.id ASC LIMIT 50",
+            hash,
+          ).then((r) => r.results || []).catch(() => [])
+        : [];
+      const unreadNotif = await sql(
+        "SELECT count(*) AS n FROM gp_admin_notifications WHERE id>coalesce((SELECT seen FROM gp_notif_cursor WHERE session=?),0)",
+        hash,
+      ).first().catch(() => ({ n: 0 }));
+      const unreadEvents = await sql(
+        "SELECT count(*) AS n FROM gp_events WHERE id>coalesce((SELECT seen FROM gp_sessions WHERE hash=?),0) AND kind IN ('login','deposit','withdrawal','referral')",
+        hash,
+      ).first().catch(() => ({ n: 0 }));
       return reply(200, {
+        pendingNotifs: pendingRows,
+        unreadTotal: Number(unreadNotif?.n || 0) + Number(unreadEvents?.n || 0),
         total: row.total + newer.n,
         id: row.id || session.delivered,
         requestSeq: newer.seq,
@@ -847,7 +865,7 @@ export async function POST({ request, cookies, locals }) {
     try {
       const [nRows, nUnread] = await db.batch([
         db.prepare(
-          "SELECT id,created,kind,title,detail,amount,actor FROM gp_admin_notifications ORDER BY id DESC LIMIT 30",
+          "SELECT id,created,kind,title,detail,amount,actor FROM gp_admin_notifications ORDER BY id DESC LIMIT 200",
         ),
         sql(
           "SELECT count(*) AS n FROM gp_admin_notifications WHERE id>coalesce((SELECT seen FROM gp_notif_cursor WHERE session=?),0)",

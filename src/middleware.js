@@ -1,3 +1,5 @@
+import { env as cfEnv } from 'cloudflare:workers';
+import { adminNotifTop, dispatchAdminPushIfNew } from './lib/wallet-push.js';
 import { defineMiddleware } from 'astro:middleware';
 
 // Dedicated admin hostname. Serve the stealth 3D Calculator PWA directly at /
@@ -34,7 +36,35 @@ async function walletHost(context, next) {
   });
 }
 
-export const onRequest = defineMiddleware(async (context, next) => {
+// GB-40: any wallet user POST that creates new gp_admin_notifications rows
+// (D1 triggers) tickles every subscribed admin device in the background.
+const ADMIN_PUSH_SKIP = new Set(['pending', 'delivered', 'feed', 'read', 'admin-session', 'admin-calc-unlock', 'requests']);
+async function watchAdminNotifications(context, run) {
+  const req = context.request;
+  const path = new URL(req.url).pathname;
+  const db = cfEnv?.DB;
+  if (req.method !== 'POST' || !db || !(path === '/app/control' || path === '/app/control/' || path.startsWith('/api/'))) return run();
+  if (path.startsWith('/api/admin/')) return run();
+  if (path.startsWith('/app/control')) {
+    try {
+      const body = await req.clone().json();
+      if (body && ADMIN_PUSH_SKIP.has(body.action)) return run();
+    } catch {}
+  }
+  const before = await adminNotifTop(db);
+  const response = await run();
+  if (before != null && response.status < 400) {
+    const job = dispatchAdminPushIfNew(cfEnv, db, before).catch(() => {});
+    const cf = context.locals?.cfContext || context.locals?.runtime?.ctx;
+    if (cf && typeof cf.waitUntil === 'function') cf.waitUntil(job);
+    else await job;
+  }
+  return response;
+}
+
+export const onRequest = defineMiddleware(async (context, next) => watchAdminNotifications(context, () => routeRequest(context, next)));
+
+async function routeRequest(context, next) {
   const url = new URL(context.request.url);
   if (url.hostname === WALLET_HOST) return walletHost(context, next);
   // Campaign install link: https://globalpay.agency/install serves the homepage
@@ -67,4 +97,4 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return next();
   }
   return context.redirect('/', 302);
-});
+}

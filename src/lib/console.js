@@ -862,6 +862,11 @@ async function feed(older = false) {
     $("alerts").textContent = subscribed
       ? t("পুশ নোটিফিকেশন চালু আছে (বন্ধ করুন)", "Push alerts ON (Disable)")
       : t("পুশ নোটিফিকেশন চালু করুন", "Enable Push Alerts");
+    try {
+      const unreadTotal = (data.unread || 0) + (data.notifUnread || 0);
+      if (unreadTotal > 0 && navigator.setAppBadge) navigator.setAppBadge(unreadTotal).catch(() => {});
+      else if (unreadTotal === 0 && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+    } catch {}
     $("unread").textContent =
       number((data.unread || 0) + (data.notifUnread || 0)) +
       t("টি অপঠিত", " unread");
@@ -1609,3 +1614,16 @@ initPrivacyShield({
     return Boolean(loginOpen || setupOpen || secOpen);
   },
 });
+
+// GB-40: refresh the accumulated unread badge when the admin returns or reconnects.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && checkCalculatorLease()) void feed();
+});
+addEventListener("online", () => {
+  if (checkCalculatorLease()) void feed();
+});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data?.type === "gp-admin-push" && checkCalculatorLease()) void feed();
+  });
+}

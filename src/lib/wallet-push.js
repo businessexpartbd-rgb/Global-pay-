@@ -57,7 +57,9 @@ async function sendVapidTickle({ key, publicKey, endpoint, now, ttl = "604800", 
     TTL: String(ttl),
     Urgency: "high",
   };
-  if (topic) headers.Topic = topic;
+  // GB-40: never send a collapsing Topic header — offline admin devices must
+  // receive every queued push, not just the latest one.
+  void topic;
   return fetch(endpoint, {
     method: "POST",
     redirect: "manual",
@@ -71,7 +73,7 @@ export async function notify(env, db, now) {
   if (!key) return;
   const { results } = await db
     .prepare(
-      "SELECT hash,endpoint FROM gp_sessions WHERE endpoint IS NOT NULL AND expires>? ORDER BY expires DESC LIMIT 20",
+      "SELECT hash,endpoint FROM gp_sessions WHERE endpoint IS NOT NULL AND expires>? ORDER BY expires DESC LIMIT 200",
     )
     .bind(now)
     .all();
@@ -83,8 +85,7 @@ export async function notify(env, db, now) {
         publicKey: env.GP_VAPID_PUBLIC,
         endpoint,
         now,
-        ttl: "2419200",
-        topic: "gp-wallet",
+        ttl: "604800",
       });
       if ([404, 410].includes(res.status))
         await db
@@ -173,4 +174,29 @@ export async function notifyWalletUsers(env, db, uids, now) {
       .catch(() => {});
   }
   return stats;
+}
+
+/**
+ * GB-40: snapshot the newest admin notification id (cheap primary-key lookup).
+ */
+export async function adminNotifTop(db) {
+  try {
+    const row = await db.prepare("SELECT coalesce(max(id),0) AS id FROM gp_admin_notifications").first();
+    return Number(row?.id || 0);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GB-40: after a wallet user request, if new admin notification rows appeared
+ * (via D1 triggers), tickle every subscribed admin session (owner + team admins)
+ * with TTL 604800 / Urgency high and no Topic. Non-blocking via waitUntil.
+ */
+export async function dispatchAdminPushIfNew(env, db, before, now = Date.now()) {
+  if (before == null || !db) return false;
+  const after = await adminNotifTop(db);
+  if (after == null || after <= before) return false;
+  await notify(env, db, now);
+  return true;
 }
