@@ -238,6 +238,14 @@ function openModal(opts = {}, presetError = "") {
   const count = Number(opts.passkeyCount ?? window.gpWalletPasskeyCount ?? 0);
   const bioOk = opts.allowBiometric !== false && bioSupported && count > 0 && isDeviceBioEnabled(uid);
   e.bio.hidden = !bioOk;
+  // A modal <dialog> (e.g. Auto Recharge) renders in the browser top layer, above any
+  // z-index. Move the PIN sheet inside the open dialog so it stacks above it and can take focus.
+  try {
+    const openDialogs = Array.from(document.querySelectorAll("dialog[open]"));
+    const host = openDialogs.length ? openDialogs[openDialogs.length - 1] : document.body;
+    if (e.modal.parentElement !== host && !host.contains(e.modal)) host.appendChild(e.modal);
+    else if (!openDialogs.length && e.modal.parentElement !== document.body) document.body.appendChild(e.modal);
+  } catch {}
   e.modal.hidden = false;
   e.modal.classList.remove("is-open");
   void e.modal.offsetWidth;

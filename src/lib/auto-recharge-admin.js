@@ -21,6 +21,11 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
   const countsEl = $("ar-admin-counts");
   const listEl = $("ar-admin-list");
   let filter = "pending_approval";
+  let tickTimer = null;
+  let clockOffset = 0;
+  const phaseOf = (r) => r.phase || (r.status === "pending_approval" ? (Number(r.countdown_ends_at || 0) > Date.now() + clockOffset ? "waiting" : "pending") : r.status);
+  const phaseLabel = (p) => ({ waiting: t("অপেক্ষমাণ", "Waiting"), pending: t("পেন্ডিং", "Pending"), pending_approval: t("পেন্ডিং", "Pending"), approved: t("অনুমোদিত", "Approved"), rejected: t("প্রত্যাখ্যাত", "Rejected"), cancelled: t("বাতিল", "Cancelled") })[p] || p;
+  const mmss = (ms) => { const sec = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); };
   let state = { counts: { pending_approval: 0, approved: 0, rejected: 0 }, requests: [] };
 
   const el = (tag, text, cls) => {
@@ -60,15 +65,15 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
     const c = state.counts || {};
     if (countsEl) {
       countsEl.textContent = t(
-        "অপেক্ষমাণ: " + (c.pending_approval || 0) + " · অনুমোদিত: " + (c.approved || 0) + " · প্রত্যাখ্যাত: " + (c.rejected || 0),
-        "Pending: " + (c.pending_approval || 0) + " · Approved: " + (c.approved || 0) + " · Rejected: " + (c.rejected || 0),
+        "অপেক্ষমাণ: " + (c.waiting || 0) + " · পেন্ডিং: " + (c.pending ?? c.pending_approval ?? 0) + " · অনুমোদিত: " + (c.approved || 0) + " · প্রত্যাখ্যাত: " + (c.rejected || 0) + " · বাতিল: " + (c.cancelled || 0),
+        "Waiting: " + (c.waiting || 0) + " · Pending: " + (c.pending ?? c.pending_approval ?? 0) + " · Approved: " + (c.approved || 0) + " · Rejected: " + (c.rejected || 0) + " · Cancelled: " + (c.cancelled || 0),
       );
     }
   }
 
   function renderList() {
     listEl.replaceChildren();
-    const rows = (state.requests || []).filter((r) => filter === "all" || r.status === filter);
+    const rows = (state.requests || []).filter((r) => filter === "all" || (filter === "pending_approval" ? r.status === "pending_approval" : phaseOf(r) === filter || r.status === filter));
     if (!rows.length) {
       listEl.append(el("p", t("এই তালিকায় কোনো অনুরোধ নেই।", "No requests in this filter."), "sms-admin-hint"));
       return;
@@ -85,7 +90,8 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
       }
       opWrap.append(el("strong", (op ? op.name : r.operator) + " · " + r.phone + " · " + money(r.amount_paisa)));
       const authPill = el("span", r.auth_mode === "biometric" ? "Biometric ✓" : "PIN ✓", "gt-pill gt-pill-ok");
-      head.append(opWrap, authPill);
+      const phase = phaseOf(r);
+      head.append(opWrap, el("span", phaseLabel(phase), "ar-badge ar-badge-" + phase), authPill);
       card.append(head);
 
       const userLine = (r.user_name || t("ওয়ালেট ইউজার", "Wallet user")) +
@@ -104,9 +110,17 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
       card.append(balRow);
 
       const ts = r.submitted_at || r.created_at;
-      card.append(el("small", t("সময়: ", "Time: ") + (ts ? new Date(ts).toLocaleString("en-GB") : "—") + " · " + t("স্ট্যাটাস: ", "Status: ") + r.status, "sms-admin-hint"));
+      card.append(el("small", t("সময়: ", "Time: ") + (ts ? new Date(ts).toLocaleString("en-GB") : "—") + " · " + t("স্ট্যাটাস: ", "Status: ") + phaseLabel(phaseOf(r)), "sms-admin-hint"));
+      if (phaseOf(r) === "waiting") {
+        const timer = el("p", "", "ar-admin-timer");
+        timer.dataset.arEnds = String(r.countdown_ends_at);
+        timer.textContent = t("অপেক্ষমাণ · বাকি ", "Waiting · remaining ") + mmss(Number(r.countdown_ends_at) - (Date.now() + clockOffset));
+        card.append(timer);
+      }
 
-      if (r.status === "pending_approval") {
+      if (r.status === "pending_approval" && phaseOf(r) === "waiting") {
+        card.append(el("p", t("ইউজারের ৫ মিনিটের কাউন্টডাউন শেষ হলে (পেন্ডিং) যাচাই করা যাবে।", "Validation opens once the user's 5-minute countdown ends (Pending)."), "sms-admin-hint"));
+      } else if (r.status === "pending_approval") {
         const controls = el("div", null, "ar-admin-controls");
         const srcLabel = el("label", t("ব্যালেন্স সোর্স নির্বাচন", "Select balance bucket"));
         const srcSel = document.createElement("select");
@@ -149,7 +163,7 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
             setStatus(t("অনুমোদিত ও ব্যালেন্স সমন্বয় সম্পন্ন।", "Approved and ledger updated."));
             await refresh();
           } catch (e) {
-            setStatus(e.code === "insufficient_bucket_balance" ? t("নির্বাচিত ব্যালেন্স বাকেটে পর্যাপ্ত ব্যালেন্স নেই।", "Insufficient balance in selected bucket.") : t("অনুমোদন ব্যর্থ: ", "Approve failed: ") + e.message, true);
+            setStatus(e.code === "still_waiting" ? t("কাউন্টডাউন চলছে — পেন্ডিং হলে অনুমোদন করুন।", "Countdown still running — approve once Pending.") : e.code === "insufficient_bucket_balance" ? t("নির্বাচিত ব্যালেন্স বাকেটে পর্যাপ্ত ব্যালেন্স নেই।", "Insufficient balance in selected bucket.") : t("অনুমোদন ব্যর্থ: ", "Approve failed: ") + e.message, true);
             approveBtn.disabled = rejectBtn.disabled = false;
           }
         });
@@ -173,7 +187,7 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
         const srcText = r.approved_source === "manual_credit" ? t("ভার্চুয়াল ক্রেডিট", "Virtual credit") : r.approved_source === "main_balance" ? t("মেইন ব্যালেন্স", "Main balance") : "—";
         const detail = r.status === "approved"
           ? t("অনুমোদিত: ", "Approved: ") + money(r.approved_amount_paisa) + " (" + srcText + ")" + (r.admin_note ? " · " + r.admin_note : "")
-          : t("প্রত্যাখ্যাত (৳০)", "Rejected (৳0)") + (r.admin_note ? " · " + r.admin_note : "");
+          : r.status === "cancelled" ? t("ইউজার বাতিল করেছেন (৳০)", "Cancelled by user (৳0)") : t("প্রত্যাখ্যাত (৳০)", "Rejected (৳0)") + (r.admin_note ? " · " + r.admin_note : "");
         card.append(el("p", detail, "sms-admin-hint"));
       }
       listEl.append(card);
@@ -183,7 +197,18 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
   async function refresh() {
     try {
       state = await call("");
+      if (Number(state.server_now)) clockOffset = Number(state.server_now) - Date.now();
       renderCounts();
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(() => {
+        let elapsed = false;
+        for (const node of listEl.querySelectorAll("[data-ar-ends]")) {
+          const left = Number(node.dataset.arEnds) - (Date.now() + clockOffset);
+          node.textContent = t("অপেক্ষমাণ · বাকি ", "Waiting · remaining ") + mmss(left);
+          if (left <= 0) elapsed = true;
+        }
+        if (elapsed) { clearInterval(tickTimer); tickTimer = null; void refresh(); }
+      }, 1000);
       renderList();
       setStatus("");
     } catch (e) {

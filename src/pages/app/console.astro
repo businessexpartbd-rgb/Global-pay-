@@ -568,9 +568,10 @@ Astro.response.headers.set(
         <p id="ar-admin-counts" class="sms-admin-hint">—</p>
         <p id="ar-admin-status" class="sms-admin-hint" role="status" aria-live="polite"></p>
         <div class="sms-copy-row" role="tablist">
-          <button type="button" data-ar-filter="pending_approval" aria-selected="true">{t('অপেক্ষমাণ','Pending')}</button>
+          <button type="button" data-ar-filter="pending_approval" aria-selected="true">{t('অপেক্ষমাণ / পেন্ডিং','Waiting / Pending')}</button>
           <button type="button" data-ar-filter="approved" aria-selected="false">{t('অনুমোদিত','Approved')}</button>
           <button type="button" data-ar-filter="rejected" aria-selected="false">{t('প্রত্যাখ্যাত','Rejected')}</button>
+          <button type="button" data-ar-filter="cancelled" aria-selected="false">{t('বাতিল','Cancelled')}</button>
           <button type="button" data-ar-filter="all" aria-selected="false">{t('সব','All')}</button>
         </div>
       </div>
@@ -901,6 +902,9 @@ Astro.response.headers.set(
 .arb-yes{background:#0f9d58;color:#fff}.arb-no{background:#eee;color:#333}
 /* GB-40 accumulated unread admin badge */
 #notif-badge.badge:not(.badge-ok),#top-unread.badge:not(.badge-ok){background:#dc2626!important;color:#fff!important}
+.ar-admin-timer{margin:4px 0;font-weight:700;color:#b45309;font-variant-numeric:tabular-nums}
+.ar-badge-waiting{background:#fef3c7;color:#92400e}
+.ar-badge-cancelled{background:#f3f4f6;color:#4b5563}
 </style>
 <style is:global>
 /* Native-app feel on the Admin Panel: vertical scroll only, no zoom */

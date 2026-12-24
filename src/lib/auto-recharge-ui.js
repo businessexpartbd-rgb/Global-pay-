@@ -2,7 +2,8 @@
 // Step 1: Operator selection (GP, Robi, Airtel, Banglalink, Teletalk with official operator logos)
 // Step 2: BD phone number (01XXXXXXXXX) + amount (৳10–৳10,000) + separated live balance breakdown
 // Step 3: Mandatory server-side PIN / Biometric verification via window.gpRequestTxAuth -> /api/wallet/auto-recharge/prepare
-// Step 4: Live 10-second countdown (10 -> 0) with prominent Cancel button -> auto-submit to /submit (pending_approval)
+// Step 3b: right after verification, /submit saves the request (status pending_approval, countdown_ends_at = now + 5 min)
+// Step 4: Live 5-minute countdown (05:00 -> 00:00, অপেক্ষমাণ) with Cancel; at 00:00 it becomes পেন্ডিং. Deadline comes from the server timestamp.
 // Uses pure DOM + textContent (zero HTML injection).
 
 const OPERATORS = [
@@ -13,7 +14,8 @@ const OPERATORS = [
   { id: "teletalk", nameBn: "টেলিটক", nameEn: "Teletalk", logo: "/images/operators/teletalk.png" },
 ];
 const OP_MAP = new Map(OPERATORS.map((o) => [o.id, o]));
-const COUNTDOWN_SEC = 10;
+const COUNTDOWN_SEC = 300;
+const WAIT_KEY = "gp_auto_recharge_waiting";
 
 const bnToAscii = (s) => String(s || "").replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
 const money = (paisa, en) => (en ? "BDT " : "৳") + (Number(paisa || 0) / 100).toLocaleString(en ? "en-US" : "bn-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -47,6 +49,8 @@ export function wireAutoRechargeUI({ t, en, getState, onRefreshWallet }) {
   let countdownTimer = null;
   let remaining = COUNTDOWN_SEC;
   let submitting = false;
+  let activeRequest = null;
+  let clockOffset = 0;
 
   const el = (tag, text, cls) => {
     const n = document.createElement(tag);
@@ -99,7 +103,8 @@ export function wireAutoRechargeUI({ t, en, getState, onRefreshWallet }) {
   }
 
   function statusText(st) {
-    if (st === "pending_approval") return t("অনুমোদনের অপেক্ষায়", "Pending approval");
+    if (st === "waiting") return t("অপেক্ষমাণ", "Waiting");
+    if (st === "pending_approval" || st === "pending") return t("পেন্ডিং", "Pending");
     if (st === "approved") return t("অনুমোদিত", "Approved");
     if (st === "rejected") return t("প্রত্যাখ্যাত", "Rejected");
     if (st === "cancelled") return t("বাতিল", "Cancelled");
@@ -124,7 +129,8 @@ export function wireAutoRechargeUI({ t, en, getState, onRefreshWallet }) {
         left.append(img);
       }
       left.append(el("strong", (op ? (en ? op.nameEn : op.nameBn) : r.operator) + " · " + r.phone));
-      const badge = el("span", statusText(r.status), "ar-badge ar-badge-" + r.status);
+      const phase = r.phase || r.status;
+      const badge = el("span", statusText(phase), "ar-badge ar-badge-" + phase);
       top.append(left, badge);
       card.append(top);
       const meta = money(r.amount_paisa, en) + " · " + (r.auth_mode === "biometric" ? t("বায়োমেট্রিক", "Biometric") : "PIN");
@@ -139,6 +145,9 @@ export function wireAutoRechargeUI({ t, en, getState, onRefreshWallet }) {
       const data = await api("");
       renderBalances(data.balances);
       renderHistory(data.requests || []);
+      if (Number(data.server_now)) clockOffset = Number(data.server_now) - Date.now();
+      const waiting = (data.requests || []).find((r) => r.phase === "waiting" && Number(r.countdown_ends_at) > Date.now() + clockOffset);
+      if (waiting && !activeRequest && step4.hidden && stepDone.hidden) startCountdown(waiting);
     } catch (e) {
       if (e.status === 423) { dlg.close(); }
     }
@@ -165,74 +174,66 @@ export function wireAutoRechargeUI({ t, en, getState, onRefreshWallet }) {
     opGrid.append(b);
   }
 
-  function startCountdown(intent) {
-    activeIntent = intent;
-    remaining = COUNTDOWN_SEC;
+  const fmt = (sec) => String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+
+  function startCountdown(req) {
+    activeRequest = req;
     submitting = false;
-    const op = OP_MAP.get(intent.operator);
-    countSummary.textContent = (op ? (en ? op.nameEn : op.nameBn) : intent.operator) + " · " + intent.phone + " · " + money(intent.amount_paisa, en);
+    try { sessionStorage.setItem(WAIT_KEY, req.id); } catch {}
+    const endsAt = Number(req.countdown_ends_at) || (Date.now() + clockOffset + COUNTDOWN_SEC * 1000);
+    const op = OP_MAP.get(req.operator);
+    countSummary.textContent = (op ? (en ? op.nameEn : op.nameBn) : req.operator) + " · " + req.phone + " · " + money(req.amount_paisa, en);
     const updateRing = () => {
-      countNum.textContent = String(remaining);
+      const leftMs = Math.max(0, endsAt - (Date.now() + clockOffset));
+      const secs = Math.ceil(leftMs / 1000);
+      countNum.textContent = fmt(secs);
       if (countRing) {
         const dash = 283;
-        countRing.style.strokeDashoffset = String(Math.round(dash * (1 - remaining / COUNTDOWN_SEC)));
+        countRing.style.strokeDashoffset = String(Math.round(dash * (1 - Math.min(1, leftMs / (COUNTDOWN_SEC * 1000)))));
       }
+      return secs;
     };
     updateRing();
     showStep(4);
     stopCountdown();
     countdownTimer = setInterval(() => {
-      remaining -= 1;
-      if (remaining <= 0) {
-        remaining = 0;
-        updateRing();
+      if (updateRing() <= 0) {
         stopCountdown();
-        void finalizeSubmit();
-      } else {
-        updateRing();
+        showPending(activeRequest);
       }
-    }, 1000);
+    }, 500);
   }
 
-  async function finalizeSubmit() {
-    if (!activeIntent || submitting) return;
-    submitting = true;
-    cancelBtn.disabled = true;
-    setStatus(t("অনুরোধ পাঠানো হচ্ছে…", "Submitting request…"));
-    const intent = activeIntent;
-    try {
-      const idemKey = "ar_" + intent.id.replace(/-/g, "");
-      const res = await api("/submit", "POST", { id: intent.id, intent_token: intent.intent_token, idempotency_key: idemKey });
-      activeIntent = null;
-      const req = res.request || intent;
-      const op = OP_MAP.get(req.operator);
-      doneInfo.replaceChildren();
+  function showPending(req) {
+    activeRequest = null;
+    try { sessionStorage.removeItem(WAIT_KEY); } catch {}
+    const op = req ? OP_MAP.get(req.operator) : null;
+    doneInfo.replaceChildren();
+    doneInfo.append(
+      el("strong", t("অনুরোধ পেন্ডিং", "Request pending"), "ar-done-title"),
+      el("span", t("পেন্ডিং", "Pending"), "ar-badge ar-badge-pending_approval"),
+    );
+    if (req) {
       doneInfo.append(
-        el("strong", t("অনুমোদনের জন্য পাঠানো হয়েছে", "Sent for approval"), "ar-done-title"),
-        el("span", t("অনুমোদনের অপেক্ষায়", "Pending approval"), "ar-badge ar-badge-pending_approval"),
-        el("p", t("অর্ডার আইডি: ", "Order ID: ") + req.id.slice(0, 8).toUpperCase()),
+        el("p", t("অর্ডার আইডি: ", "Order ID: ") + String(req.id).slice(0, 8).toUpperCase()),
         el("p", (op ? (en ? op.nameEn : op.nameBn) : req.operator) + " · " + req.phone + " · " + money(req.amount_paisa, en)),
-        el("small", t("অ্যাডমিন অনুমোদন করলেই কেবল নির্বাচিত ব্যালেন্স থেকে টাকা কাটা হবে।", "Balance is deducted only after Admin approval."), "ar-muted"),
       );
-      setStatus("");
-      showStep(5);
-      void loadBalancesAndHistory();
-      if (typeof onRefreshWallet === "function") void onRefreshWallet();
-    } catch (e) {
-      setStatus(e.code === "intent_expired" ? t("সময় শেষ হয়ে গেছে। আবার চেষ্টা করুন।", "Verification expired. Please try again.") : t("পাঠানো যায়নি। আবার চেষ্টা করুন।", "Could not submit. Try again."), true);
-      showStep(2);
-    } finally {
-      submitting = false;
-      cancelBtn.disabled = false;
     }
+    doneInfo.append(el("small", t("অ্যাডমিন অনুমোদন করলেই কেবল নির্বাচিত ব্যালেন্স থেকে টাকা কাটা হবে।", "Balance is deducted only after Admin approval."), "ar-muted"));
+    setStatus("");
+    showStep(5);
+    void loadBalancesAndHistory();
+    if (typeof onRefreshWallet === "function") void onRefreshWallet();
   }
 
   async function cancelActiveIntent() {
     stopCountdown();
-    const intent = activeIntent;
+    const req = activeRequest;
+    activeRequest = null;
     activeIntent = null;
-    if (intent) {
-      try { await api("/cancel", "POST", { id: intent.id, intent_token: intent.intent_token }); } catch {}
+    try { sessionStorage.removeItem(WAIT_KEY); } catch {}
+    if (req) {
+      try { await api("/cancel", "POST", { id: req.id }); } catch {}
     }
   }
 
@@ -242,12 +243,13 @@ export function wireAutoRechargeUI({ t, en, getState, onRefreshWallet }) {
     cancelBtn.disabled = false;
     setStatus(t("অনুরোধ বাতিল করা হয়েছে। কোনো টাকা কাটা হয়নি।", "Request cancelled. No balance was deducted."));
     showStep(2);
+    void loadBalancesAndHistory();
   });
 
   $("ar-back-op")?.addEventListener("click", () => { setStatus(""); showStep(1); });
   $("ar-done-new")?.addEventListener("click", () => { form.reset(); setStatus(""); showStep(1); });
-  $("ar-close")?.addEventListener("click", async () => { await cancelActiveIntent(); dlg.close(); });
-  dlg.addEventListener("cancel", () => { void cancelActiveIntent(); });
+  $("ar-close")?.addEventListener("click", () => { stopCountdown(); dlg.close(); });
+  dlg.addEventListener("cancel", () => { stopCountdown(); });
 
   form?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -292,7 +294,15 @@ export function wireAutoRechargeUI({ t, en, getState, onRefreshWallet }) {
           biometricToken: auth.mode === "biometric" ? auth.biometricToken : "",
         });
         renderBalances(res.balances);
-        startCountdown(res);
+        try {
+          const idemKey = "ar_" + res.id.replace(/-/g, "");
+          const sub = await api("/submit", "POST", { id: res.id, intent_token: res.intent_token, idempotency_key: idemKey });
+          const req = sub.request || {};
+          if (Number(req.server_now)) clockOffset = Number(req.server_now) - Date.now();
+          startCountdown({ ...res, ...req, id: res.id });
+        } catch (se) {
+          setStatus(se.code === "intent_expired" ? t("সময় শেষ হয়ে গেছে। আবার চেষ্টা করুন।", "Verification expired. Please try again.") : t("পাঠানো যায়নি। আবার চেষ্টা করুন।", "Could not submit. Try again."), true);
+        }
         return;
       } catch (e) {
         if ((e.code === "wrong_pin" || e.code === "wrong_password") && auth.mode === "pin" && typeof auth.wrongPin === "function") {
@@ -313,6 +323,7 @@ export function wireAutoRechargeUI({ t, en, getState, onRefreshWallet }) {
   openBtn.addEventListener("click", () => {
     stopCountdown();
     activeIntent = null;
+    activeRequest = null;
     setStatus("");
     form?.reset();
     showStep(1);

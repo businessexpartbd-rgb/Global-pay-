@@ -12,6 +12,19 @@ import { ensureWalletPushSchema } from "./wallet-offers-push.js";
 
 export const AUTO_RECHARGE_OPERATORS = ["gp", "robi", "airtel", "banglalink", "teletalk"];
 export const AUTO_RECHARGE_LIMITS = { minPaisa: 1000, maxPaisa: 1000000, intentTtlMs: 90000 };
+// 5-minute user countdown (05:00 -> 00:00): waiting (অপেক্ষমাণ) until countdown_ends_at, then pending (পেন্ডিং).
+export const AUTO_RECHARGE_COUNTDOWN_MS = 5 * 60 * 1000;
+let countdownColumnReady = null;
+async function ensureCountdownColumn(db) {
+  if (!countdownColumnReady) {
+    countdownColumnReady = (async () => {
+      try { await db.prepare("ALTER TABLE gp_auto_recharge_requests ADD COLUMN countdown_ends_at INTEGER").run(); }
+      catch (e) { if (!/duplicate column/i.test(String(e))) countdownColumnReady = null; }
+    })();
+  }
+  await countdownColumnReady;
+}
+const PHASE_SQL = "CASE WHEN status='pending_approval' AND countdown_ends_at IS NOT NULL AND countdown_ends_at > ? THEN 'waiting' ELSE status END AS phase";
 export const AUTO_RECHARGE_SOURCES = ["main_balance", "manual_credit"];
 
 // Disabled-by-default provider hook slot for future telecom/flexiload API integration.
@@ -174,12 +187,14 @@ export async function handleWalletAutoRecharge({ request, cookies, env, op }) {
   const uid = user.uid;
   const sql = (q, ...args) => db.prepare(q).bind(...args);
 
+  await ensureCountdownColumn(db);
+
   if (op === "balances") {
     const [balances, listRes] = await Promise.all([
       getSeparatedBalances(db, uid),
-      sql("SELECT id, operator, phone, amount_paisa, auth_mode, status, approved_source, approved_amount_paisa, admin_note, created_at, submitted_at, decided_at FROM gp_auto_recharge_requests WHERE user_id=? AND status<>'prepared' ORDER BY created_at DESC LIMIT 30", uid).all().catch(() => ({ results: [] })),
+      sql("SELECT id, operator, phone, amount_paisa, auth_mode, status, " + PHASE_SQL + ", countdown_ends_at, approved_source, approved_amount_paisa, admin_note, created_at, submitted_at, decided_at FROM gp_auto_recharge_requests WHERE user_id=? AND status<>'prepared' ORDER BY created_at DESC LIMIT 30", now, uid).all().catch(() => ({ results: [] })),
     ]);
-    return json({ ok: true, balances, requests: listRes.results || [] });
+    return json({ ok: true, balances, server_now: now, requests: listRes.results || [] });
   }
 
   const body = await readJson(request);
@@ -233,24 +248,30 @@ export async function handleWalletAutoRecharge({ request, cookies, env, op }) {
     if (Number(row.expires_at) < now) return json({ code: "intent_expired", error: "intent_expired" }, 410);
 
     const upd = await sql(
-      "UPDATE gp_auto_recharge_requests SET status='pending_approval', idempotency_key=?, submitted_at=? WHERE id=? AND user_id=? AND status='prepared' AND expires_at>=?",
-      idemKey, now, id, uid, now,
+      "UPDATE gp_auto_recharge_requests SET status='pending_approval', idempotency_key=?, submitted_at=?, countdown_ends_at=? WHERE id=? AND user_id=? AND status='prepared' AND expires_at>=?",
+      idemKey, now, now + AUTO_RECHARGE_COUNTDOWN_MS, id, uid, now,
     ).run();
     if (Number(upd.meta?.changes || 0) !== 1) return json({ code: "already_submitted", error: "already_submitted" }, 409);
     return json({
       ok: true,
-      request: { id, operator: row.operator, phone: row.phone, amount_paisa: row.amount_paisa, auth_mode: row.auth_mode, status: "pending_approval", submitted_at: now },
+      request: { id, operator: row.operator, phone: row.phone, amount_paisa: row.amount_paisa, auth_mode: row.auth_mode, status: "pending_approval", phase: "waiting", submitted_at: now, countdown_ends_at: now + AUTO_RECHARGE_COUNTDOWN_MS, server_now: now },
     });
   }
 
   if (op === "cancel") {
     const id = typeof body.id === "string" ? body.id.trim() : "";
     const intentToken = typeof body.intent_token === "string" ? body.intent_token.trim() : "";
-    if (!/^[a-f0-9-]{36}$/i.test(id) || intentToken.length < 32 || intentToken.length > 128) return json({ error: "bad_request" }, 400);
-    const row = await sql("SELECT id, intent_hash, status FROM gp_auto_recharge_requests WHERE id=? AND user_id=?", id, uid).first();
+    if (!/^[a-f0-9-]{36}$/i.test(id) || (intentToken && (intentToken.length < 32 || intentToken.length > 128))) return json({ error: "bad_request" }, 400);
+    const row = await sql("SELECT id, intent_hash, status, countdown_ends_at FROM gp_auto_recharge_requests WHERE id=? AND user_id=?", id, uid).first();
     if (!row) return json({ error: "not_found" }, 404);
-    if (!equal(await digest(intentToken), row.intent_hash)) return json({ error: "invalid_intent" }, 403);
-    await sql("UPDATE gp_auto_recharge_requests SET status='cancelled', decided_at=? WHERE id=? AND user_id=? AND status='prepared'", now, id, uid).run();
+    // The intent token is optional for the waiting-window cancel (e.g. after reload); the
+    // wallet session + same-origin + X-GP already prove ownership. If supplied it must match.
+    if (intentToken && !equal(await digest(intentToken), row.intent_hash)) return json({ error: "invalid_intent" }, 403);
+    if (row.status === "cancelled") return json({ ok: true, status: "cancelled" });
+    const waiting = row.status === "pending_approval" && Number(row.countdown_ends_at || 0) > now;
+    if (row.status !== "prepared" && !waiting) return json({ error: "cancel_window_closed", status: row.status }, 409);
+    const upd = await sql("UPDATE gp_auto_recharge_requests SET status='cancelled', decided_at=? WHERE id=? AND user_id=? AND (status='prepared' OR (status='pending_approval' AND countdown_ends_at>?))", now, id, uid, now).run();
+    if (Number(upd.meta?.changes || 0) !== 1) return json({ error: "cancel_window_closed" }, 409);
     return json({ ok: true, status: "cancelled" });
   }
 
@@ -262,7 +283,8 @@ const OP_LABELS = { gp: "Grameenphone", robi: "Robi", airtel: "Airtel", banglali
 const ADMIN_LIST_SQL = [
   "SELECT r.id, r.user_id, r.operator, r.phone, r.amount_paisa, r.auth_mode, r.status,",
   " r.approved_source, r.approved_amount_paisa, r.admin_note, r.admin_actor, r.provider_ref,",
-  " r.created_at, r.submitted_at, r.decided_at,",
+  " r.created_at, r.submitted_at, r.decided_at, r.countdown_ends_at,",
+  " CASE WHEN r.status='pending_approval' AND r.countdown_ends_at IS NOT NULL AND r.countdown_ends_at > ? THEN 'waiting' WHEN r.status='pending_approval' THEN 'pending' ELSE r.status END AS phase,",
   " coalesce(d.display_name, p.name, '') AS user_name,",
   " coalesce(e.email, '') AS user_email,",
   " CASE WHEN p.phone IS NULL THEN '' ELSE '••••'||substr(p.phone,-4) END AS user_phone_last4",
@@ -270,7 +292,7 @@ const ADMIN_LIST_SQL = [
   " LEFT JOIN gp_wallet_profiles p ON p.uid = r.user_id",
   " LEFT JOIN gp_wallet_display d ON d.uid = r.user_id",
   " LEFT JOIN gp_wallet_recovery_emails e ON e.uid = r.user_id",
-  " WHERE r.status IN ('pending_approval','approved','rejected')",
+  " WHERE r.status IN ('pending_approval','approved','rejected','cancelled')",
   " ORDER BY CASE r.status WHEN 'pending_approval' THEN 0 ELSE 1 END, coalesce(r.submitted_at, r.created_at) DESC",
   " LIMIT 100",
 ].join("\n");
@@ -295,21 +317,25 @@ export async function handleAdminAutoRecharge({ request, cookies, env, op, id = 
   const actor = session.team_admin_id != null ? "team:" + session.team_admin_id : "owner";
   const sql = (q, ...args) => db.prepare(q).bind(...args);
 
+  await ensureCountdownColumn(db);
+
   if (op === "list") {
     const [rowsRes, countRes] = await Promise.all([
-      sql(ADMIN_LIST_SQL).all().catch(() => ({ results: [] })),
-      sql("SELECT status, COUNT(*) AS n FROM gp_auto_recharge_requests WHERE status IN ('pending_approval','approved','rejected') GROUP BY status").all().catch(() => ({ results: [] })),
+      sql(ADMIN_LIST_SQL, now).all().catch(() => ({ results: [] })),
+      sql("SELECT CASE WHEN status='pending_approval' AND countdown_ends_at IS NOT NULL AND countdown_ends_at > ? THEN 'waiting' WHEN status='pending_approval' THEN 'pending' ELSE status END AS status, COUNT(*) AS n FROM gp_auto_recharge_requests WHERE status IN ('pending_approval','approved','rejected','cancelled') GROUP BY 1", now).all().catch(() => ({ results: [] })),
     ]);
     const rows = rowsRes.results || [];
     const uids = [...new Set(rows.map((r) => r.user_id))];
     const balMap = new Map();
     await Promise.all(uids.map(async (u) => { balMap.set(u, await getSeparatedBalances(db, u)); }));
-    const counts = { pending_approval: 0, approved: 0, rejected: 0 };
+    const counts = { waiting: 0, pending: 0, pending_approval: 0, approved: 0, rejected: 0, cancelled: 0 };
     for (const c of countRes.results || []) counts[c.status] = Number(c.n || 0);
+    counts.pending_approval = counts.waiting + counts.pending;
     return json({
       ok: true,
       counts,
       provider_hook: { enabled: AUTO_RECHARGE_PROVIDER_HOOK.enabled, name: AUTO_RECHARGE_PROVIDER_HOOK.name },
+      server_now: now,
       requests: rows.map((r) => ({ ...r, balances: balMap.get(r.user_id) || { main_balance_paisa: 0, virtual_credit_paisa: 0, total_balance_paisa: 0 } })),
     });
   }
@@ -319,9 +345,10 @@ export async function handleAdminAutoRecharge({ request, cookies, env, op, id = 
   const body = await readJson(request);
   if (!body) return json({ error: "bad_request" }, 400);
 
-  const reqRow = await sql("SELECT id, user_id, operator, phone, amount_paisa, status FROM gp_auto_recharge_requests WHERE id=?", id).first();
+  const reqRow = await sql("SELECT id, user_id, operator, phone, amount_paisa, status, countdown_ends_at FROM gp_auto_recharge_requests WHERE id=?", id).first();
   if (!reqRow) return json({ error: "not_found" }, 404);
   if (reqRow.status !== "pending_approval") return json({ error: "already_decided", status: reqRow.status }, 409);
+  if (Number(reqRow.countdown_ends_at || 0) > now) return json({ error: "still_waiting", countdown_ends_at: reqRow.countdown_ends_at }, 409);
 
   const note = typeof body.admin_note === "string" ? body.admin_note.replace(/[\u0000-\u001F]/g, "").trim().slice(0, 300) : "";
 

@@ -316,16 +316,16 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
       <form id="ar-form" class="ar-form" novalidate>
         <label>{t('মোবাইল নম্বর','Mobile number')}<input name="phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" placeholder="01XXXXXXXXX" required/></label>
         <label>{t('পরিমাণ (৳১০ – ৳১০,০০০)','Amount (BDT 10 – 10,000)')}<input name="amount" type="text" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="100" required/></label>
-        <p class="ar-muted">{t('পিন বা ফিঙ্গারপ্রিন্ট যাচাইয়ের পর ১০ সেকেন্ড কাউন্টডাউন চলবে। অ্যাডমিন অনুমোদন করলেই কেবল ব্যালেন্স থেকে টাকা কাটা হবে।','After PIN or biometric verification, a 10-second countdown runs. Balance is deducted only after Admin approval.')}</p>
+        <p class="ar-muted">{t('পিন বা ফিঙ্গারপ্রিন্ট যাচাইয়ের পর ৫ মিনিট (০৫:০০ → ০০:০০) কাউন্টডাউন চলবে; এই সময়ে বাতিল করা যাবে। অ্যাডমিন অনুমোদন করলেই কেবল ব্যালেন্স থেকে টাকা কাটা হবে।','After PIN or biometric verification, a 5-minute countdown (05:00 → 00:00) runs, during which you can cancel. Balance is deducted only after Admin approval.')}</p>
         <button type="submit" class="auth-primary">{t('পিন / বায়োমেট্রিক দিয়ে এগিয়ে যান','Continue with PIN / Biometric')}</button>
       </form>
     </div>
 
     <div id="ar-step-4" class="ar-step ar-countdown-wrap" hidden>
-      <p class="ar-step-label">{t('অনুরোধ পাঠানো হচ্ছে… বাতিল করতে নিচে ট্যাপ করুন','Sending request… tap below to cancel')}</p>
+      <p class="ar-step-label">{t('অপেক্ষমাণ · ০৫:০০ → ০০:০০ শেষে পেন্ডিং হবে','Waiting · becomes Pending when 05:00 → 00:00 ends')}</p>
       <div class="ar-ring-box">
         <svg viewBox="0 0 100 100" width="118" height="118" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="none" stroke="#f3dce7" stroke-width="7"/><circle id="ar-countdown-ring" cx="50" cy="50" r="45" fill="none" stroke="#e2136e" stroke-width="7" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="0" transform="rotate(-90 50 50)"/></svg>
-        <strong id="ar-countdown-num" class="ar-ring-num">10</strong>
+        <strong id="ar-countdown-num" class="ar-ring-num">05:00</strong>
       </div>
       <p id="ar-countdown-summary" class="ar-summary-chip"></p>
       <p class="ar-muted">{t('কাউন্টডাউন চলাকালীন কোনো টাকা কাটা হবে না।','No balance is deducted during the countdown.')}</p>
@@ -505,10 +505,11 @@ body.wallet-service-open #dashboard-identity{display:none}
 #send-view .recharge-features,#recharge-view .recharge-features,#payment-view .payment-feature-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 12px 18px;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none}
 #send-view .recharge-features::-webkit-scrollbar,#recharge-view .recharge-features::-webkit-scrollbar,#payment-view .payment-feature-row::-webkit-scrollbar{display:none}
 #send-view .recharge-features>div,#send-view .recharge-features>button,#recharge-view .recharge-features>div,#recharge-view .recharge-features>button,#payment-view .payment-feature-row>div{min-width:0;width:100%;height:108px;min-height:108px;border:1px solid #eee;border-radius:12px;background:#fff;color:#333;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:13px;font-weight:600;line-height:1.3;text-align:center;padding:10px 6px;gap:8px;margin:0;cursor:pointer;box-sizing:border-box}
-.ar-dialog{width:min(94vw,400px);padding:0;border:0;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.22);overflow:hidden}
+.ar-dialog{width:min(94vw,400px);padding:0;border:0;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.22);overflow:hidden;margin:auto;max-height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px)}
+.ar-dialog #tx-pin-modal{position:fixed;z-index:10020}
 .ar-dialog::backdrop{background:rgba(20,10,18,.48)}
-.ar-sheet{padding:16px;background:#fff;max-height:86dvh;overflow-y:auto;display:grid;gap:12px}
-.ar-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ar-sheet{padding:0 16px 16px;background:#fff;max-height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);overflow-y:auto;overscroll-behavior:contain;display:grid;gap:12px;box-sizing:border-box}
+.ar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:3;background:#fff;margin:0 -16px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1px solid #f6e9f0}
 .ar-head h2{margin:0;font-size:18px;color:#2b1522}
 .ar-x{width:34px;height:34px;min-width:34px;min-height:34px;border:0;border-radius:999px;background:#f7eef3;color:#5a3b4c;font-size:16px;cursor:pointer;padding:0;margin:0}
 .ar-status{margin:0;font-size:13px;color:#146c36;font-weight:600}
@@ -532,7 +533,7 @@ body.wallet-service-open #dashboard-identity{display:none}
 .ar-muted{margin:0;font-size:12px;color:#6a5260;line-height:1.4}
 .ar-countdown-wrap,.ar-done-wrap{text-align:center;display:grid;gap:10px;justify-items:center}
 .ar-ring-box{position:relative;width:118px;height:118px;display:grid;place-items:center}
-.ar-ring-num{position:absolute;font-size:34px;font-weight:800;color:#e2136e}
+.ar-ring-num{position:absolute;font-size:26px;font-variant-numeric:tabular-nums;font-weight:800;color:#e2136e}
 .ar-summary-chip{margin:0;padding:6px 12px;border-radius:999px;background:#fff2f8;color:#9b104c;font-size:13px;font-weight:600}
 .ar-cancel-btn{width:100%;padding:12px;border:1.5px solid #d92d20;border-radius:12px;background:#fff5f5;color:#b42318;font-size:15px;font-weight:700;cursor:pointer}
 .ar-done-card{width:100%;box-sizing:border-box;padding:14px;border-radius:14px;background:#f4fbf7;border:1px solid #b5e4c7;display:grid;gap:6px;justify-items:center}
