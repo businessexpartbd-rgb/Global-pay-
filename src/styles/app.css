@@ -943,3 +943,46 @@ nav.wallet-home-bottom-nav :is(a,button):focus-visible{outline:2px solid #c20e5e
 }
 
 #balance[aria-pressed="true"] span{color:#141414;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* GB-42: shortcut reorder editor */
+#sheet.sc-editing{display:flex;flex-direction:column;padding:0;overflow:hidden;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);max-height:calc(100svh - env(safe-area-inset-top,0px) - 12px);margin:auto auto 0}
+#sheet.sc-editing > .row{position:sticky;top:0;z-index:4;background:#fff;margin:0;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1px solid #f3e3ec;flex:0 0 auto}
+#sheet.sc-editing > #detail,#sheet.sc-editing > #list{display:none!important}
+.sc-editor{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 14px 14px;display:grid;gap:8px;align-content:start}
+.sc-editor[hidden]{display:none!important}
+#sheet.sc-editing > #gp-dialog-ok,#sheet.sc-editing > .sc-reset{flex:0 0 auto}
+#sheet.sc-editing{display:flex}
+#sheet.sc-editing > #gp-channel,#sheet.sc-editing > #gp-operator,#sheet.sc-editing > #gp-recipient,#sheet.sc-editing > #requests,#sheet.sc-editing > #log,#sheet.sc-editing > #demo,#sheet.sc-editing > #result,#sheet.sc-editing > #demo-note,#sheet.sc-editing > #loan-terms{display:none!important}
+.sc-footer-note{display:none}
+#sheet.sc-editing #gp-dialog-ok{margin:0 14px calc(10px + env(safe-area-inset-bottom,0px));order:20}
+#sheet.sc-editing .sc-reset{order:21;margin:0 14px calc(12px + env(safe-area-inset-bottom,0px));background:transparent;border:0;color:#8a6178;font-size:13px;text-decoration:underline;padding:6px}
+.sc-hint{margin:0;font-size:12.5px;color:#6a5260;line-height:1.45}
+.sc-section-title{margin:6px 0 2px;font-size:14px;color:#2b1522}
+.sc-pin-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px;border-radius:14px;background:#fff5fa;border:1px dashed #efb6d1}
+.sc-item{position:relative;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #ead8e2;border-radius:12px;background:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform 120ms ease,box-shadow 120ms ease}
+.sc-pin-item{flex-direction:column;gap:4px;padding:8px 4px 6px;text-align:center;cursor:pointer}
+.sc-pin-item.is-selected{border-color:#e2136e;box-shadow:0 0 0 2px #e2136e33}
+.sc-item i{display:grid;place-items:center;width:34px;height:34px;flex:0 0 auto}
+.sc-item i svg{width:28px;height:28px}
+.sc-name{font-size:12.5px;font-weight:600;color:#2b1522;line-height:1.25;min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+.sc-pin-item .sc-name{flex:0 0 auto;font-size:11.5px}
+.sc-num{position:absolute;top:3px;left:4px;min-width:18px;height:18px;border-radius:999px;background:#e2136e;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.sc-num-inline{position:static;flex:0 0 auto}
+.sc-handle{color:#b08a9d;font-size:18px;line-height:1;padding:4px 2px;cursor:grab;touch-action:none;flex:0 0 auto}
+.sc-pin-item .sc-handle{position:absolute;top:2px;right:3px;font-size:14px}
+.sc-ctls{display:flex;gap:4px;flex:0 0 auto}
+.sc-pin-item .sc-ctls{justify-content:center}
+.sc-ctl{min-width:30px;height:30px;border-radius:8px;border:1px solid #ead8e2;background:#fff;color:#5a3b4c;font-size:15px;font-weight:700;padding:0 6px;margin:0;line-height:1}
+.sc-ctl:disabled{opacity:.35}
+.sc-add{color:#0f7a3d;border-color:#b5e4c7;background:#f4fbf7}
+.sc-remove{color:#b42318;border-color:#f3c2bd;background:#fff5f5}
+.sc-item.is-dragging{opacity:.35;transform:scale(.98)}
+.sc-ghost{position:fixed;z-index:10050;pointer-events:none;transform:scale(1.06);box-shadow:0 14px 30px rgba(60,10,40,.28);border-color:#e2136e;background:#fff;opacity:.97}
+.sc-drop-before{box-shadow:inset 0 3px 0 #e2136e}
+.sc-drop-after{box-shadow:inset 0 -3px 0 #e2136e}
+.sc-pin-strip .sc-drop-before{box-shadow:inset 3px 0 0 #e2136e}
+.sc-pin-strip .sc-drop-after{box-shadow:inset -3px 0 0 #e2136e}
+.sc-status{margin:0;font-size:12.5px;color:#146c36;min-height:0}
+.sc-status:empty{display:none}
+#sheet.sc-editing > #gp-dialog-ok{background-color:#fff0f6;box-shadow:0 -10px 0 0 #fff,0 -1px 0 #f3e3ec;margin-top:10px}
+#sheet.sc-editing > .sc-reset{background:#fff}

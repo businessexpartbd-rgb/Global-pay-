@@ -1,3 +1,4 @@
+import { wireShortcutEditor } from "./shortcut-editor.js";
 import {wireProfileDrawer} from "./wallet-profile-drawer.js";
 import {walletNotices} from "./wallet-notices.js";
 // Capture ?ref=<CODE> from the app root URL and persist across navigation to signup.
@@ -220,10 +221,18 @@ try {
       .slice(0, 30);
 } catch {}
 function renderQuick() {
+  if (typeof shortcutEditor !== "undefined" && shortcutEditor) {
+    for (const id of shortcuts) {
+      const el = [...$("quick").children].find((c) => c.dataset.open === id);
+      if (el) $("quick").appendChild(el);
+    }
+  }
   for (const el of $("quick").children)
     el.hidden = !shortcuts.includes(el.dataset.open);
 }
 renderQuick();
+const shortcutEditor = wireShortcutEditor({ t, en, sheet: $("sheet") });
+if (shortcutEditor) shortcuts = [...shortcutEditor.getPrefs().pinned];
 function renderLog() {
   $("log").replaceChildren();
   if (!activity.length)
@@ -410,11 +419,11 @@ function openPanel(id) {
       ? t("সব সেবা", "All services")
       : name(id);
   $("detail").textContent = edit
-    ? t(
-        "চারটি সেবা বেছে নিন। বদলাতে আগে একটি সরান।",
-        "Choose four services. Deselect one to replace it.",
-      )
+    ? ""
     : info.get(id)?.dataset.detail || "";
+  $("detail").hidden = edit;
+  if (edit) shortcutEditor?.open();
+  else shortcutEditor?.close();
   $("result").textContent = id === "wallet" ? money(0) : "";
   $("loan-terms").hidden = id !== "bank";
   $("demo-note").hidden = id === "bank" || document.body.dataset.walletMode === "manual";
@@ -437,7 +446,7 @@ function openPanel(id) {
     id === "mobile"
       ? t("রিচার্জের নম্বর", "Recharge number")
       : t("প্রাপকের মোবাইল নম্বর", "Recipient mobile number");
-  list.hidden = !(edit || all);
+  list.hidden = !(edit || all) || edit;
   $("log").hidden = id !== "history";
   if (id === "history") renderLog();
   $("demo").hidden = !(events[id] || previews[id]);
@@ -479,7 +488,11 @@ $("all").onclick = () => openPanel("payment");
 $("edit").onclick = () => openPanel("edit");
 $("close").onclick = () => sheet.close();
 $("gp-dialog-ok").onclick = () => {
-  if (current === "edit") {
+  if (current === "edit" && shortcutEditor) {
+    shortcutEditor.save();
+    shortcuts = [...shortcutEditor.getPrefs().pinned];
+    shortcutEditor.close();
+  } else if (current === "edit") {
     shortcuts = selection;
     renderQuick();
     try {
