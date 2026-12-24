@@ -27,7 +27,7 @@ assert.ok(modal.includes('id="tx-pin-modal-summary"'));
 assert.ok(modal.includes('id="tx-pin-modal-close"') && modal.includes('id="tx-pin-modal-cancel"'));
 assert.ok(modal.includes('<WalletPinBoxes') && modal.includes('id="tx-pin-modal-input"'));
 assert.ok(modal.includes('inlineFingerprintId="tx-pin-modal-biometric"') && boxes.includes('class="pin-lock-fp-btn"') && boxes.includes('hidden'), 'right-side biometric button hidden by default');
-for (const attr of ['type="tel"', 'inputmode="numeric"', 'pattern="[0-9]*"', 'maxlength="6"', 'autocomplete="off"']) assert.ok(boxes.includes(attr), 'native numeric dialpad attr ' + attr);
+for (const attr of ['type="tel"', 'inputmode={keypad ? "none" : "numeric"}', 'pattern="[0-9]*"', 'maxlength="6"', 'autocomplete="off"']) assert.ok(boxes.includes(attr), 'native numeric dialpad attr ' + attr);
 assert.ok(!/keypad/i.test(modal), 'modal has no keypad');
 assert.ok(read('src/styles/pin-lock.css').includes('.gp-pin-slot {') && read('src/styles/pin-lock.css').includes('border: 0;'), 'borderless slots');
 assert.ok(modalJs.includes('is-shake') && modalJs.includes('"paste"'), 'shake + paste');
@@ -106,7 +106,7 @@ const packs = read('src/lib/mobile-pack-ui.js');
 assert.ok(packs.includes("'পেমেন্ট যাচাইয়ের পর প্যাক চালু হবে।'"));
 assert.ok(!packs.includes('অ্যাডমিন পেমেন্ট যাচাই করে প্যাক চালু করবেন'));
 assert.ok(!/data-open-terms[^\n]*অ্যাডমিন অনুমোদন/.test(wallet));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v10'));
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v11'));
 
 // GB-39: synchronous modal open + focus, bottom-sheet
 { const txm = read('src/lib/tx-pin-modal.js');

@@ -32,6 +32,7 @@ const t = (bn: string, english: string) => (en ? english : bn);
         en={en}
         autoSubmit={true}
         minimal={true}
+        keypad={true}
         inlineFingerprintId="pin-lock-biometric-btn"
         inlineFingerprintLabel={t('ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন','Unlock with Fingerprint')}
       />
@@ -42,6 +43,20 @@ const t = (bn: string, english: string) => (en ? english : bn);
           <PasswordField id="pin-upgrade-confirm" label={t('নতুন পিন আবার লিখুন','Confirm new PIN')} name="confirmPin" autocomplete="new-password" pin={true} en={en}/>
         </div>
       )}
+      <div class="pin-lock-keypad" data-lock-keypad role="group" aria-label={t('পিন কীপ্যাড','PIN keypad')}>
+        <button type="button" class="pin-lock-key" data-lock-key="1" tabindex="-1">1</button>
+        <button type="button" class="pin-lock-key" data-lock-key="2" tabindex="-1">2</button>
+        <button type="button" class="pin-lock-key" data-lock-key="3" tabindex="-1">3</button>
+        <button type="button" class="pin-lock-key" data-lock-key="4" tabindex="-1">4</button>
+        <button type="button" class="pin-lock-key" data-lock-key="5" tabindex="-1">5</button>
+        <button type="button" class="pin-lock-key" data-lock-key="6" tabindex="-1">6</button>
+        <button type="button" class="pin-lock-key" data-lock-key="7" tabindex="-1">7</button>
+        <button type="button" class="pin-lock-key" data-lock-key="8" tabindex="-1">8</button>
+        <button type="button" class="pin-lock-key" data-lock-key="9" tabindex="-1">9</button>
+        <span class="pin-lock-key-spacer" aria-hidden="true"></span>
+        <button type="button" class="pin-lock-key" data-lock-key="0" tabindex="-1">0</button>
+        <button type="button" class="pin-lock-key pin-lock-key-fn" data-lock-key="back" tabindex="-1" aria-label={t('একটি ঘর মুছুন','Delete')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7Z"/><path d="M12 9l6 6M18 9l-6 6"/></svg></button>
+      </div>
       <p id="pin-lock-error" class="pin-lock-error" role="status" aria-live="polite"></p>
       <button type="button" id="pin-lock-logout" class="pin-lock-switch-link">{t('অ্যাকাউন্ট পরিবর্তন / লগআউট','Switch account / Sign out')}</button>
     </form>

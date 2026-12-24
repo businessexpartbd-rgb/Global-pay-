@@ -8,6 +8,7 @@ import { detectBiometricSupport, isBioSupported, onBioDetected, withBiometricPro
 import { formatBiometricError, isSilentAutoPromptError } from "./biometric-errors.js";
 import { wirePinViewport, syncPinViewport } from "./pin-viewport.js";
 import { clearWalletTabState } from "./tab-state.js";
+import { wireLockKeypad } from "./lock-keypad.js";
 
 const $ = (id) => document.getElementById(id);
 const en = document.documentElement.lang === "en";
@@ -49,6 +50,7 @@ export function initWalletHomeLock() {
   if (!overlay || !form || !input) return;
 
   wirePinViewport();
+  wireLockKeypad(overlay);
   const body = document.body;
   const html = document.documentElement;
   let signedIn = body.dataset.walletSignedIn === "1";

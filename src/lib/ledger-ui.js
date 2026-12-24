@@ -1,3 +1,4 @@
+import {wireLockKeypad} from "./lock-keypad.js";
 import { saveWalletTabState, loadWalletTabState, clearWalletTabState } from "./tab-state.js";
 import {wireMobilePackUI} from './mobile-pack-ui.js';
 import {wireAutoRechargeUI} from './auto-recharge-ui.js';
@@ -133,7 +134,7 @@ async function runPinLockBiometric({silentOnGestureBlock=false}={}){
   const {options}=await api('wallet-passkey-unlock-options');
   const response=await withBiometricPrompt(()=>startAuthentication({optionsJSON:options}));
   await api('wallet-passkey-unlock',{response});
-  hidePinLock();lastActivityAt=Date.now();await refresh();
+  hidePinLock();lastActivityAt=Date.now();if(state)void refresh();else await refresh();
  }catch(ex){
   if(silentOnGestureBlock&&isSilentAutoPromptError(ex)){
    focusPinLockInput();
@@ -1219,7 +1220,7 @@ $('pin-unlock-form').onsubmit=async e=>{
  try{
   await api('wallet-pin-unlock',payload);
   f.reset();clearPinBoxes(f);hidePinLock();lastActivityAt=Date.now();
-  await refresh();
+  if(state)void refresh();else await refresh();
  }catch(ex){
   err.textContent=ex.code==='wrong_pin'?t('ভুল পিন। আবার চেষ্টা করুন।','Incorrect PIN. Try again.'):ex.status===429?t('অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।','Too many attempts. Try again later.'):t('আনলক করা যায়নি। আবার চেষ্টা করুন।','Could not unlock. Try again.');
   triggerPinShake(f);
@@ -1783,3 +1784,5 @@ if(supForm){
   }
  };
 }
+
+wireLockKeypad();

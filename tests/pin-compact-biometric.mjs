@@ -25,7 +25,7 @@ for (const [name, src] of [['/app/index.astro', appIndex], ['/app/wallet.astro',
 assert.ok(appIndex.includes('wallet-home-lock.js'), '/app/index.astro wires wallet-home-lock.js');
 assert.ok(pinCss.includes('visibility: hidden !important') && pinCss.includes('pointer-events: none !important'), 'CSS hides wallet behind overlay even when JS fails');
 assert.ok(bootJs.includes('gp-force-locked') && bootJs.includes('visibilitychange') && bootJs.includes('pageshow'), 'boot script enforces lock on cold open, background return, and bfcache');
-assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v10';") && swJs.includes("'/wallet-lock-boot.js'"), 'SW bumped to v10 and precaches wallet-lock-boot.js');
+assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v11';") && swJs.includes("'/wallet-lock-boot.js'"), 'SW bumped to v11 and precaches wallet-lock-boot.js');
 
 // 2. Lock lifecycle behavioural tests (cold open, reload, expired stay, internal nav, visibilitychange, bfcache)
 {
@@ -117,7 +117,7 @@ const pinViewport = read('src/lib/pin-viewport.js');
 assert.ok(pinBoxes.includes('gp-pin-inline-row') && pinBoxes.includes('inlineFingerprintId'), 'compact 6-dash row places fingerprint icon on the RIGHT side of the same horizontal row');
 assert.ok(overlayAstro.includes('inlineFingerprintId="pin-lock-biometric-btn"'), 'unlock overlay uses right-side fingerprint icon');
 assert.ok(txModalAstro.includes('inlineFingerprintId="tx-pin-modal-biometric"'), 'tx modal uses right-side fingerprint icon');
-assert.ok(pinBoxes.includes('type="tel"') && pinBoxes.includes('inputmode="numeric"') && pinBoxes.includes('pattern="[0-9]*"'), 'pure mobile numeric dialpad attributes');
+assert.ok(pinBoxes.includes('type="tel"') && (pinBoxes.includes('inputmode={keypad ? "none" : "numeric"}') || pinBoxes.includes('inputmode={keypad ? "none" : "numeric"}')) && pinBoxes.includes('pattern="[0-9]*"'), 'pure mobile numeric dialpad attributes');
 assert.ok(pinCss.includes('-webkit-text-security: disc'), 'masked numeric tel input');
 assert.ok(pinCss.includes('top: 50%;') && pinCss.includes('transform: translate(-50%, -50%) scale(1)'), 'filled dot vertically centered on slot midline');
 assert.ok(pinViewport.includes('window.visualViewport') && pinCss.includes('var(--gp-vv-height') && pinCss.includes('html.gp-kb-open'), 'keyboard-aware visualViewport top-shifted layout');
@@ -143,5 +143,20 @@ assert.ok(!/gpRequestTxAuth|confirmHomeTx|tx-pin-modal|wallet-passkey/.test(balH
   let x = mkS([['gp_wallet_unlocked_tab', '1']]); assert.equal(await x.lc.onEntry({ navigationType: 'reload' }), false);
   x = mkS([]); assert.equal(await x.lc.onEntry({ navigationType: 'navigate' }), true);
   assert.ok(read('public/wallet-lock-boot.js').includes('reloadStay'), 'boot reload stay');
+}
+// t228u/t230u: built-in lock keypad; tx modal stays native keyboard only
+{ const ov = read('src/components/WalletPinLockOverlay.astro');
+  const kp = read('src/lib/lock-keypad.js');
+  const txm = read('src/components/TxPinModal.astro');
+  assert.ok(ov.includes('data-lock-keypad') && ov.includes('pin-lock-key-spacer'), 'lock overlay has built-in keypad with empty bottom-left spacer');
+  assert.ok(!ov.includes('data-lock-key="clear"') && !ov.includes(">{t('মুছুন','Clear')}<"), 'no persistent Clear button');
+  assert.equal((ov.match(/data-lock-key="/g) || []).length, 11, '10 digits + backspace');
+  assert.ok(ov.includes('data-lock-key="back"') && ov.includes('keypad={true}'), 'backspace + keypad input mode');
+  assert.ok(read('src/components/WalletPinBoxes.astro').includes('inputmode={keypad ? "none" : "numeric"}'), 'lock input suppresses OS keyboard');
+  assert.ok(!txm.includes('data-lock-keypad') && !txm.includes('keypad={true}'), 'tx modal keeps native keyboard, no built-in keypad');
+  assert.ok(kp.includes('"pointerdown"') && kp.includes('keydown') && kp.includes('Backspace'), 'instant pointerdown + physical keyboard');
+  assert.ok(read('src/styles/pin-lock.css').includes('#pin-lock-overlay .gp-pin-dot { transition: none; }'), 'dot fills without transition delay');
+  assert.ok(read('src/lib/ledger-ui.js').includes('wireLockKeypad();') && read('src/lib/wallet-home-lock.js').includes('wireLockKeypad(overlay)'), 'keypad wired on both wallet pages');
+  assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v11"), 'SW v11');
 }
 console.log('pin-compact-biometric: all checks passed');

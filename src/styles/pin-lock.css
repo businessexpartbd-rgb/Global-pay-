@@ -429,3 +429,61 @@ html.gp-kb-open .tx-pin-modal.pin-lock-overlay {
     padding: 22px 20px;
   }
 }
+
+/* Built-in compact 3x4 numeric keypad on #pin-lock-overlay (original Global Pay styling) */
+#pin-lock-overlay .gp-pin-dot { transition: none; }
+#pin-lock-overlay .pin-lock-overlay, #pin-lock-overlay { overflow: hidden; }
+#pin-lock-overlay .pin-lock-card { display: flex; flex-direction: column; align-items: center; }
+#pin-lock-overlay .pin-unlock-form { width: 100%; }
+.pin-lock-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
+  width: 100%;
+  max-width: 288px;
+  margin: 18px auto 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pin-lock-key {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  height: 56px;
+  min-height: 48px;
+  border-radius: 18px;
+  border: 1px solid rgba(226, 19, 110, 0.12);
+  background: #fff5f9;
+  color: #2a1422;
+  font-size: 24px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(180, 20, 90, 0.06);
+}
+.pin-lock-key:active { background: #ffe3ef; transform: scale(0.97); }
+.pin-lock-key:focus-visible { outline: 2px solid #e2136e; outline-offset: 2px; }
+.pin-lock-key-fn { font-size: 13px; font-weight: 700; color: #b50d56; background: #fff; }
+#pin-lock-overlay .pin-lock-error { margin-top: 10px; min-height: 0; }
+#pin-lock-overlay .pin-lock-switch-link { margin-top: 10px; }
+@media (max-height: 700px) {
+  #pin-lock-overlay.pin-lock-overlay { padding-top: 18px; }
+  #pin-lock-overlay .pin-lock-brand { width: 96px; height: 58px; margin-bottom: 10px; }
+  #pin-lock-overlay .gp-pin-minimal-label { margin-bottom: 8px; }
+  .pin-lock-keypad { margin-top: 12px; gap: 8px 12px; }
+  .pin-lock-key { height: 50px; font-size: 22px; }
+}
+@media (max-height: 600px) {
+  #pin-lock-overlay.pin-lock-overlay { padding-top: 10px; }
+  #pin-lock-overlay .pin-lock-brand { width: 80px; height: 48px; margin-bottom: 6px; }
+  .pin-lock-key { height: 44px; }
+}
+.pin-lock-key-spacer { display: block; }
+.pin-lock-key[data-lock-key="back"] { transition: opacity 120ms ease; }
+.pin-lock-key[data-lock-key="back"].is-idle { opacity: 0.38; }

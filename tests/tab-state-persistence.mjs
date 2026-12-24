@@ -133,7 +133,7 @@ assert.ok(ledgerJs.includes('clearWalletTabState()') && homeLockJs.includes('cle
 const appIdx = read('src/pages/app/index.astro');
 const walletAstro = read('src/pages/app/wallet.astro');
 assert.ok(appIdx.includes('/wallet-lock-boot.js') && walletAstro.includes('/wallet-lock-boot.js'), 'GB-36 pre-paint lock gate preserved');
-assert.ok(read('public/app-sw.js').includes("const ASSET_CACHE = 'gp-wallet-assets-v10';"), 'SW bumped to v10');
+assert.ok(read('public/app-sw.js').includes("const ASSET_CACHE = 'gp-wallet-assets-v11';"), 'SW bumped to v11');
 
 
 // ===== GB-39 additions =====

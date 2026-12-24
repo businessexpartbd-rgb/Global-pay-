@@ -231,6 +231,6 @@ for (const [name, src] of [['auto-recharge-ui.js', arUi], ['auto-recharge-admin.
 }
 assert.ok(consoleAstro.includes('data-admin-nav="auto-recharge-admin"') && consoleAstro.includes('id="auto-recharge-admin"'));
 assert.ok(read('src/middleware.js').includes("/api/admin/auto-recharge"));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v10'));
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v11'));
 
 console.log('auto-recharge: all checks passed');

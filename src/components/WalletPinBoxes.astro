@@ -10,6 +10,7 @@ interface Props {
   biometricLabel?: string;
   inlineFingerprintId?: string;
   inlineFingerprintLabel?: string;
+  keypad?: boolean;
 }
 const {
   id,
@@ -22,6 +23,7 @@ const {
   biometricLabel,
   inlineFingerprintId,
   inlineFingerprintLabel,
+  keypad = false,
 } = Astro.props;
 ---
 <div class={`gp-pin-boxes-wrap ${minimal ? "is-minimal" : ""}`.trim()} data-pin-boxes-root data-pin-target={id} data-pin-autosubmit={autoSubmit ? "1" : "0"}>
@@ -47,7 +49,8 @@ const {
         id={id}
         name={name}
         type="tel"
-        inputmode="numeric"
+        inputmode={keypad ? "none" : "numeric"}
+        readonly={keypad ? true : undefined}
         pattern="[0-9]*"
         maxlength="6"
         autocomplete="off"
