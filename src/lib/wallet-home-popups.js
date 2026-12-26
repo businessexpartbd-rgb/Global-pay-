@@ -185,7 +185,7 @@ mfsForm?.addEventListener("submit", async (e) => {
     };
     paintCountdown();
     window.__gpHomeCountdownTimer = setInterval(paintCountdown, 1000);
-  } catch (err) { status.textContent = errorText(err); f.pin.value = ""; if (["payment_used", "conflict", "invalid_trx", "trx_required", "sms_not_found", "amount_mismatch"].includes(err?.code) || err?.status === 409) showTrxInvalid(f.trx, ["invalid_trx", "trx_required", "sms_not_found", "amount_mismatch"].includes(err?.code) ? errorText(err) : duplicateTrxMessage()); }
+  } catch (err) { f.pin.value = ""; const isTrxErr = ["payment_used", "conflict", "invalid_trx", "trx_required", "sms_not_found", "amount_mismatch"].includes(err?.code) || err?.status === 409; if (isTrxErr) { status.textContent = ""; showTrxInvalid(f.trx, ["invalid_trx", "trx_required", "sms_not_found", "amount_mismatch"].includes(err?.code) ? errorText(err) : duplicateTrxMessage()); } else { status.textContent = errorText(err); } }
   finally { resetCaptcha(mfsForm); btn.disabled = false; }
 });
 

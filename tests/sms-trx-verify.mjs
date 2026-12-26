@@ -289,18 +289,13 @@ const dupWallet = await mobilePackCustomer({ b: { action: 'wallet-mobile-pack-su
 assert.equal(dupWallet.status, 409);
 assert.equal(dupWallet.body.code, 'payment_used');
 
-// Strict mode ON rejects unmatched valid TrxID with 422 sms_not_found
+// GB-51: Even with enforce_mode='strict', unmatched valid TrxID submits cleanly as pending (sms_verified: false) instead of falsely blocking real payments
 const togOn = await smsVerifyAdmin({ b: { action: 'ledger-sms-toggle', enforce_mode: 'strict' }, db, sql, now, reply, hash: 'admin-hash' });
 assert.equal(togOn.body.enforce_mode, 'strict');
-const strictMiss = await mobilePackCustomer({ b: { action: 'wallet-mobile-pack-submit', id: co2.body.order.id, trx: 'BK6H9R3V5N' }, db, sql, uid: 'user-2', now, reply, limited });
-assert.equal(strictMiss.status, 422);
-assert.equal(strictMiss.body.code, 'sms_not_found');
-
-// Strict mode OFF accepts unmatched valid TrxID into manual queue (sms_verified: false)
+const smartPending = await mobilePackCustomer({ b: { action: 'wallet-mobile-pack-submit', id: co2.body.order.id, trx: 'BK6H9R3V5N' }, db, sql, uid: 'user-2', now, reply, limited });
+assert.equal(smartPending.status, 200);
+assert.equal(smartPending.body.sms_verified, false);
 await smsVerifyAdmin({ b: { action: 'ledger-sms-toggle', enforce_mode: 'off' }, db, sql, now, reply, hash: 'admin-hash' });
-const offOk = await mobilePackCustomer({ b: { action: 'wallet-mobile-pack-submit', id: co2.body.order.id, trx: 'BK6H9R3V5N' }, db, sql, uid: 'user-2', now, reply, limited });
-assert.equal(offOk.status, 200);
-assert.equal(offOk.body.sms_verified, false);
 
 // Admin test SMS & clear tests
 const tSms = await smsVerifyAdmin({ b: { action: 'ledger-sms-test', provider: 'nagad' }, db, sql, now, reply, hash: 'admin-hash' });

@@ -1,6 +1,7 @@
 import { adminRejectNotices, walletRejectNotices, saveRejectNotice, rejectionOf } from './reject-notices.js';
 import { validateTrx } from './trx-validate.js';
-import { smsVerifyAdmin, checkCrossOrderDuplicate, getSmsSettings, receiverMatchesChannels } from './sms-verify.js';
+import { ensureSmsSchema, smsVerifyAdmin, checkCrossOrderDuplicate, getSmsSettings, receiverMatchesChannels } from './sms-verify.js';
+import { notifyWalletUsers } from './wallet-push.js';
 import { ORDER_COUNTDOWN_MS, RECHARGE_COUNTDOWN_MS } from './order-countdown.js';
 import { homeBannerAdmin, listEnabledHomeBanners } from './home-banners.js';
 import { walletTermsAdmin } from './wallet-terms.js';
@@ -9,7 +10,7 @@ import {billCustomer,billAdmin} from './bill-pay.js';
 import mfsChannelMigration from '../../migrations/0026_multi_mfs_channels.sql?raw';
 import {customerSupport,adminSupport} from './support-tickets.js';
 import {manualCustomer,manualAdmin} from './manual-credit.js';
-import {walletPushCustomer,offerPushAdmin} from './wallet-offers-push.js';
+import {walletPushCustomer,offerPushAdmin,ensureWalletPushSchema} from './wallet-offers-push.js';
 import {customerBank,adminBank} from "./bank-wallet.js";
 import {customerDashboard,ownerBanners,validImage} from "./wallet-dashboard.js";
 import {BANK_CURRENCIES,isValidLogoKey,matchBankLogoKey} from "./bank-logos.js";
@@ -253,9 +254,9 @@ export async function customerLedger(c) {
        return reply(409,{code:'amount_mismatch'});
      }
      depositSmsId=smsRow.id;
-   }else if(smsSettings.enforce_mode==='strict'){
-     return reply(422,{code:'sms_not_found'});
    }
+   // GB-51: Smart Layer 2 SMS matching — never hard-block a valid TrxID when forwarded SMS is absent;
+   // submit cleanly as pending (sms_verified=0) for Admin manual verification.
  }else if(kind==='internal'){
    // Send Money: 0% fee (free), instant verified-balance transfer, zero overdraft.
    fee=0;
@@ -281,7 +282,7 @@ export async function customerLedger(c) {
  const pinErr=await verifyPin();
  if(pinErr)return reply(pinErr.status,{code:pinErr.code});
  const sameOrder=row=>row&&Object.entries({kind,provider,destination,sender,trx,plan,amount,fee,destination_type}).every(([k,v])=>row[k]===v)&&(kind!=='external'||((row.flow||'cashout')===payoutFlow&&(!row.payout_type||row.payout_type===payoutType)));
- const result=row=>reply(200,{id:row.id,status:row.status,countdown_ends_at:row.countdown_ends_at||null,fee:row.fee||0,totalDebit:(row.amount||0)+(row.fee||0),receipt:{id:row.id,kind:row.kind,provider:row.provider,destination:row.destination,amount:row.amount,fee:row.fee||0,status:row.status,created:row.created,countdown_ends_at:row.countdown_ends_at||null,destination_type:row.destination_type,flow:row.flow||(row.kind==='external'?payoutFlow:''),payout_type:row.payout_type||(row.kind==='external'?payoutType:'')}});
+ const result=row=>reply(200,{id:row.id,status:row.status,sms_verified:Boolean(depositSmsId),countdown_ends_at:row.countdown_ends_at||null,fee:row.fee||0,totalDebit:(row.amount||0)+(row.fee||0),receipt:{id:row.id,kind:row.kind,provider:row.provider,destination:row.destination,amount:row.amount,fee:row.fee||0,status:row.status,created:row.created,countdown_ends_at:row.countdown_ends_at||null,destination_type:row.destination_type,flow:row.flow||(row.kind==='external'?payoutFlow:''),payout_type:row.payout_type||(row.kind==='external'?payoutType:'')}});
  const payoutSelect="SELECT s.*, coalesce(m.flow,'') AS flow, coalesce(m.account_type,'') AS payout_type FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta m ON m.order_id=s.id";
  const previous=await sql(payoutSelect+' WHERE s.uid=? AND s.nonce=?',uid,nonce).first();
  if(previous)return sameOrder(previous)?result(previous):reply(409,{code:'conflict'});
@@ -334,8 +335,8 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
  if(['ledger-manual-list','ledger-manual-create','ledger-manual-review','ledger-manual-message','ledger-manual-balance','ledger-manual-users','ledger-user-history'].includes(a))return manualAdmin({b,sql,db,now,reply,hash,limited});
  if(['ledger-bank-rates','ledger-bank-rate-save','ledger-bank-receipts','ledger-bank-review'].includes(a))return adminBank({b,sql,now,reply,hash,limited});
  const auth='EXISTS(SELECT 1 FROM gp_sessions WHERE hash=? AND expires>?)';
- if(['ledger-queue','ledger-list','ledger-channel','ledger-channel-delete','ledger-channel-toggle'].includes(a)){
-  await ensureMfsChannelSchema(db);await ensureOrderCountdownSchema(db);
+ if(['ledger-queue','ledger-list','ledger-history','ledger-channel','ledger-channel-delete','ledger-channel-toggle'].includes(a)){
+  await ensureMfsChannelSchema(db);await ensureOrderCountdownSchema(db);await ensureSmsSchema(db).catch(()=>{});
  }
  if(['ledger-banner-list','ledger-banner-toggle','ledger-banner-reorder'].includes(a))return homeBannerAdmin({b,db,sql,now,reply,hash});
  if(['ledger-banner-save','ledger-banner-delete'].includes(a)&&b.slot===undefined)return homeBannerAdmin({b,db,sql,now,reply,hash});
@@ -395,7 +396,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
    if(cursor!=null&&(!Number.isSafeInteger(cursor.created)||typeof cursor.id!=='string'||cursor.id.length>100))return reply(400);
    const created=cursor?.created??Number.MAX_SAFE_INTEGER,id=cursor?.id??'~';
    const [orders,receipts]=await db.batch([
-    sql(`SELECT s.*,coalesce(pm.flow,'') AS flow,coalesce(pm.account_type,'') AS payout_type,p.name AS user_name,p.phone AS user_phone
+    sql(`SELECT s.*,coalesce(pm.flow,'') AS flow,coalesce(pm.account_type,'') AS payout_type,p.name AS user_name,p.phone AS user_phone,EXISTS(SELECT 1 FROM gp_sms_transactions st WHERE st.used_order_id=s.id AND st.is_test=0) AS sms_verified
       FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid
       WHERE (s.created<? OR (s.created=? AND s.id<?))
       AND (?='' OR s.provider=?) AND (?='' OR s.status=?)
@@ -415,8 +416,8 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
  if(a==='ledger-queue'){
    if(!await sql('SELECT 1 AS ok WHERE '+auth,hash,now).first())return reply(401);
    const [pending,all,channels,banks]=await db.batch([
-     sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.status IN ('pending','processing') AND s.kind IN ('deposit','external','recharge') ORDER BY s.created DESC LIMIT 500"),
-     sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid ORDER BY s.created DESC LIMIT 300"),
+     sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone, EXISTS(SELECT 1 FROM gp_sms_transactions st WHERE st.used_order_id=s.id AND st.is_test=0) AS sms_verified FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.status IN ('pending','processing') AND s.kind IN ('deposit','external','recharge') ORDER BY s.created DESC LIMIT 500"),
+     sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone, EXISTS(SELECT 1 FROM gp_sms_transactions st WHERE st.used_order_id=s.id AND st.is_test=0) AS sms_verified FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid ORDER BY s.created DESC LIMIT 300"),
      sql('SELECT * FROM gp_wallet_channel_entries ORDER BY '+CHANNEL_ORDER_SQL),
      sql('SELECT * FROM gp_wallet_international_banks WHERE deleted=0 ORDER BY country,bank_name')
    ]);
@@ -426,7 +427,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
  if(a==='ledger-list'){
    const before=Number.isSafeInteger(b.before)?b.before:Number.MAX_SAFE_INTEGER;
    const [orders,providers,audit,orderTotals,bankTotals,balTotals]=await db.batch([
-      sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone, (SELECT reference FROM gp_wallet_actions WHERE order_id=s.id ORDER BY seq DESC LIMIT 1) AS review_ref FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.seq<? ORDER BY s.seq DESC LIMIT 50",before),
+      sql("SELECT s.*, coalesce(pm.flow,'') AS flow, coalesce(pm.account_type,'') AS payout_type, p.name AS user_name, p.phone AS user_phone, EXISTS(SELECT 1 FROM gp_sms_transactions st WHERE st.used_order_id=s.id AND st.is_test=0) AS sms_verified, (SELECT reference FROM gp_wallet_actions WHERE order_id=s.id ORDER BY seq DESC LIMIT 1) AS review_ref FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id LEFT JOIN gp_wallet_profiles p ON p.uid=s.uid WHERE s.seq<? ORDER BY s.seq DESC LIMIT 50",before),
       sql('SELECT * FROM gp_wallet_channel_entries ORDER BY '+CHANNEL_ORDER_SQL),
       sql('SELECT * FROM gp_wallet_audit ORDER BY seq DESC LIMIT 50'),
       sql(`SELECT
@@ -503,7 +504,7 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
  const isDirectSettle=b.decision==='settle'&&b.direct===true;
  if(b.decision==='settle'&&!isDirectSettle&&(!givenRef||/^(AUTO-|ORD-)/.test(givenRef)||!amountOK(b.amount)))return reply(400,{code:'verified_provider_reference_required'});
  if(b.amount!==undefined&&!amountOK(b.amount))return reply(400);
- const target=await sql('SELECT id,uid,trx,kind,provider,amount FROM gp_wallet_orders WHERE id=?').bind(b.id).first();
+ const target=await sql("SELECT o.id,o.uid,o.trx,o.kind,o.provider,o.amount,o.destination,coalesce(pm.flow,'') AS flow FROM gp_wallet_orders o LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=o.id WHERE o.id=?").bind(b.id).first();
  if(!target)return reply(404);
  const effAmount=b.amount!==undefined?b.amount:target.amount;
  if(b.amount!==undefined&&b.amount!==target.amount)return reply(409,{code:'amount_mismatch'});
@@ -530,22 +531,34 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
      const ok=!!sRow;
      if(ok){
        const taka=(Number(target.amount||0)/100).toFixed(2);
-       const prov=PROVIDER_LABELS[target.provider]||target.provider;
-       const nMsg='আপনার '+prov+' লেনদেন (৳'+taka+') অ্যাডমিন অনুমোদন ও সম্পন্ন করেছেন।';
+       const dest=target.destination||'';
+       const label=target.kind==='recharge'?'মোবাইল রিচার্জ':target.flow==='send'?'সেন্ড মানি':'ক্যাশ আউট';
+       const nMsg='অভিনন্দন! আপনার ৳'+taka+' '+label+(dest?' (নম্বর: '+dest+')':'')+' সফলভাবে সম্পন্ন হয়েছে।';
        await sql('INSERT INTO gp_wallet_messages(id,uid,message,created) VALUES(?,?,?,?)',crypto.randomUUID(),target.uid,nMsg,now).run().catch(()=>{});
+       const pushJob=(async()=>{await ensureWalletPushSchema(db);await sql("INSERT INTO gp_wallet_notifications(id,uid,section,title,summary,details,category,cta_label,cta_url,created,delivered,read_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,0)",crypto.randomUUID(),target.uid,'general','অভিনন্দন! '+label+' সম্পন্ন',nMsg,nMsg,'অভিনন্দন','','',now).run();if(env)await notifyWalletUsers(env,db,[target.uid],now);})().catch(()=>{});
+       if(typeof waitUntil==='function')waitUntil(pushJob);
      }
      return reply(ok?200:409);
    }
    const r=await sql(`INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created)
      SELECT id,?,?,?,? FROM gp_wallet_orders WHERE id=? AND amount=? AND (?<>'approve' OR trx=?) AND ${auth}
      RETURNING seq`,b.decision,reference,'owner',now,b.id,effAmount,b.decision,reference,hash,now).first();
-   if(r && target.kind==='deposit' && (b.decision==='approve'||b.decision==='reject')){
+   if(r && ((target.kind==='deposit' && (b.decision==='approve'||b.decision==='reject')) || (['external','recharge'].includes(target.kind) && b.decision==='settle'))){
      const taka=(Number(target.amount||0)/100).toFixed(2);
      const prov=PROVIDER_LABELS[target.provider]||target.provider;
-     const nMsg=b.decision==='approve'
-       ?'আপনার '+prov+' অ্যাড মানি (৳'+taka+') অনুমোদিত হয়েছে এবং ওয়ালেটে যুক্ত হয়েছে। (TrxID: '+reference+')'
-       :'আপনার '+prov+' অ্যাড মানি অনুরোধ (৳'+taka+') বাতিল করা হয়েছে। প্রয়োজনে সাপোর্ট টিকিটে যোগাযোগ করুন।';
+     const dest=target.destination||'';
+     const isApproved=b.decision==='approve'||b.decision==='settle';
+     const label=target.kind==='deposit'?'অ্যাড মানি':target.kind==='recharge'?'মোবাইল রিচার্জ':target.flow==='send'?'সেন্ড মানি':'ক্যাশ আউট';
+     const nMsg=target.kind==='deposit'
+       ?(b.decision==='approve'
+         ?'অভিনন্দন! আপনার ৳'+taka+' অ্যাড মানি ('+prov+') অনুমোদিত হয়ে ওয়ালেটে যুক্ত হয়েছে। (TrxID: '+reference+')'
+         :'আপনার '+prov+' অ্যাড মানি অনুরোধ (৳'+taka+') বাতিল করা হয়েছে। প্রয়োজনে সাপোর্ট টিকিটে যোগাযোগ করুন।')
+       :'অভিনন্দন! আপনার ৳'+taka+' '+label+(dest?' (নম্বর: '+dest+')':'')+' সফলভাবে সম্পন্ন হয়েছে।';
      await sql('INSERT INTO gp_wallet_messages(id,uid,message,created) VALUES(?,?,?,?)',crypto.randomUUID(),target.uid,nMsg,now).run().catch(()=>{});
+     if(isApproved){
+       const pushJob=(async()=>{await ensureWalletPushSchema(db);await sql("INSERT INTO gp_wallet_notifications(id,uid,section,title,summary,details,category,cta_label,cta_url,created,delivered,read_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,0)",crypto.randomUUID(),target.uid,'general','অভিনন্দন! '+label+' সম্পন্ন',nMsg,nMsg,'অভিনন্দন','','',now).run();if(env)await notifyWalletUsers(env,db,[target.uid],now);})().catch(()=>{});
+       if(typeof waitUntil==='function')waitUntil(pushJob);
+     }
    }
    return reply(r?200:409);
  }catch(e){return ledgerError(e,reply)}

@@ -58,11 +58,47 @@ function badgeHistory(){
  }
 }
 
+
+// GB-51: Congratulatory confirmation notice board (অভিনন্দন বার্তা) in Wallet
+let congratsList=[],congratsLoadedAt=0;
+async function fetchCongrats(){
+ try{
+  const r=await fetch('/app/control',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({action:'wallet-manual-history'})});
+  if(!r.ok)return congratsList;
+  const d=await r.json();
+  const msgs=Array.isArray(d.messages)?d.messages:[];
+  congratsList=msgs.filter(m=>typeof m.message==='string'&&m.message.includes('অভিনন্দন')).slice(0,5);
+  congratsLoadedAt=Date.now();
+ }catch{}
+ return congratsList;
+}
+function renderCongratsBoard(){
+ const hist=document.getElementById('wallet-history');if(!hist)return;
+ let board=document.getElementById('congrats-notice-board');
+ if(!board){
+  board=document.createElement('section');board.id='congrats-notice-board';board.className='gp-congrats-board';board.hidden=true;
+  board.innerHTML='<div class="gp-congrats-head"><strong></strong><span class="gp-congrats-count"></span></div><div class="gp-congrats-list"></div>';
+  board.querySelector('strong').textContent=t('অভিনন্দন বার্তা','Confirmation Notices');
+  const rej=document.getElementById('reject-notice-board');
+  hist.parentNode.insertBefore(board,rej||hist);
+ }
+ board.hidden=!congratsList.length;
+ board.querySelector('.gp-congrats-count').textContent=String(congratsList.length);
+ const list=board.querySelector('.gp-congrats-list');list.replaceChildren();
+ for(const m of congratsList){
+  const card=document.createElement('article');card.className='gp-congrats-card';
+  const p=document.createElement('p');p.textContent=m.message;
+  const tm=document.createElement('small');tm.textContent=new Date(m.created).toLocaleString(en()?'en-GB':'bn-BD');
+  card.append(p,tm);list.append(card);
+ }
+}
+
 export function wireWalletRejectNotices(){
  const refresh=async()=>{
   if(document.body.dataset.walletSignedIn!=='1'&&!document.body.classList.contains('wallet-signed-in'))return;
   if(Date.now()-loadedAt>4000)await fetchNotices();
-  renderBoard();badgeHistory();
+  if(Date.now()-congratsLoadedAt>6000)await fetchCongrats();
+  renderCongratsBoard();renderBoard();badgeHistory();
  };
  document.addEventListener('click',e=>{if(e.target?.closest?.('[data-view],[data-hist-filter]'))setTimeout(()=>void refresh(),0);},{passive:true});
  const hist=document.getElementById('wallet-history');

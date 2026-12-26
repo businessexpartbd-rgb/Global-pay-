@@ -109,3 +109,9 @@ const t = (bn: string, english: string) => (en ? english : bn);
   </div>
 </dialog>
 <TxPinModal en={en}/>
+
+<style is:global>
+.gp-amount-presets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.gp-amount-presets button{appearance:none;border:1px solid rgba(15,23,42,.18);background:#fff;color:#0f172a;border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;cursor:pointer;line-height:1.2;transition:background .15s,border-color .15s,color .15s}
+.gp-amount-presets button[aria-pressed="true"],.gp-amount-presets button:hover{background:#0f766e;border-color:#0f766e;color:#fff}
+</style>

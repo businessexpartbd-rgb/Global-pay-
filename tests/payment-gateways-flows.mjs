@@ -36,7 +36,7 @@ const ledgerJs = fs.readFileSync('src/lib/ledger.js', 'utf8');
 assert(ledgerJs.includes('ensureOrderCountdownSchema'), 'ledger.js must ensure countdown_ends_at schema');
 assert(ledgerJs.includes('countdown_ends_at'), 'ledger.js must persist & return countdown_ends_at');
 assert(ledgerJs.includes('provider === "nagad" && /^\\d{16}$/.test(value)') || ledgerJs.includes("provider==='nagad'&&/^\\d{16}$/.test(s)") || ledgerJs.includes('16'), 'ledger.js must accept 16-digit Nagad virtual numbers');
-assert(ledgerJs.includes('sms_not_found') && ledgerJs.includes('amount_mismatch'), 'ledger.js must wire Layer 2 SMS matching on deposit');
+assert(ledgerJs.includes('gp_sms_transactions') && ledgerJs.includes('amount_mismatch'), 'ledger.js must wire Layer 2 SMS matching on deposit');
 
 // 5. Admin Console: one-tap Copy button + countdown on both ledger & mobile-pack queues
 const ledgerAdmin = fs.readFileSync('src/lib/ledger-admin.js', 'utf8');
@@ -54,6 +54,6 @@ assert(packAdmin.includes('gp-admin-copy-btn') && packAdmin.includes('data-pack-
 const mig = fs.readFileSync('migrations/0045_order_countdowns.sql', 'utf8');
 assert(mig.includes('countdown_ends_at') && mig.includes('gp_wallet_orders') && mig.includes('gp_mobile_pack_orders'));
 const sw = fs.readFileSync('public/app-sw.js', 'utf8');
-assert(sw.includes('gp-wallet-assets-v22'), 'SW bumped to v18');
+assert(sw.includes('gp-wallet-assets-v23'), 'SW bumped to v18');
 
 console.log('payment-gateways-flows: ALL ASSERTIONS PASSED');

@@ -108,10 +108,8 @@ export async function mobilePackCustomer({b,db,sql,uid,now,reply,limited,env=nul
    }
    smsVerified=1;
    smsTxId=smsRow.id;
-  }else if(settings.enforce_mode==='strict'){
-   const strike=await recordTrxFailure({db,sql,env,uid,pack:existing.pack,now,waitUntil});
-   return reply(422,{code:'sms_not_found',fail_count:strike.fail_count,warned:strike.warned});
   }
+  // GB-51: Smart Layer 2 SMS matching — if no forwarded SMS is found in D1, submit cleanly as pending (sms_verified=0).
   const order=chosen
    ?await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,countdown_ends_at=?,status='pending',sms_verified=?,sms_tx_id=?,provider=?,destination=?,account_type=? WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted,countdown_ends_at,provider,destination,account_type,sms_verified",trx,now,now+ORDER_COUNTDOWN_MS,smsVerified,smsTxId,chosen.provider,chosen.destination,chosen.account_type,b.id,uid).first()
    :await sql("UPDATE gp_mobile_pack_orders SET trx=?,submitted=?,countdown_ends_at=?,status='pending',sms_verified=?,sms_tx_id=? WHERE id=? AND uid=? AND status='checkout' RETURNING id,status,submitted,countdown_ends_at,provider,destination,account_type,sms_verified",trx,now,now+ORDER_COUNTDOWN_MS,smsVerified,smsTxId,b.id,uid).first();
@@ -194,10 +192,11 @@ export async function mobilePackAdmin({b,db,sql,now,reply,hash,adminId,env,waitU
    const id=crypto.randomUUID();
    await sql('INSERT INTO gp_wallet_notifications(id,uid,section,title,summary,details,category,cta_label,cta_url,created,delivered,read_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,0)',
     id,row.uid,'mobile',
-    done?'ইন্টারনেট প্যাক চালু হয়েছে':'ইন্টারনেট প্যাক অর্ডার বাতিল',
+    done?'অভিনন্দন! ইন্টারনেট প্যাক চালু হয়েছে':'ইন্টারনেট প্যাক অর্ডার বাতিল',
     name+' · '+row.phone,
-    (done?'আপনার ':'আপনার ')+name+' প্যাক ('+row.phone+') '+(done?'চালু করা হয়েছে।':'অর্ডারটি বাতিল করা হয়েছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।')+' রেফারেন্স: '+reference,
+    done?'অভিনন্দন! আপনার ৳'+(Number(row.amount||0)/100).toFixed(2)+' ইন্টারনেট প্যাক ('+name+' · নম্বর: '+row.phone+') সফলভাবে চালু হয়েছে। রেফারেন্স: '+reference:'আপনার '+name+' প্যাক ('+row.phone+') অর্ডারটি বাতিল করা হয়েছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন। রেফারেন্স: '+reference,
     'মোবাইল প্যাক','','',now).run();
+   if(done){const congrats='অভিনন্দন! আপনার ৳'+(Number(row.amount||0)/100).toFixed(2)+' ইন্টারনেট প্যাক ('+name+' · নম্বর: '+row.phone+') সফলভাবে চালু হয়েছে।';await sql('INSERT INTO gp_wallet_messages(id,uid,message,created) VALUES(?,?,?,?)',crypto.randomUUID(),row.uid,congrats,now).run().catch(()=>{});}
    if(env)await notifyWalletUsers(env,db,[row.uid],now);
   })().catch(()=>console.error('Mobile pack customer notification unavailable'));
   if(typeof waitUntil==='function')waitUntil(job);else await job;

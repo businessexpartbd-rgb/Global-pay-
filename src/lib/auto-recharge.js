@@ -399,9 +399,11 @@ export async function handleAdminAutoRecharge({ request, cookies, env, op, id = 
         crypto.randomUUID(), reqRow.user_id, "mobile",
         "অটো রিচার্জ অনুমোদিত",
         (OP_LABELS[reqRow.operator] || reqRow.operator) + " · " + reqRow.phone + " · ৳" + bdt,
-        "আপনার ৳" + bdt + " অটো রিচার্জ (" + reqRow.phone + ") অনুমোদিত হয়েছে এবং নির্বাচিত ব্যালেন্স থেকে সমন্বয় করা হয়েছে।",
+        "অভিনন্দন! আপনার ৳" + bdt + " অটো রিচার্জ (নম্বর: " + reqRow.phone + ") সফলভাবে সম্পন্ন হয়েছে।",
         "অটো রিচার্জ", "", "", now,
       ).run();
+      const congrats = "অভিনন্দন! আপনার ৳" + bdt + " অটো রিচার্জ (নম্বর: " + reqRow.phone + ") সফলভাবে সম্পন্ন হয়েছে।";
+      await sql("INSERT INTO gp_wallet_messages(id,uid,message,created) VALUES(?,?,?,?)", crypto.randomUUID(), reqRow.user_id, congrats, now).run().catch(() => {});
       await notifyWalletUsers(env, db, [reqRow.user_id], now);
     })().catch(() => {});
     if (typeof waitUntil === "function") waitUntil(notifyJob); else await notifyJob;

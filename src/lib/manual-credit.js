@@ -48,12 +48,10 @@ export async function manualAdmin({b,sql,db,now,reply,hash,limited}){
  if(a==='ledger-manual-users'){
   // Support codes are separate from login credentials and referral links.
   await sql("CREATE TABLE IF NOT EXISTS gp_wallet_support_codes (uid TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE CHECK(length(code)=8), created INTEGER NOT NULL)").run();
-  const query=clean(b.query).toLowerCase(),after=clean(b.after).toLowerCase();
-  if(!/^[a-f0-9-]{0,36}$/.test(query)|| (after&&!/^[a-f0-9-]{36}$/.test(after)))return reply(400);
-  const rows=(await sql(`SELECT u.id AS uid,u.created,coalesce(d.display_name,p.name,'') AS name,CASE WHEN p.phone IS NULL THEN '' ELSE '••••'||substr(p.phone,-4) END AS phone,CASE WHEN e.email IS NULL THEN '' ELSE substr(e.email,1,1)||'•••'||substr(e.email,instr(e.email,'@')) END AS email,coalesce(r.code,'') AS referral,coalesce(sc.code,'') AS support_code FROM gp_wallet_users u LEFT JOIN gp_wallet_profiles p ON p.uid=u.id LEFT JOIN gp_wallet_display d ON d.uid=u.id LEFT JOIN gp_wallet_recovery_emails e ON e.uid=u.id LEFT JOIN gp_wallet_referrals r ON r.uid=u.id LEFT JOIN gp_wallet_support_codes sc ON sc.uid=u.id WHERE u.id>? AND (u.id LIKE ? OR sc.code=?) ORDER BY u.id ASC LIMIT 51`,after,query+'%',query).all()).results||[];
+  const query=clean(b.query).toLowerCase(),after=clean(b.after).toLowerCase(),rich=b.rich===true;
+  if(query.length>64||/[%_\x00-\x1f]/.test(query)||(after&&!/^[a-f0-9-]{36}$/.test(after)))return reply(400);
+  const rows=(await sql(`SELECT u.id AS uid,u.created,coalesce(d.display_name,p.name,'') AS name,CASE WHEN ?=1 THEN coalesce(p.phone,'') WHEN p.phone IS NULL THEN '' ELSE '••••'||substr(p.phone,-4) END AS phone,CASE WHEN e.email IS NULL THEN '' ELSE substr(e.email,1,1)||'•••'||substr(e.email,instr(e.email,'@')) END AS email,coalesce(r.code,'') AS referral,coalesce(sc.code,'') AS support_code FROM gp_wallet_users u LEFT JOIN gp_wallet_profiles p ON p.uid=u.id LEFT JOIN gp_wallet_display d ON d.uid=u.id LEFT JOIN gp_wallet_recovery_emails e ON e.uid=u.id LEFT JOIN gp_wallet_referrals r ON r.uid=u.id LEFT JOIN gp_wallet_support_codes sc ON sc.uid=u.id WHERE u.id>? AND (?='' OR u.id LIKE ? OR sc.code=? OR instr(lower(coalesce(d.display_name,p.name,'')||' '||coalesce(p.phone,'')),?)>0) ORDER BY u.id ASC LIMIT 51`,rich?1:0,after,query,query+'%',query,query).all()).results||[];
   const users=rows.slice(0,50);
-  // Assign a stable numeric code only to real wallet records, never by
-  // truncating a UUID or a referral code. Unique DB constraints handle races.
   for(let attempt=0;attempt<8&&users.some(u=>!u.support_code);attempt++){
    const missing=users.filter(u=>!u.support_code);
    await db.batch(missing.map(u=>{
@@ -63,6 +61,33 @@ export async function manualAdmin({b,sql,db,now,reply,hash,limited}){
    const assigned=await sql("SELECT uid,code FROM gp_wallet_support_codes WHERE uid IN ("+missing.map(()=>"?").join(",")+")",...missing.map(u=>u.uid)).all();
    const map=new Map((assigned.results||[]).map(r=>[r.uid,r.code]));
    for(const u of missing)u.support_code=map.get(u.uid)||"";
+  }
+  if(rich&&users.length){
+   const ph=users.map(()=>'?').join(',');
+   const uids=users.map(u=>u.uid);
+   const [balRes,pendRes,ordersRes,manRes,manCredRes]=await Promise.all([
+    sql(`SELECT substr(account,6) AS uid, balance FROM gp_wallet_balances WHERE account IN (${uids.map(()=>'?').join(',')})`,...uids.map(id=>'user:'+id)).all().catch(()=>({results:[]})),
+    sql(`SELECT uid, count(*) AS n FROM gp_wallet_order_state WHERE uid IN (${ph}) AND status IN ('pending','processing') GROUP BY uid`,...uids).all().catch(()=>({results:[]})),
+    sql(`SELECT s.id,s.uid,s.kind,s.provider,s.destination,s.sender,s.trx,s.amount,s.fee,s.status,s.created,coalesce(pm.flow,'') AS flow,coalesce(pm.account_type,'') AS payout_type FROM gp_wallet_order_state s LEFT JOIN gp_wallet_payout_meta pm ON pm.order_id=s.id WHERE s.uid IN (${ph}) ORDER BY CASE WHEN s.status IN ('pending','processing') THEN 0 ELSE 1 END, s.created DESC LIMIT 250`,...uids).all().catch(()=>({results:[]})),
+    sql(`SELECT uid,coalesce(sum(CASE WHEN credit='user:'||uid THEN amount ELSE -amount END),0) AS manual_bal FROM gp_manual_postings WHERE uid IN (${ph}) GROUP BY uid`,...uids).all().catch(()=>({results:[]})),
+    sql(`SELECT uid,coalesce(sum(amount),0) AS vc FROM gp_manual_credits WHERE uid IN (${ph}) AND status='approved' GROUP BY uid`,...uids).all().catch(()=>({results:[]})),
+   ]);
+   const balMap=new Map((balRes.results||[]).map(r=>[r.uid,Number(r.balance||0)]));
+   const pendMap=new Map((pendRes.results||[]).map(r=>[r.uid,Number(r.n||0)]));
+   const byUid=new Map();
+   for(const o of (ordersRes.results||[])){
+    const arr=byUid.get(o.uid)||[];
+    if(arr.length<8){arr.push(o);byUid.set(o.uid,arr);}
+   }
+   const manMap=new Map((manRes.results||[]).map(r=>[r.uid,Number(r.manual_bal||0)]));
+   const vcMap=new Map((manCredRes.results||[]).map(r=>[r.uid,Number(r.vc||0)]));
+   for(const u of users){
+    u.real_balance=balMap.get(u.uid)||0;
+    u.virtual_credit=manMap.has(u.uid)?manMap.get(u.uid):(vcMap.get(u.uid)||0);
+    u.total_balance=u.real_balance+u.virtual_credit;
+    u.pending_count=pendMap.get(u.uid)||0;
+    u.recent_orders=byUid.get(u.uid)||[];
+   }
   }
   return reply(200,{users,next:rows.length>50?users.at(-1).uid:null});
  }

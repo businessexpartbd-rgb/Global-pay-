@@ -521,6 +521,24 @@ export function createLedgerAdmin({api,t,isActive}){
  const arbWhen=ms=>new Date(Number(ms)).toLocaleString(en?'en-GB':'bn-BD',{timeZone:'Asia/Dhaka'});
  const kindName={deposit:t('অ্যাড মানি (ডিপোজিট)','Add Money (Deposit)'),external:t('ক্যাশ আউট','Cash Out'),recharge:t('মোবাইল রিচার্জ','Mobile Recharge'),internal:t('টাকা পাঠানো','Send Money'),bank_deposit:t('ব্যাংক ডিপোজিট','Bank deposit'),manual_credit:t('অ্যাডমিন ক্রেডিট','Admin credit')};
  function arbRow(label,value){const p=el('p','');p.className='arb-line';p.append(el('span',label),el('b',value||'—'));return p;}
+ function arbCopyBtn(value,btnText){
+  const b=el('button',btnText||t('নম্বর কপি','Copy number'));b.type='button';b.className='gp-copy-btn';
+  b.onclick=async()=>{
+   try{await navigator.clipboard.writeText(String(value));}catch{try{const ta=document.createElement('textarea');ta.value=String(value);document.body.append(ta);ta.select();document.execCommand('copy');ta.remove();}catch{}}
+   const orig=b.textContent;b.textContent=t('কপি হয়েছে ✓','Copied ✓');b.classList.add('is-copied');
+   arbToast(t('কপি হয়েছে: ','Copied: ')+value);
+   setTimeout(()=>{b.textContent=orig;b.classList.remove('is-copied');},1600);
+  };
+  return b;
+ }
+ function arbCopyRow(label,value,btnText){
+  const p=el('p','');p.className='arb-line arb-line-copy';
+  const valWrap=el('span','');valWrap.className='arb-copy-val';
+  valWrap.append(el('b',value||'—'));
+  if(value&&String(value).trim()&&String(value).trim()!=='—'&&String(value).trim()!=='self')valWrap.append(arbCopyBtn(String(value).trim(),btnText));
+  p.append(el('span',label),valWrap);
+  return p;
+ }
  function arbConfirm(card,buttons,text,run){
   const box=el('div','');box.className='arb-confirm';box.append(el('span',text));
   const yes=el('button',t('হ্যাঁ, নিশ্চিত','Yes, confirm'));yes.type='button';yes.className='arb-yes';
@@ -546,10 +564,11 @@ export function createLedgerAdmin({api,t,isActive}){
   if(row.kind==='deposit')amt.textContent='+'+amt.textContent;
   else if(['external','recharge'].includes(row.kind))amt.textContent=(row.status==='refunded'?'+':'−')+amt.textContent;
   head.append(type,amt);card.append(head);
-  card.append(arbRow(t('ব্যবহারকারী','User'),(row.user_name||t('নাম নেই','No name'))+' · '+(row.user_phone||'')));
+  card.append(arbCopyRow(t('ব্যবহারকারী','User'),(row.user_name||t('নাম নেই','No name'))+(row.user_phone?' · '+row.user_phone:''),row.user_phone?t('নম্বর কপি','Copy number'):undefined));
+  if(row.user_phone){const lastBtn=card.lastChild?.querySelector('.gp-copy-btn');if(lastBtn)lastBtn.onclick=async()=>{try{await navigator.clipboard.writeText(String(row.user_phone));}catch{}const o=lastBtn.textContent;lastBtn.textContent=t('কপি হয়েছে ✓','Copied ✓');lastBtn.classList.add('is-copied');arbToast(t('কপি হয়েছে: ','Copied: ')+row.user_phone);setTimeout(()=>{lastBtn.textContent=o;lastBtn.classList.remove('is-copied');},1600);};}
   card.append(arbRow(t('মাধ্যম','Method'),providerNames[row.provider]||row.provider));
-  if(row.kind==='deposit'){card.append(arbRow(t('প্রেরক নম্বর','Sender number'),row.sender));card.append(arbRow(t('প্রাপক নম্বর','Recipient number'),row.destination));card.append(arbRow(t('ট্রানজেকশন আইডি','Transaction ID'),row.trx));if(row.destination_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.destination_type==='personal'?t('পার্সোনাল','Personal'):row.destination_type==='agent'?t('এজেন্ট','Agent'):row.destination_type));}
-  else{card.append(arbRow(row.kind==='internal'?t('প্রাপক অ্যাকাউন্ট','Recipient account'):t('প্রাপক নম্বর','Recipient number'),row.destination));if(row.payout_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.payout_type==='merchant'?t('মার্চেন্ট','Merchant'):row.payout_type==='agent'?t('এজেন্ট','Agent'):t('পার্সোনাল','Personal')));if(row.kind==='external')card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee||0)));else if(row.fee)card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee)));}
+  if(row.kind==='deposit'){card.append(arbCopyRow(t('প্রেরক নম্বর','Sender number'),row.sender,t('নম্বর কপি','Copy number')));card.append(arbCopyRow(t('প্রাপক নম্বর','Recipient number'),row.destination,t('নম্বর কপি','Copy number')));card.append(arbCopyRow(t('ট্রানজেকশন আইডি','Transaction ID'),row.trx,t('TrxID কপি','Copy TrxID')));const smsLine=arbRow(t('SMS যাচাই','SMS match'),'');const sb=smsLine.querySelector('b');sb.textContent=row.sms_verified?t('SMS অটো-ভেরিফায়েড ✓','SMS Auto-Verified ✓'):t('SMS পাওয়া যায়নি · ম্যানুয়াল যাচাই','No SMS · Manual review');sb.className='gp-sms-badge '+(row.sms_verified?'is-ok':'is-manual');card.append(smsLine);if(row.destination_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.destination_type==='personal'?t('পার্সোনাল','Personal'):row.destination_type==='agent'?t('এজেন্ট','Agent'):row.destination_type));}
+  else{card.append(arbCopyRow(row.kind==='internal'?t('প্রাপক অ্যাকাউন্ট','Recipient account'):t('প্রাপক নম্বর','Recipient number'),row.destination,row.kind==='internal'?t('আইডি কপি','Copy ID'):t('নম্বর কপি','Copy number')));if(row.payout_type)card.append(arbRow(t('অ্যাকাউন্টের ধরন','Account type'),row.payout_type==='merchant'?t('মার্চেন্ট','Merchant'):row.payout_type==='agent'?t('এজেন্ট','Agent'):t('পার্সোনাল','Personal')));if(row.kind==='external')card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee||0)));else if(row.fee)card.append(arbRow(t('চার্জ','Fee'),arbTaka(row.fee)));}
   {const line=arbRow(t('স্ট্যাটাস','Status'),'');const badge=line.querySelector('b');badge.textContent=arbStatusLabel(row);badge.className='arb-badge '+row.status;card.append(line);}
   card.append(arbRow(t('রেকর্ড আইডি','Record ID'),row.id),arbRow(t('সময়','Time'),arbWhen(row.created)));
   if(actionable&&row.kind==='deposit'&&row.status==='pending')arbActions(card,[
@@ -557,7 +576,7 @@ export function createLedgerAdmin({api,t,isActive}){
    [t('বাতিল করুন','Reject'),'arb-decline',t('এই ডিপোজিট অনুরোধ বাতিল করবেন?','Decline this deposit request?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'reject',amount:row.amount,confirmed:true}),t('অনুরোধ বাতিল হয়েছে।','Request declined.'))]
   ]);
   if(actionable&&['external','recharge'].includes(row.kind)&&['pending','processing'].includes(row.status))arbActions(card,[
-   [t('অনুমোদন করুন','Approve'),'arb-approve gp-btn-approve',arbTaka(row.amount)+' '+t('অনুমোদন ও সম্পন্ন করবেন?','will be approved and completed. Continue?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'settle',direct:true,amount:row.amount,confirmed:true}),arbTaka(row.amount)+' '+t('সফলভাবে অনুমোদিত হয়েছে।','approved and completed.'))],
+   [t('অনুমোদন / টাকা পাঠানো হয়েছে','Approve / Sent'),'arb-approve gp-btn-approve',arbTaka(row.amount)+' '+t('অনুমোদন ও সম্পন্ন করবেন?','will be approved and completed. Continue?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'settle',direct:true,amount:row.amount,confirmed:true}),arbTaka(row.amount)+' '+t('সফলভাবে অনুমোদিত হয়েছে।','approved and completed.'))],
    [t('বাতিল / ফেরত','Decline / Refund'),'arb-decline gp-btn-reject',arbTaka(row.amount)+' '+t('ফেরত দিয়ে অনুরোধ বাতিল করবেন?','will be refunded and the request declined. Continue?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'refund',amount:row.amount,confirmed:true}),t('ফেরত দেওয়া হয়েছে।','Refunded.'))]
   ]);
   return card;

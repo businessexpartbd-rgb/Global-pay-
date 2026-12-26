@@ -11,7 +11,10 @@ export function normalizePhone(v) {
   return digits.length >= 10 && digits.length <= 15 ? digits : '';
 }
 
-export function parseAmountPaisa(raw) {
+export function bnToEnDigits(str) {
+  return String(str || '').replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+}
+function parseAmountPaisa(raw) {
   if (typeof raw === 'number') {
     if (!Number.isFinite(raw) || raw <= 0) return 0;
     return Math.round(raw * 100);
@@ -49,7 +52,7 @@ function isOutgoingOrNonPayment(text) {
 }
 
 function parseRawSms(provider, senderId, text, receiver = '', isTest = 0) {
-  const body = String(text || '').trim();
+  const body = bnToEnDigits(String(text || '').trim());
   if (!body) return { ok: false, ignored: true, reason: 'empty_message' };
   if (isOutgoingOrNonPayment(body)) return { ok: false, ignored: true, reason: 'not_incoming_payment' };
 
@@ -79,10 +82,10 @@ function parseRawSms(provider, senderId, text, receiver = '', isTest = 0) {
     balance = balM ? parseAmountPaisa(balM[1]) : 0;
     smsTime = timeM ? timeM[1].trim() : '';
   } else if (p === 'nagad') {
-    const incoming = /\b(?:money received|cash\s*in(?:\s+received|\s+successful)?|payment received|received\s+(?:amount|tk\.?))/i.test(body);
+    const incoming = /\b(?:money received|cash\s*in(?:\s+received|\s+successful)?|payment received|received\s+(?:amount|tk\.?|bdt))|টাকা\s*পে(?:য়ে|য়ে)ছেন|ক্যাশ\s*ইন/i.test(body);
     if (!incoming) return { ok: false, ignored: true, reason: 'not_incoming_payment' };
-    const amtM = body.match(/(?:Amount[:\s]+Tk\.?|Tk\.?)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
-    const trxM = body.match(/\b(?:TxnID|TrxID|Txn\s*Id)[:\s]+([A-Z0-9]{6,20})\b/i);
+    const amtM = body.match(/(?:Amount[:\s]+(?:Tk\.?|BDT|৳)?|Tk\.?|BDT|৳)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
+    const trxM = body.match(/(?:\b(?:TxnID|TrxID|Txn\s*Id|Trx\s*Id)|ট্রানজ্যাকশন\s*আইডি)[:\s]+([A-Z0-9]{6,20})\b/i);
     const fromM = body.match(/\b(?:Sender|From)[:\s]+(\+?880?1[3-9][0-9]{8}|01[3-9][0-9]{8})\b/i);
     const balM = body.match(/\bBalance[:\s]+Tk\.?\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
     const timeM = body.match(/(\d{1,2}\/\d{1,2}\/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?)/);

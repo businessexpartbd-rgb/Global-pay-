@@ -17,7 +17,7 @@ for(const k of ['ledger-bank-review','ledger-bill-review','ledger-mobile-pack-re
 assert.ok(read('src/lib/ledger.js').includes("a==='wallet-reject-notices'"));
 assert.ok(read('src/lib/reject-notice-admin.js').includes('রিজেক্ট কারণ নোটিশ বোর্ড'));
 assert.ok(read('src/lib/reject-notice-wallet.js').includes('রিজেক্ট নোটিশ বোর্ড'));
-assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v22"));
+assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v23"));
 
 // Functional: save + read rejection notices in sqlite
 const {DatabaseSync}=await import('node:sqlite');
