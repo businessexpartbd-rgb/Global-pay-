@@ -1,6 +1,10 @@
 import { wireShortcutEditor } from "./shortcut-editor.js";
 import {wireProfileDrawer} from "./wallet-profile-drawer.js";
 import {walletNotices} from "./wallet-notices.js";
+// GB-49: prefetch /app/wallet/ on pointerdown/idle for instant section navigation.
+const __gpPrefetched=new Set();
+function __gpPrefetch(href){if(!href||__gpPrefetched.has(href))return;__gpPrefetched.add(href);try{const l=document.createElement("link");l.rel="prefetch";l.as="document";l.href=href;document.head.append(l);}catch{}}
+document.addEventListener("pointerdown",(ev)=>{const a=ev.target?.closest?.("a[href^='/app/wallet']");if(a)__gpPrefetch(a.getAttribute("href"));},{passive:true});
 // Capture ?ref=<CODE> from the app root URL and persist across navigation to signup.
 try {
   const incomingRef = new URLSearchParams(location.search).get("ref")?.trim().toUpperCase();

@@ -197,7 +197,7 @@ export async function walletAuth(c){
    if(emailGiven&&!email)return reply(400,{code:'invalid_email'});
    if(!phone||!name||!validPin(pin)||pin!==confirm||b.accepted!==true)return reply(400,{code:'invalid_details'});
    if(user)return reply(409,{code:'already_signed_in'});
-   if(await limited('easy-signup-phone:'+phone,5,900000)||await limited('easy-signup-all',500,900000))return reply(429);
+   // GB-49: no IP, device, or global rate limit on signup so multiple distinct accounts can be created from the same device/network.
    if(await sql('SELECT uid FROM gp_wallet_profiles WHERE phone=?',phone).first())return reply(409,{code:'account_exists'});
    if(email&&await sql('SELECT uid FROM gp_wallet_recovery_emails WHERE email=?',email).first())return reply(409,{code:'email_exists'});
    const referral=typeof b.referral==='string'?b.referral.trim().toUpperCase():'';
@@ -291,7 +291,7 @@ export async function walletAuth(c){
  if(a==='wallet-phone-login'){
    const phone=normalize(b.phone);
    if(!phone)return reply(400);
-   if(await limited('wallet-auth-phone:'+phone,10,900000)||await limited('wallet-auth-all',400,900000))return reply(429);
+   if(await limited('wallet-auth-phone:'+phone,25,900000))return reply(429);
    if(typeof b.password!=='string'||!b.password)return reply(400);
    const row=await sql('SELECT uid FROM gp_wallet_profiles WHERE phone=?',phone).first();
    const check=await checkCredential(c,row?.uid,b.password);

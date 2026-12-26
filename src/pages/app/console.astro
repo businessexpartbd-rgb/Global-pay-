@@ -924,8 +924,20 @@ body :is(input,textarea,[data-selectable],[data-selectable] *){-webkit-user-sele
 .admin-summary-strip .sum-card strong{color:#42152e;font-size:16px}
 #top-unread{background:#c20e5e;color:#fff;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700}
 #panel .arb-actions{display:flex;gap:8px}
-#panel .arb-actions button.arb-approve{flex:1;background:#0f9d58!important;color:#fff!important;font-weight:800;min-height:46px;margin:0}
-#panel .arb-actions button.arb-decline{flex:1;background:#d93025!important;color:#fff!important;font-weight:800;min-height:46px;margin:0}
+#panel .gp-action-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#panel .gp-action-row button{flex:1 1 130px;margin:0}
+#panel button.gp-btn-approve,#panel .arb-actions button.arb-approve{flex:1;background:#16a34a!important;color:#fff!important;border:0!important;border-radius:12px;font-weight:800;min-height:44px;padding:10px 14px;cursor:pointer;transition:background .15s}
+#panel button.gp-btn-approve:hover,#panel .arb-actions button.arb-approve:hover{background:#15803d!important}
+#panel button.gp-btn-reject,#panel .arb-actions button.arb-decline{flex:1;background:#dc2626!important;color:#fff!important;border:0!important;border-radius:12px;font-weight:800;min-height:44px;padding:10px 14px;cursor:pointer;transition:background .15s}
+#panel button.gp-btn-reject:hover,#panel .arb-actions button.arb-decline:hover{background:#b91c1c!important}
+#panel button.gp-admin-copy-btn{background:#f3f4f6!important;color:#1f2937!important;border:1px solid #d1d5db!important;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;min-height:32px;margin:4px 0}
+#panel #admin-review-board{border-top:4px solid #16a34a}
+#panel #auto-recharge-admin{border-top:4px solid #f59e0b}
+#panel #mobile-pack-admin{border-top:4px solid #0284c7}
+#panel #manual-credit-admin{border-top:4px solid #7c3aed}
+#panel #ledger-admin{border-top:4px solid #c20e5e}
+#panel #bill-pay-admin{border-top:4px solid #0d9488}
+#panel #admin-support-section{border-top:4px solid #2563eb}
 #panel .arb-tabs button[aria-selected="true"]{background:#c20e5e!important;color:#fff!important}
 .arb-badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 .arb-badge.completed{background:#e3f6ea;color:#0f7a3d}.arb-badge.pending,.arb-badge.processing{background:#fff3d6;color:#8a5a00}.arb-badge.rejected,.arb-badge.refunded{background:#fde5e3;color:#b3261e}

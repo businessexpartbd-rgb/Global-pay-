@@ -1,5 +1,6 @@
 // Shared 5-minute server-backed countdown helper for Add Money, Send Money, Cash Out, and Offer/Pack orders.
 export const ORDER_COUNTDOWN_MS = 5 * 60 * 1000;
+export const RECHARGE_COUNTDOWN_MS = 20 * 1000;
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
 
 export function toBnDigits(s) {
@@ -11,7 +12,8 @@ export function countdownEndsAt(row) {
   const explicit = Number(row.countdown_ends_at || 0);
   if (Number.isFinite(explicit) && explicit > 0) return explicit;
   const base = Number(row.submitted || row.created || 0);
-  return Number.isFinite(base) && base > 0 ? base + ORDER_COUNTDOWN_MS : 0;
+  const dur = row.kind === 'recharge' ? RECHARGE_COUNTDOWN_MS : ORDER_COUNTDOWN_MS;
+  return Number.isFinite(base) && base > 0 ? base + dur : 0;
 }
 
 export function countdownRemainingMs(row, now = Date.now()) {

@@ -70,23 +70,25 @@ function captchaStatus(st,token,message){
  st.token=token;st.status.textContent=message;st.submit.disabled=busy||!token;
 }
 function resetCaptcha(st){
+ st.consumed=false;
  captchaStatus(st,'',t('যাচাই প্রস্তুত হচ্ছে…','Preparing verification…'));
  if(st.api&&st.widget!==undefined){try{st.api.reset(st.widget)}catch{}}
 }
 function mountCaptcha(form){
  const st=captchaStates.get(form);
  if(!st||st.mounted)return;
+ if(form.hidden||form.closest('[hidden]'))return;
  if(!sitekey){captchaStatus(st,'',t('মানব যাচাই এখনও চালু হয়নি।','Human verification is not configured.'));return}
- st.mounted=true;
+ st.mounted=true;st.consumed=false;
  captchaStatus(st,'',t('যাচাই প্রস্তুত হচ্ছে…','Preparing verification…'));
  loadCaptcha().then(api=>{
    st.api=api;
    st.widget=api.render(st.box.querySelector('.captcha-widget'),{
-     sitekey,action:st.box.dataset.captchaAction,size:(st.box.querySelector('.captcha-widget')?.clientWidth||st.box.clientWidth)<300?'compact':'flexible',theme:'light',appearance:'always',execution:'render','refresh-expired':'auto',language:en?'en':'auto','response-field':false,
-     callback:token=>captchaStatus(st,token,t('মানব যাচাই সম্পন্ন।','Human verification complete.')),
-     'expired-callback':()=>resetCaptcha(st),
+     sitekey,action:st.box.dataset.captchaAction,size:(st.box.querySelector('.captcha-widget')?.clientWidth||st.box.clientWidth)<300?'compact':'flexible',theme:'light',appearance:'always',execution:'render','refresh-expired':'manual',language:en?'en':'auto','response-field':false,
+     callback:token=>{st.consumed=false;captchaStatus(st,token,t('মানব যাচাই সম্পন্ন।','Human verification complete.'));},
+     'expired-callback':()=>{if(!st.token)return;captchaStatus(st,'',t('যাচাইয়ের মেয়াদ শেষ — আবার ক্লিক করুন।','Verification expired — please verify again.'));},
      'error-callback':()=>captchaStatus(st,'',t('যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।','Verification failed. Try again.')),
-     'timeout-callback':()=>resetCaptcha(st)
+     'timeout-callback':()=>{if(!st.token)return;captchaStatus(st,'',t('যাচাই সময় শেষ — আবার চেষ্টা করুন।','Verification timed out — please try again.'));}
    });
  }).catch(()=>{st.mounted=false;captchaStatus(st,'',t('যাচাই লোড হয়নি। পেজটি আবার খুলুন।','Verification could not load. Reload the page.'))});
 }
@@ -213,13 +215,31 @@ function checkPinLockOnReturn(){
    showPinLock({pinIsSixDigit:state.pinIsSixDigit!==false,profile:{name:custom?.display_name||identity?.name||'',phoneMasked:identity?.phone||'',avatar:custom?.avatar||null}});
  }
 }
+const READ_CACHE_ACTIONS=new Set(['wallet-state','wallet-profile','wallet-mobile-packs','wallet-notice-status']);
+const apiInFlight=new Map();
+const apiCache=new Map();
+const API_CACHE_TTL_MS=3500;
+function clearApiCache(){apiCache.clear();}
 async function api(action,body={}){
- const r=await fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({...body,action}),cache:'no-store'});
- const data=await r.json();
- if(r.status===423&&data.code==='pin_locked'){showPinLock(data);throw {status:423,code:'pin_locked'}}
- if(!r.ok)throw {status:r.status,code:data.code};
- if(state&&!pinLocked&&!['wallet-pin-lock','wallet-notice-status','wallet-mobile-packs','wallet-push-key','wallet-push-subscribe','wallet-push-pending','wallet-push-delivered'].includes(action))resetPinIdleTimer();
- return data;
+ const isRead=READ_CACHE_ACTIONS.has(action)&&Object.keys(body).length===0;
+ if(isRead){
+  const hit=apiCache.get(action);
+  if(hit&&Date.now()-hit.ts<API_CACHE_TTL_MS)return hit.data;
+  if(apiInFlight.has(action))return apiInFlight.get(action);
+ }else{
+  clearApiCache();
+ }
+ const run=(async()=>{
+  const r=await fetch('/app/control',{method:'POST',headers:{'Content-Type':'application/json','X-GP':'1'},body:JSON.stringify({...body,action}),cache:'no-store'});
+  const data=await r.json();
+  if(r.status===423&&data.code==='pin_locked'){showPinLock(data);throw {status:423,code:'pin_locked'}}
+  if(!r.ok)throw {status:r.status,code:data.code};
+  if(state&&!pinLocked&&!['wallet-pin-lock','wallet-notice-status','wallet-mobile-packs','wallet-push-key','wallet-push-subscribe','wallet-push-pending','wallet-push-delivered'].includes(action))resetPinIdleTimer();
+  if(isRead)apiCache.set(action,{ts:Date.now(),data});
+  return data;
+ })();
+ if(isRead){apiInFlight.set(action,run);run.finally(()=>apiInFlight.delete(action));}
+ return run;
 }
 function fail(e){if(e?.code==='pin_locked')return;msg(e.code==='pin_required'||e.code==='invalid_pin'?t('সঠিক ৬ সংখ্যার শুধু নাম্বার পিন দিন।','Enter a valid 6-digit numeric PIN.'):e.code==='wrong_pin'||e.code==='wrong_password'?t('পিন সঠিক নয়। আবার চেষ্টা করুন।','Incorrect PIN. Try again.'):e.code==='pin_setup_required'?t('প্রোফাইল থেকে প্রথমে ৬ সংখ্যার পিন সেট করুন।','Set a 6-digit PIN from your Profile first.'):e.code==='not_enabled'?t('ওয়ালেট এখনো চালু হয়নি।','Wallet is not enabled yet.'):e.code==='insufficient_balance'?t('পর্যাপ্ত ব্যালেন্স নেই।','Insufficient balance.'):e.status===409?t('অনুরোধটি দ্বন্দ্বপূর্ণ। হিসাব যাচাই করুন।','Request conflict. Check your history.'):e.status===429?t('কিছুক্ষণ পর আবার চেষ্টা করুন।','Try again later.'):e.status===401?t('লগইন প্রয়োজন বা তথ্য ভুল।','Sign in required or incorrect credentials.'):t('কাজটি হয়নি। সংযোগ ও তথ্য যাচাই করুন।','Unable to continue. Check details and connection.'))}
 function hide(){document.body.dataset.walletSignedIn='0';clearTabUnlocked();hidePinLock();clearTimeout(pinLockTimer);document.body.classList.add('wallet-signed-out');document.body.classList.remove('wallet-service-open');clearDashboard();state=null;linking=false;$('auth').hidden=false;$('wallet-panel').hidden=true;$('order').hidden=true;$('wallet-history').replaceChildren();$('wallet-id').value='';nonce=signature=undefined;warmAuthCaptchas();mountVisibleCaptchas()}
@@ -310,9 +330,10 @@ $('sign-up-tab').onclick=()=>{linking=false;authTab(true)};
 async function submitForm(e,handler){
  e.preventDefault();if(busy)return;const form=e.currentTarget,captcha=captchaStates.get(form);
  if(captcha&&!captcha.token){msg(t('মানব যাচাই সম্পন্ন করুন।','Complete human verification.'));return}
- busy=true;
+ busy=true;let needReset=false;
  for(const b of form.querySelectorAll('button'))b.disabled=true;
- try{const body=Object.fromEntries(new FormData(form));if(captcha)body.turnstileToken=captcha.token;await handler(body,form)}catch(e){
+ try{const body=Object.fromEntries(new FormData(form));if(captcha)body.turnstileToken=captcha.token;const res=await handler(body,form);if(res!=='client_invalid')needReset=true;}catch(e){
+  needReset=true;
   if(e.code==='captcha_required'||e.code==='captcha_invalid')msg(t('মানব যাচাই আবার সম্পন্ন করুন।','Complete human verification again.'));
   else if(e.code==='captcha_unavailable')msg(t('মানব যাচাই এখন চালু নেই। পরে চেষ্টা করুন।','Human verification is unavailable. Try again later.'));
   else if(e.code==='sms_unavailable')msg(t('SMS যাচাই এখনো কনফিগার করা হয়নি বা SMS পাঠানো যায়নি।','SMS verification is unavailable or not configured.'));
@@ -323,7 +344,7 @@ async function submitForm(e,handler){
   else if(e.code==='invalid_details'||e.code==='invalid_pin')msg(t('তথ্যগুলো সঠিকভাবে পূরণ করুন। পিন ঠিক ৬ সংখ্যার শুধু নাম্বার হতে হবে।','Check your details. PIN must be exactly 6 numeric digits.'));
   else if(e.code==='account_exists')msg(t('নম্বরটি ইতোমধ্যে নিবন্ধিত। সাইন ইন করুন।','Number already registered. Sign in.'));
   else fail(e);
- }finally{busy=false;for(const b of form.querySelectorAll('button'))b.disabled=false;if(captcha)resetCaptcha(captcha)}
+ }finally{busy=false;for(const b of form.querySelectorAll('button'))b.disabled=false;if(captcha&&needReset)resetCaptcha(captcha);else if(captcha)captcha.submit.disabled=!captcha.token;}
 }
 $('login').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-phone-login',body);form.reset();msg('');await refresh()});
 $('legacy-form').onsubmit=e=>submitForm(e,async(body,form)=>{await api('wallet-login',body);form.reset();msg('');await refresh()});
@@ -357,7 +378,8 @@ if(savedRef.code){
  $('signup-referral').value=savedRef.code;
 }
 $('enrollment').onsubmit=e=>submitForm(e,async(body,form)=>{
- const pinVal=normalizePinInput(body.password),confirmVal=normalizePinInput(body.confirm);if(!/^[0-9]{6}$/.test(pinVal)){msg(t('পিন ঠিক ৬ সংখ্যার শুধু নাম্বার হতে হবে।','PIN must be exactly 6 numeric digits.'));return}if(pinVal!==confirmVal){msg(t('দুটি পিন মিলছে না।','PINs do not match.'));return}body.password=pinVal;body.confirm=confirmVal;
+ if(body.accepted!=='on'){msg(t('অ্যাকাউন্ট খুলতে "আমি সম্মত আছি" বক্সে টিক দিন।','Please tick "I agree" to create an account.'));return 'client_invalid'}
+ const pinVal=normalizePinInput(body.password),confirmVal=normalizePinInput(body.confirm);if(!/^[0-9]{6}$/.test(pinVal)){msg(t('পিন ঠিক ৬ সংখ্যার শুধু নাম্বার হতে হবে।','PIN must be exactly 6 numeric digits.'));return 'client_invalid'}if(pinVal!==confirmVal){msg(t('দুটি পিন মিলছে না।','PINs do not match.'));return 'client_invalid'}body.password=pinVal;body.confirm=confirmVal;
  const refCode=(body.referral||readStoredReferral().code||'').trim().toUpperCase();
  await api('wallet-easy-signup',{name:body.name,phone:body.phone,email:body.email,referral:refCode,password:body.password,confirm:body.confirm,accepted:body.accepted==='on',turnstileToken:body.turnstileToken});
  clearStoredReferral();
@@ -685,7 +707,9 @@ function renderPaymentContacts(){
 $('payment-query').oninput=renderPaymentContacts;
 $('payment-back').onclick=()=>location.assign(unifiedHomeUrl());
 $('payment-qr-button').onclick=()=>$('open-qr').click();
-for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>{if(btn.dataset.view==='home'){location.assign(unifiedHomeUrl());return}switchView(btn.dataset.view);if(btn.dataset.view==='offers')void openWalletNotice()};
+const prefetchedRoutes=new Set();
+function prefetchRoute(url){if(!url||prefetchedRoutes.has(url))return;prefetchedRoutes.add(url);const l=document.createElement('link');l.rel='prefetch';l.as='document';l.href=url;document.head.append(l);}
+for(const btn of document.querySelectorAll('[data-view]')){if(btn.dataset.view==='home')btn.addEventListener('pointerdown',()=>prefetchRoute(unifiedHomeUrl()),{once:true,passive:true});btn.onclick=()=>{if(btn.dataset.view==='home'){location.assign(unifiedHomeUrl());return}switchView(btn.dataset.view);if(btn.dataset.view==='offers')void openWalletNotice()};}
 function closeProfileOverlays(){
  for(const id of ['wallet-profile-drawer','wallet-settings-dialog']){const d=$(id);if(d?.open)d.close()}
 }

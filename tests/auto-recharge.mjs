@@ -180,30 +180,20 @@ res = await handleWalletAutoRecharge({ request: mkReq(W_ORIGIN, 'POST', '/api/wa
 assert.equal(res.status, 200);
 assert.equal((await res.json()).idempotent, true);
 
-// GB-41: right after submit the request is waiting (5-minute countdown); admin cannot decide yet
+// GB-49: right after submit the request is waiting (20-second countdown), user cannot self-cancel, and transitions to পেন্ডিং at 00:00
 {
   const row = raw.prepare('SELECT status, submitted_at, countdown_ends_at FROM gp_auto_recharge_requests WHERE id=?').get(prep2.id);
   assert.equal(row.status, 'pending_approval');
-  assert.ok(row.countdown_ends_at - row.submitted_at === 300000, 'countdown deadline = submit + 5 minutes');
-  const early = await handleAdminAutoRecharge({ request: mkReq(A_ORIGIN, 'POST', '/api/admin/auto-recharge/' + prep2.id + '/approve', { source_bucket: 'main_balance' }), cookies: aCookies(adminSid), env: { DB: db }, op: 'approve', id: prep2.id });
-  assert.equal(early.status, 409);
-  assert.equal((await early.json()).error, 'still_waiting');
+  assert.ok(row.countdown_ends_at - row.submitted_at === 20000, 'countdown deadline = submit + 20 seconds');
   const wl = await (await handleWalletAutoRecharge({ request: mkReq(W_ORIGIN, 'GET', '/api/wallet/auto-recharge'), cookies: wCookies(walletSid), env: { DB: db }, op: 'balances' })).json();
-  assert.equal(wl.requests.find((r) => r.id === prep2.id)?.phase, 'waiting', 'user sees অপেক্ষমাণ during countdown');
-  // Cancel during waiting window (no intent token needed after reload) deducts 0
-  res = await handleWalletAutoRecharge({ request: mkReq(W_ORIGIN, 'POST', '/api/wallet/auto-recharge/prepare', { operator: 'gp', phone: '01712345678', amount: '100', pin: '123456' }), cookies: wCookies(walletSid), env: { DB: db }, op: 'prepare' });
-  const prepC = await res.json();
-  await handleWalletAutoRecharge({ request: mkReq(W_ORIGIN, 'POST', '/api/wallet/auto-recharge/submit', { id: prepC.id, intent_token: prepC.intent_token, idempotency_key: 'idem_wait_c' }), cookies: wCookies(walletSid), env: { DB: db }, op: 'submit' });
-  res = await handleWalletAutoRecharge({ request: mkReq(W_ORIGIN, 'POST', '/api/wallet/auto-recharge/cancel', { id: prepC.id }), cookies: wCookies(walletSid), env: { DB: db }, op: 'cancel' });
-  assert.equal(res.status, 200, 'cancel while waiting');
-  assert.equal(raw.prepare('SELECT status FROM gp_auto_recharge_requests WHERE id=?').get(prepC.id).status, 'cancelled');
-  assert.deepEqual(await getSeparatedBalances(db, uid), b0, 'waiting cancel deducts 0');
-  // Fast-forward: countdown elapsed -> pending, admin can validate
+  assert.equal(wl.requests.find((r) => r.id === prep2.id)?.phase, 'waiting', 'user sees অপেক্ষমাণ during 20s countdown');
+  // GB-49: user cannot cancel once submitted (stays pending_approval for Admin Approval)
+  res = await handleWalletAutoRecharge({ request: mkReq(W_ORIGIN, 'POST', '/api/wallet/auto-recharge/cancel', { id: prep2.id }), cookies: wCookies(walletSid), env: { DB: db }, op: 'cancel' });
+  assert.equal(res.status, 409, 'user cannot cancel submitted request');
+  // Fast-forward: 20s countdown elapsed -> pending
   raw.prepare("UPDATE gp_auto_recharge_requests SET countdown_ends_at=? WHERE status='pending_approval'").run(Date.now() - 1000);
   const wl2 = await (await handleWalletAutoRecharge({ request: mkReq(W_ORIGIN, 'GET', '/api/wallet/auto-recharge'), cookies: wCookies(walletSid), env: { DB: db }, op: 'balances' })).json();
   assert.equal(wl2.requests.find((r) => r.id === prep2.id)?.phase, 'pending_approval', 'becomes পেন্ডিং at 00:00');
-  res = await handleWalletAutoRecharge({ request: mkReq(W_ORIGIN, 'POST', '/api/wallet/auto-recharge/cancel', { id: prep2.id }), cookies: wCookies(walletSid), env: { DB: db }, op: 'cancel' });
-  assert.equal(res.status, 409, 'cancel closed after countdown');
 }
 // Balance limit: main 0 but virtual credit covers amount (৳100) and up to ৳10,000 is accepted
 {
@@ -258,14 +248,14 @@ assert.ok(walletAstro.includes('id="auto-recharge-open"'));
 assert.ok(walletAstro.includes('class="service-line-icon gp-ar-icon"'), 'new generic Global Pay icon present');
 assert.ok(walletAstro.includes('scrollbar-width:none;-ms-overflow-style:none') && walletAstro.includes('::-webkit-scrollbar{display:none}'), 'stray scrollbar hidden');
 assert.ok(walletAstro.includes('grid-template-columns:repeat(3,minmax(0,1fr))'), '3 cards fit cleanly in 360px');
-assert.ok(walletAstro.includes('id="auto-recharge-dialog"') && walletAstro.includes('id="ar-countdown-num"') && walletAstro.includes('id="ar-countdown-cancel"'));
-assert.ok(arUi.includes('window.gpRequestTxAuth') && arUi.includes('COUNTDOWN_SEC = 300'));
+assert.ok(walletAstro.includes('id="auto-recharge-dialog"') && walletAstro.includes('id="ar-countdown-num"') && !walletAstro.includes('id="ar-countdown-cancel"'));
+assert.ok(arUi.includes('window.gpRequestTxAuth') && arUi.includes('COUNTDOWN_SEC = 20'));
 for (const [name, src] of [['auto-recharge-ui.js', arUi], ['auto-recharge-admin.js', arAdmin]]) {
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(src), name + ' must not use innerHTML');
 }
 assert.ok(consoleAstro.includes('data-admin-nav="auto-recharge-admin"') && consoleAstro.includes('id="auto-recharge-admin"'));
 assert.ok(read('src/middleware.js').includes("/api/admin/auto-recharge"));
-assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v20'));
+assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v21'));
 
 // GB-41 UI: PIN sheet stacks above Auto Recharge <dialog>, 5-minute copy, sticky unclipped header, Airtel logo
 {
@@ -275,6 +265,6 @@ assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v20'));
   assert.ok(walletAstro.includes('.ar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0'), 'sticky header');
   assert.ok(arUi.includes('/submit') && arUi.includes('countdown_ends_at'), 'submit right after verification; countdown from server deadline');
   assert.ok(read('migrations/0044_auto_recharge_countdown.sql').includes('countdown_ends_at'));
-  assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v20'), 'SW v13');
+  assert.ok(read('public/app-sw.js').includes('gp-wallet-assets-v21'), 'SW v13');
 }
 console.log('auto-recharge: all checks passed');

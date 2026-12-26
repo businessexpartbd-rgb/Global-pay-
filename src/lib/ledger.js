@@ -1,6 +1,6 @@
 import { validateTrx } from './trx-validate.js';
 import { smsVerifyAdmin, checkCrossOrderDuplicate, getSmsSettings, receiverMatchesChannels } from './sms-verify.js';
-import { ORDER_COUNTDOWN_MS } from './order-countdown.js';
+import { ORDER_COUNTDOWN_MS, RECHARGE_COUNTDOWN_MS } from './order-countdown.js';
 import { homeBannerAdmin, listEnabledHomeBanners } from './home-banners.js';
 import { walletTermsAdmin } from './wallet-terms.js';
 import {mobilePackCustomer,mobilePackAdmin} from './mobile-packs.js';
@@ -79,7 +79,7 @@ export async function customerLedger(c) {
  if(a!=='wallet-login' && (a.startsWith('wallet-otp-') || a.startsWith('wallet-passkey-') || ['wallet-signup','wallet-phone-login','wallet-easy-signup','wallet-recover-start','wallet-recover-reset','wallet-pin-unlock','wallet-pin-lock'].includes(a)))return walletAuth({...c,user,token});
  if(a==='wallet-login'){
    if(!uuid(b.id)||typeof b.password!=='string'||!b.password)return reply(400);
-   if(await limited('wallet-auth-id:'+b.id,10,900000)||await limited('wallet-auth-all',400,900000))return reply(429);
+   if(await limited('wallet-auth-id:'+b.id,25,900000))return reply(429);
    const check=await checkCredential(c,b.id,b.password);
    if(!check.ok)return reply(401);
    const key=random(),id=check.row.id;
@@ -286,7 +286,7 @@ export async function customerLedger(c) {
  if(kind==='deposit'&&await checkCrossOrderDuplicate({sql,trx}))return reply(409,{code:'payment_used'});
  const id=crypto.randomUUID();
  try {
-   const countdownEndsAt=['deposit','external','recharge'].includes(kind)?now+ORDER_COUNTDOWN_MS:null;
+   const countdownEndsAt=kind==='recharge'?now+RECHARGE_COUNTDOWN_MS:['deposit','external'].includes(kind)?now+ORDER_COUNTDOWN_MS:null;
    const inserted=await sql(`INSERT INTO gp_wallet_orders(id,uid,nonce,created,kind,provider,destination,sender,trx,plan,amount,fee,destination_type,countdown_ends_at)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gp_wallet_sessions WHERE hash=? AND uid=? AND expires>?)
     ON CONFLICT(uid,nonce) DO NOTHING RETURNING id`,id,uid,nonce,now,kind,provider,destination,sender,trx,plan,amount,fee,destination_type,countdownEndsAt,token,uid,now).first();
@@ -491,21 +491,45 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
  // 1-tap review: reference/amount may be omitted; the stored order values are used (works for older auto-ref DEP... orders too).
  const givenRef=typeof b.reference==='string'?b.reference.trim().toUpperCase():'';
  if(givenRef&&!ref(givenRef))return reply(400);
- if(b.decision==='settle'&&(!givenRef||/^(AUTO-|ORD-)/.test(givenRef)||!amountOK(b.amount)))return reply(400,{code:'verified_provider_reference_required'});
+ const isDirectSettle=b.decision==='settle'&&b.direct===true;
+ if(b.decision==='settle'&&!isDirectSettle&&(!givenRef||/^(AUTO-|ORD-)/.test(givenRef)||!amountOK(b.amount)))return reply(400,{code:'verified_provider_reference_required'});
  if(b.amount!==undefined&&!amountOK(b.amount))return reply(400);
  const target=await sql('SELECT id,uid,trx,kind,provider,amount FROM gp_wallet_orders WHERE id=?').bind(b.id).first();
  if(!target)return reply(404);
+ const effAmount=b.amount!==undefined?b.amount:target.amount;
  if(b.amount!==undefined&&b.amount!==target.amount)return reply(409,{code:'amount_mismatch'});
  let reference=givenRef;
- if(b.decision==='approve'||!reference){
+ if(isDirectSettle&&!reference){
+   reference='ADMIN-'+target.id.replace(/-/g,'').slice(0,10).toUpperCase();
+ }else if(b.decision==='approve'||!reference){
    // Approve always records the order's own Transaction ID, so the admin never retypes it.
    const own=String(target.trx||'').trim().toUpperCase();
    reference=ref(own)?own:'ORD-'+target.id.replace(/-/g,'').slice(0,12).toUpperCase();
  }
  try{
+   if(isDirectSettle&&['external','recharge'].includes(target.kind)){
+     const existingAct=await sql("SELECT action FROM gp_wallet_actions WHERE order_id=? ORDER BY seq DESC LIMIT 1",b.id).first();
+     if(!existingAct){
+       const claimRef='CLAIM-'+target.id.replace(/-/g,'').slice(0,10).toUpperCase();
+       await sql(`INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created)
+         SELECT id,'claim',?,?,? FROM gp_wallet_orders WHERE id=? AND amount=? AND ${auth}
+         RETURNING seq`,claimRef,'owner',now,b.id,effAmount,hash,now).first();
+     }
+     const sRow=await sql(`INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created)
+       SELECT id,'settle',?,?,? FROM gp_wallet_orders WHERE id=? AND amount=? AND ${auth}
+       RETURNING seq`,reference,'owner',now+1,b.id,effAmount,hash,now).first();
+     const ok=!!sRow;
+     if(ok){
+       const taka=(Number(target.amount||0)/100).toFixed(2);
+       const prov=PROVIDER_LABELS[target.provider]||target.provider;
+       const nMsg='আপনার '+prov+' লেনদেন (৳'+taka+') অ্যাডমিন অনুমোদন ও সম্পন্ন করেছেন।';
+       await sql('INSERT INTO gp_wallet_messages(id,uid,message,created) VALUES(?,?,?,?)',crypto.randomUUID(),target.uid,nMsg,now).run().catch(()=>{});
+     }
+     return reply(ok?200:409);
+   }
    const r=await sql(`INSERT INTO gp_wallet_actions(order_id,action,reference,actor,created)
      SELECT id,?,?,?,? FROM gp_wallet_orders WHERE id=? AND amount=? AND (?<>'approve' OR trx=?) AND ${auth}
-     RETURNING seq`,b.decision,reference,'owner',now,b.id,b.amount,b.decision,reference,hash,now).first();
+     RETURNING seq`,b.decision,reference,'owner',now,b.id,effAmount,b.decision,reference,hash,now).first();
    if(r && target.kind==='deposit' && (b.decision==='approve'||b.decision==='reject')){
      const taka=(Number(target.amount||0)/100).toFixed(2);
      const prov=PROVIDER_LABELS[target.provider]||target.provider;

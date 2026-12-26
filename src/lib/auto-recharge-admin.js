@@ -118,9 +118,15 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
         card.append(timer);
       }
 
-      if (r.status === "pending_approval" && phaseOf(r) === "waiting") {
-        card.append(el("p", t("ইউজারের ৫ মিনিটের কাউন্টডাউন শেষ হলে (পেন্ডিং) যাচাই করা যাবে।", "Validation opens once the user's 5-minute countdown ends (Pending)."), "sms-admin-hint"));
-      } else if (r.status === "pending_approval") {
+      if (r.phone) {
+        const cpBtn = el("button", t("নম্বর কপি", "Copy number"), "gp-admin-copy-btn");
+        cpBtn.type = "button";
+        cpBtn.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(r.phone); cpBtn.textContent = t("কপি হয়েছে", "Copied"); setTimeout(() => { cpBtn.textContent = t("নম্বর কপি", "Copy number"); }, 1500); } catch {}
+        });
+        card.append(cpBtn);
+      }
+      if (r.status === "pending_approval") {
         const controls = el("div", null, "ar-admin-controls");
         const srcLabel = el("label", t("ব্যালেন্স সোর্স নির্বাচন", "Select balance bucket"));
         const srcSel = document.createElement("select");
@@ -143,10 +149,10 @@ export function wireAutoRechargeAdmin({ t, isActive }) {
         noteInput.type = "text"; noteInput.maxLength = 300;
         noteInput.placeholder = t("নোট / কারণ (ঐচ্ছিক)", "Admin note / reason (optional)");
 
-        const btnRow = el("div", null, "sms-copy-row");
-        const approveBtn = el("button", t("অনুমোদন", "Approve"));
+        const btnRow = el("div", null, "sms-copy-row gp-action-row");
+        const approveBtn = el("button", t("অনুমোদন", "Approve"), "gp-btn-approve ar-adm-approve");
         approveBtn.type = "button";
-        const rejectBtn = el("button", t("প্রত্যাখ্যান", "Reject"));
+        const rejectBtn = el("button", t("বাতিল", "Reject"), "gp-btn-reject ar-adm-reject");
         rejectBtn.type = "button";
 
         approveBtn.addEventListener("click", async () => {

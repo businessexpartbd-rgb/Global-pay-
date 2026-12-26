@@ -768,6 +768,7 @@ async function loadRequests(cursor) {
           ["rejected", t("বাতিল করুন", "Reject")],
         ]) {
           const btn = node("button", label);
+          btn.className = status === "rejected" ? "gp-btn-reject" : "gp-btn-approve";
           btn.onclick = async () => {
             if (!confirm(label + "?\n#" + row.seq + " · " + summary(row, t)))
               return;
@@ -1169,7 +1170,7 @@ async function refreshManual(){
    if(entry.uid!==uid)continue;
    const card=node("article");card.append(node("strong","৳"+taka(entry.amount)+" · "+entry.status),node("p",entry.note));
    if(entry.status==="pending")for(const decision of ["approved","rejected"]){
-    const btn=node("button",decision==="approved"?t("যাচাই করে অনুমোদন","Approve after verification"):t("বাতিল করুন","Reject"));btn.type="button";
+    const btn=node("button",decision==="approved"?t("যাচাই করে অনুমোদন","Approve after verification"):t("বাতিল করুন","Reject"));btn.type="button";btn.className=decision==="approved"?"gp-btn-approve":"gp-btn-reject";
     btn.onclick=async()=>{if(!manualIsCurrent(r,uid)||!confirm(t("এই সিদ্ধান্ত নিশ্চিত? ৳","Confirm this decision? BDT ")+taka(entry.amount)))return;
      btn.disabled=true;try{await api("ledger-manual-review",{id:entry.id,decision});if(manualIsCurrent(r,uid))await lookupManualCustomer(false)}
      catch{if(manualIsCurrent(r,uid))manualStatus.textContent=t("আপডেট হয়নি।","Update failed.")}finally{btn.disabled=false}};

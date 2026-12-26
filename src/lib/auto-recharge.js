@@ -13,7 +13,7 @@ import { ensureWalletPushSchema } from "./wallet-offers-push.js";
 export const AUTO_RECHARGE_OPERATORS = ["gp", "robi", "airtel", "banglalink", "teletalk"];
 export const AUTO_RECHARGE_LIMITS = { minPaisa: 1000, maxPaisa: 1000000, intentTtlMs: 90000 };
 // 5-minute user countdown (05:00 -> 00:00): waiting (অপেক্ষমাণ) until countdown_ends_at, then pending (পেন্ডিং).
-export const AUTO_RECHARGE_COUNTDOWN_MS = 5 * 60 * 1000;
+export const AUTO_RECHARGE_COUNTDOWN_MS = 20 * 1000;
 let countdownColumnReady = null;
 async function ensureCountdownColumn(db) {
   if (!countdownColumnReady) {
@@ -268,9 +268,9 @@ export async function handleWalletAutoRecharge({ request, cookies, env, op }) {
     // wallet session + same-origin + X-GP already prove ownership. If supplied it must match.
     if (intentToken && !equal(await digest(intentToken), row.intent_hash)) return json({ error: "invalid_intent" }, 403);
     if (row.status === "cancelled") return json({ ok: true, status: "cancelled" });
-    const waiting = row.status === "pending_approval" && Number(row.countdown_ends_at || 0) > now;
-    if (row.status !== "prepared" && !waiting) return json({ error: "cancel_window_closed", status: row.status }, 409);
-    const upd = await sql("UPDATE gp_auto_recharge_requests SET status='cancelled', decided_at=? WHERE id=? AND user_id=? AND (status='prepared' OR (status='pending_approval' AND countdown_ends_at>?))", now, id, uid, now).run();
+    // GB-49: once submitted (pending_approval), user cannot self-cancel; request stays for Admin Approval.
+    if (row.status !== "prepared") return json({ error: "cancel_window_closed", status: row.status }, 409);
+    const upd = await sql("UPDATE gp_auto_recharge_requests SET status='cancelled', decided_at=? WHERE id=? AND user_id=? AND status='prepared'", now, id, uid).run();
     if (Number(upd.meta?.changes || 0) !== 1) return json({ error: "cancel_window_closed" }, 409);
     return json({ ok: true, status: "cancelled" });
   }
@@ -348,12 +348,13 @@ export async function handleAdminAutoRecharge({ request, cookies, env, op, id = 
   const reqRow = await sql("SELECT id, user_id, operator, phone, amount_paisa, status, countdown_ends_at FROM gp_auto_recharge_requests WHERE id=?", id).first();
   if (!reqRow) return json({ error: "not_found" }, 404);
   if (reqRow.status !== "pending_approval") return json({ error: "already_decided", status: reqRow.status }, 409);
-  if (Number(reqRow.countdown_ends_at || 0) > now) return json({ error: "still_waiting", countdown_ends_at: reqRow.countdown_ends_at }, 409);
+  // GB-49: Admin can approve/reject pending_approval requests immediately or after the 20s countdown.
 
   const note = typeof body.admin_note === "string" ? body.admin_note.replace(/[\u0000-\u001F]/g, "").trim().slice(0, 300) : "";
 
   if (op === "approve") {
-    const source = typeof body.source_bucket === "string" && body.source_bucket.trim() ? body.source_bucket.trim() : "main_balance";
+    const rawSource = typeof body.source_bucket === "string" && body.source_bucket.trim() ? body.source_bucket.trim() : "main_balance";
+    const source = rawSource === "virtual_credit" ? "manual_credit" : rawSource;
     if (!AUTO_RECHARGE_SOURCES.includes(source)) return json({ error: "invalid_source_bucket" }, 400);
     const approvedAmount = body.approved_amount_paisa !== undefined && body.approved_amount_paisa !== null && body.approved_amount_paisa !== ""
       ? Number(body.approved_amount_paisa)

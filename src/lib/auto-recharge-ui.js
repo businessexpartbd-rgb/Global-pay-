@@ -14,7 +14,7 @@ const OPERATORS = [
   { id: "teletalk", nameBn: "টেলিটক", nameEn: "Teletalk", logo: "/images/operators/teletalk.png" },
 ];
 const OP_MAP = new Map(OPERATORS.map((o) => [o.id, o]));
-const COUNTDOWN_SEC = 300;
+const COUNTDOWN_SEC = 20;
 const WAIT_KEY = "gp_auto_recharge_waiting";
 
 const bnToAscii = (s) => String(s || "").replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));

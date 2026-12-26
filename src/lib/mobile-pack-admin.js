@@ -94,24 +94,20 @@ export function wireMobilePackAdmin({api,t,isActive}){
      make('p',row.provider+' · '+row.destination+' · TrxID: '+row.trx),
      make('span',Number(row.sms_verified)===1?t('✓ SMS ভেরিফায়েড','✓ SMS Verified'):t('ম্যানুয়াল চেক','Manual check'),Number(row.sms_verified)===1?'sms-tag is-used':'sms-tag is-manual'));
     if(row.provider_ref)card.append(make('p',row.provider_ref));
-    if(row.status==='pending'){
-     const claim=make('button',t('যাচাই শুরু করুন','Start review'));claim.type='button';
-     claim.onclick=()=>void mutate(claim,'ledger-mobile-pack-review',{id:row.id,decision:'claim'});
-     card.append(claim);
-    }else if(row.status==='processing'&&row.canReview){
+    if(row.status==='pending'||(row.status==='processing'&&row.canReview)){
      const reference=make('input','');
      reference.maxLength=100;
-     reference.placeholder=t('প্যাক চালু বা ফেরত/বাতিলের রেফারেন্স','Activation or refund/rejection reference');
+     reference.placeholder=t('রেফারেন্স (ঐচ্ছিক)','Reference (optional)');
      reference.setAttribute('aria-label',reference.placeholder);
-     for(const [decision,text] of [['complete',t('প্যাক চালু হয়েছে','Confirm activation')],['reject',t('বাতিল','Reject')]]){
-      const button=make('button',text);button.type='button';
+     const rowBtns=make('div','','gp-action-row');
+     for(const [decision,text,cls] of [['complete',t('অনুমোদন (চালু করুন)','Approve'),'gp-btn-approve'],['reject',t('বাতিল','Cancel'),'gp-btn-reject']]){
+      const button=make('button',text,cls);button.type='button';
       button.onclick=()=>{
-       if(reference.value.trim().length<5){reference.focus();status.textContent=t('রেফারেন্স দিন।','Enter a reference.');return;}
-       if(confirm(text+' · '+row.phone))void mutate(button,'ledger-mobile-pack-review',{id:row.id,decision,reference:reference.value.trim()});
+       if(confirm(text+' · '+row.phone))void mutate(button,'ledger-mobile-pack-review',{id:row.id,decision,direct:true,reference:reference.value.trim()});
       };
-      card.append(button);
+      rowBtns.append(button);
      }
-     card.append(reference);
+     card.append(reference,rowBtns);
     }
     return card;
    }));

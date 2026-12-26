@@ -176,10 +176,14 @@ export async function mobilePackAdmin({b,db,sql,now,reply,hash,adminId,env,waitU
   return result?reply(200,{ok:true}):reply(409);
  }
  if(!validOrder(b.id)||!['claim','complete','reject'].includes(b.decision))return reply(400);
- const reference=typeof b.reference==='string'?b.reference.trim():'';
+ const isDirect=b.direct===true&&(b.decision==='complete'||b.decision==='reject');
+ let reference=typeof b.reference==='string'?b.reference.trim():'';
+ if(isDirect&&!reference)reference=b.decision==='complete'?'ADMIN-APPROVED':'ADMIN-REJECTED';
  if(b.decision!=='claim'&&!/^[A-Za-z0-9 .:_/-]{5,100}$/.test(reference))return reply(400,{code:'provider_reference_required'});
  const [next,previous]=b.decision==='claim'?['processing','pending']:b.decision==='complete'?['completed','processing']:['rejected','processing'];
- const row=await sql('UPDATE gp_mobile_pack_orders SET status=?,provider_ref=?,reviewed_by=? WHERE id=? AND status=? AND (status=? OR reviewed_by=? OR ?=?) AND '+session+' RETURNING id,uid,pack,network,phone,amount',next,reference||null,reviewer,b.id,previous,'pending',reviewer,reviewer,'owner',hash,now).first();
+ const row=isDirect
+   ? await sql("UPDATE gp_mobile_pack_orders SET status=?,provider_ref=?,reviewed_by=? WHERE id=? AND status IN ('pending','processing') AND (status='pending' OR reviewed_by=? OR ?=?) AND "+session+' RETURNING id,uid,pack,network,phone,amount',next,reference||null,reviewer,b.id,reviewer,reviewer,'owner',hash,now).first()
+   : await sql('UPDATE gp_mobile_pack_orders SET status=?,provider_ref=?,reviewed_by=? WHERE id=? AND status=? AND (status=? OR reviewed_by=? OR ?=?) AND '+session+' RETURNING id,uid,pack,network,phone,amount',next,reference||null,reviewer,b.id,previous,'pending',reviewer,reviewer,'owner',hash,now).first();
  if(!row)return reply(409);
  if(b.decision!=='claim'){
   // Notify the customer's wallet Offers/Mobile section; never blocks the review.

@@ -89,8 +89,10 @@ export function createLedgerAdmin({api,t,isActive}){
      }
     }
     const options=row.kind==='deposit'&&row.status==='pending'?['approve','reject']:['external','recharge'].includes(row.kind)&&row.status==='pending'?['claim','refund']:row.status==='processing'?['settle','refund']:[];
+    const btnWrap=el('div','');btnWrap.className='gp-action-row';
     for(const action of options){
       const btn=el('button',actions[action]);btn.type='button';
+      btn.className=(action==='reject'||action==='refund')?'gp-btn-reject':'gp-btn-approve';
       btn.onclick=async()=>{
        if(working||!isActive())return;
        const reference='';
@@ -101,9 +103,10 @@ export function createLedgerAdmin({api,t,isActive}){
        if(poisha!==row.amount){note(t('পরিমাণ মেলেনি।','Amount mismatch.'));return}
        if(!confirm(actions[action]+' · '+row.destination+' · ৳'+amount+(action==='claim'?'\n'+t('শুধু সফল ক্লেইমের পর বাহ্যিক পেমেন্ট দিন। পুনরায় পাঠাবেন না।','Only after a successful claim, initiate payout. Never send twice.'):'')))return;
        working=true;for(const b of card.querySelectorAll('button'))b.disabled=true;
-       try{await api('ledger-action',{id:row.id,decision:action,reference,amount:poisha,confirmed:true});note(t('রেকর্ড সংরক্ষিত।','Record saved.'))}catch(e){note(t('পরিবর্তন হয়নি বা ফল অনিশ্চিত। আবার পাঠাবেন না; তালিকা যাচাই করুন।','Change failed or outcome uncertain. Do not resend; check the queue.'))}finally{working=false;await load(undefined,true)}
-      };card.append(btn);
+       try{await api('ledger-action',{id:row.id,decision:action,direct:action==='settle',reference,amount:poisha,confirmed:true});note(t('রেকর্ড সংরক্ষিত।','Record saved.'))}catch(e){note(t('পরিবর্তন হয়নি বা ফল অনিশ্চিত। আবার পাঠাবেন না; তালিকা যাচাই করুন।','Change failed or outcome uncertain. Do not resend; check the queue.'))}finally{working=false;await load(undefined,true)}
+      };btnWrap.append(btn);
     }
+    if(options.length)card.append(btnWrap);
     $('ledger-orders').append(card);
    }
    if(!data.orders.length)$('ledger-orders').textContent=t('কোনো অনুরোধ নেই।','No orders.');
@@ -481,7 +484,7 @@ export function createLedgerAdmin({api,t,isActive}){
   catch{status.textContent=t('রেট সংরক্ষণ হয়নি। আবার চেষ্টা করুন।','Rate save failed. Please try again.')}
   finally{button.disabled=false}
  };
- async function loadBankReceipts(){try{const d=await api('ledger-bank-receipts');reviewList.replaceChildren();for(const r of d.receipts){const card=el('article','');card.append(el('strong',r.bank_name+' · '+r.currency+' '+showMoney(r.amount_minor)+' → ৳'+showMoney(r.bdt_paisa)),el('p',r.transfer_ref+' · '+r.status+' · '+r.uid));if(r.status==='pending'||r.status==='approved'){const choices=r.status==='pending'?['approve','reject']:['settle'];for(const decision of choices){const button=el('button',decision==='approve'?t('ব্যাংকে টাকা পেয়েছি · অনুমোদন','Received in bank · Approve'):decision==='reject'?t('বাতিল','Reject'):t('মূল মালিকের কাছে হস্তান্তর নিশ্চিত · ব্যালেন্স কাটুন','Confirm owner settlement · Debit wallet'));button.type='button';button.onclick=async()=>{if(!confirm(t('এই সিদ্ধান্ত নিশ্চিত?','Confirm this decision?')))return;button.disabled=true;try{await api('ledger-bank-review',{id:r.id,decision});$('bank-review-status').textContent=t('লেনদেন আপডেট হয়েছে।','Transaction updated.');await loadBankReceipts()}catch{$('bank-review-status').textContent=t('আপডেট হয়নি। পর্যাপ্ত ব্যালেন্স ও রেফারেন্স যাচাই করুন।','Update failed. Check balance and reference.')}finally{button.disabled=false}};card.append(button)}}reviewList.append(card)}}catch{$('bank-review-status').textContent=t('লেনদেন পাওয়া যায়নি।','Transfers unavailable.')}}
+ async function loadBankReceipts(){try{const d=await api('ledger-bank-receipts');reviewList.replaceChildren();for(const r of d.receipts){const card=el('article','');card.append(el('strong',r.bank_name+' · '+r.currency+' '+showMoney(r.amount_minor)+' → ৳'+showMoney(r.bdt_paisa)),el('p',r.transfer_ref+' · '+r.status+' · '+r.uid));if(r.status==='pending'||r.status==='approved'){const choices=r.status==='pending'?['approve','reject']:['settle'];for(const decision of choices){const button=el('button',decision==='approve'?t('ব্যাংকে টাকা পেয়েছি · অনুমোদন','Received in bank · Approve'):decision==='reject'?t('বাতিল','Reject'):t('মূল মালিকের কাছে হস্তান্তর নিশ্চিত · ব্যালেন্স কাটুন','Confirm owner settlement · Debit wallet'));button.type='button';button.className=decision==='reject'?'gp-btn-reject':'gp-btn-approve';button.onclick=async()=>{if(!confirm(t('এই সিদ্ধান্ত নিশ্চিত?','Confirm this decision?')))return;button.disabled=true;try{await api('ledger-bank-review',{id:r.id,decision});$('bank-review-status').textContent=t('লেনদেন আপডেট হয়েছে।','Transaction updated.');await loadBankReceipts()}catch{$('bank-review-status').textContent=t('আপডেট হয়নি। পর্যাপ্ত ব্যালেন্স ও রেফারেন্স যাচাই করুন।','Update failed. Check balance and reference.')}finally{button.disabled=false}};card.append(button)}}reviewList.append(card)}}catch{$('bank-review-status').textContent=t('লেনদেন পাওয়া যায়নি।','Transfers unavailable.')}}
  $('bank-review-refresh').onclick=loadBankReceipts;
  $('international-bank-admin').addEventListener('toggle',()=>{if($('international-bank-admin').open){void loadRates();void loadBankReceipts()}});
  $('ledger-channel-form').hidden=true;
@@ -554,7 +557,8 @@ export function createLedgerAdmin({api,t,isActive}){
    [t('বাতিল করুন','Reject'),'arb-decline',t('এই ডিপোজিট অনুরোধ বাতিল করবেন?','Decline this deposit request?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'reject',amount:row.amount,confirmed:true}),t('অনুরোধ বাতিল হয়েছে।','Request declined.'))]
   ]);
   if(actionable&&['external','recharge'].includes(row.kind)&&['pending','processing'].includes(row.status))arbActions(card,[
-   [t('বাতিল / ফেরত','Decline / Refund'),'arb-decline',arbTaka(row.amount)+' '+t('ফেরত দিয়ে অনুরোধ বাতিল করবেন?','will be refunded and the request declined. Continue?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'refund',amount:row.amount,confirmed:true}),t('ফেরত দেওয়া হয়েছে।','Refunded.'))]
+   [t('অনুমোদন করুন','Approve'),'arb-approve gp-btn-approve',arbTaka(row.amount)+' '+t('অনুমোদন ও সম্পন্ন করবেন?','will be approved and completed. Continue?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'settle',direct:true,amount:row.amount,confirmed:true}),arbTaka(row.amount)+' '+t('সফলভাবে অনুমোদিত হয়েছে।','approved and completed.'))],
+   [t('বাতিল / ফেরত','Decline / Refund'),'arb-decline gp-btn-reject',arbTaka(row.amount)+' '+t('ফেরত দিয়ে অনুরোধ বাতিল করবেন?','will be refunded and the request declined. Continue?'),()=>arbDo(()=>api('ledger-action',{id:row.id,decision:'refund',amount:row.amount,confirmed:true}),t('ফেরত দেওয়া হয়েছে।','Refunded.'))]
   ]);
   return card;
  }
