@@ -63,6 +63,20 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 <div id="wallet-loading" hidden aria-hidden="true"></div>
 <h1 id="wallet-public-title">{t('আমার ওয়ালেট','My wallet')}</h1>
 <p id="wallet-message" role="status" aria-live="polite"></p>
+<section id="gp-install-first" class="gp-install-first" aria-labelledby="gp-install-first-title">
+  <div class="gp-install-first-card">
+    <p class="gp-install-kicker">{t('বিটা অ্যাপ','Beta app')}</p>
+    <h2 id="gp-install-first-title">{t('ইনস্টল করুন','Install')}</h2>
+    <p>{t('আমাদের অ্যাপটি বর্তমানে বিটা (Beta) মোডে আছে। তাই এখন ব্রাউজার থেকে সরাসরি ইনস্টল করে ব্যবহার করতে হচ্ছে। খুব শীঘ্রই Google Play Store-এ লঞ্চ হলে আর এভাবে আলাদা করে ইনস্টল করতে হবে না—সরাসরি প্লে স্টোর থেকেই ডাউনলোড করা যাবে।','Our app is currently in Beta, so it is installed directly from the browser. Once it launches on Google Play Store, you will download it from the Play Store instead.')}</p>
+    <ol>
+      <li>{t('“ইনস্টল করুন” বাটনে ট্যাপ করুন।','Tap Install.')}</li>
+      <li>{t('ব্রাউজারে পপআপ এলে “Install / Add” চাপুন।','When the browser popup appears, tap Install / Add.')}</li>
+      <li>{t('হোম স্ক্রিন থেকে অ্যাপের মতো চালু করুন। iPhone/Safari হলে Share → Add to Home Screen।','Open it from the Home Screen. On iPhone/Safari use Share → Add to Home Screen.')}</li>
+    </ol>
+    <button type="button" id="gp-install-first-btn" class="gp-install-first-btn">{t('ইনস্টল করুন','Install')}</button>
+    <p id="gp-install-first-help" hidden>{t('ইনস্টল পপআপ না এলে ব্রাউজার মেনু (⋮) থেকে Install app বা Add to Home screen চাপুন। iPhone-এ Safari → Share → Add to Home Screen।','If the install popup does not appear, use the browser menu (⋮) → Install app or Add to Home screen. On iPhone: Safari → Share → Add to Home Screen.')}</p>
+  </div>
+</section>
 <section id="auth" class="auth-card" hidden>
 <div class="auth-heading"><BrandLogo width="68" height="44" label="Global Pay"/><h2>{t('স্বাগতম','Welcome to Global Pay')}</h2></div>
 <div class="auth-tabs" role="group" aria-label={t('অ্যাকাউন্ট','Account')}><button id="sign-in-tab" type="button" aria-pressed="true">{t('সাইন ইন','Sign in')}</button><button id="sign-up-tab" type="button" aria-pressed="false">{t('সাইন আপ','Sign up')}</button></div>
@@ -493,6 +507,32 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
 .gp-balance-warning{margin:8px 0;padding:10px 12px;border-radius:12px;background:#fdecec;border:1px solid #f3b4b4;color:#b91c1c;font-weight:700}
 .gp-balance-warning[hidden]{display:none!important}
 </style>
+<style>
+.gp-install-first{margin:12px 14px 8px}
+.gp-install-first-card{padding:16px;border-radius:18px;background:linear-gradient(135deg,#fff5fa,#ffe4f0);border:1px solid #f5c2d8}
+.gp-install-kicker{margin:0;color:#c20e5e;font-weight:800;font-size:12px}
+.gp-install-first h2{margin:4px 0 8px;color:#9b104c;font-size:22px}
+.gp-install-first p,.gp-install-first li{font-size:14px;line-height:1.5;color:#3f2433}
+.gp-install-first ol{margin:8px 0 12px;padding-left:18px}
+.gp-install-first-btn{width:100%;min-height:46px;border:0;border-radius:14px;background:#e2136e;color:#fff;font-weight:800;font-size:16px}
+body.wallet-signed-in #gp-install-first{display:none}
+</style>
+<script is:inline>
+(() => {
+  const btn = document.getElementById('gp-install-first-btn');
+  const help = document.getElementById('gp-install-first-help');
+  if (!btn) return;
+  let pending = window.__gpInstallPrompt || null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pending = e; window.__gpInstallPrompt = e; });
+  btn.addEventListener('click', async () => {
+    if (pending) {
+      const p = pending; pending = null;
+      try { await p.prompt(); return; } catch {}
+    }
+    if (help) help.hidden = false;
+  });
+})();
+</script>
 </body></html>
 <style is:global>
 .service-line-icon{width:32px;height:32px;display:block;color:#c20e5e;flex:none}.payment-qr-cta .service-line-icon{display:inline-block;vertical-align:middle;margin-right:8px;width:24px;height:24px}
