@@ -257,6 +257,7 @@ Astro.response.headers.set('Content-Security-Policy',"default-src 'self'; script
     <div class="gp-pay-num-row"><label><span id="payment-number-label">{t('পেমেন্ট নম্বর','Payment number')}</span><input id="payment-number" readonly inputmode="numeric"/></label><button type="button" id="copy-number">{t('কপি','Copy')}</button></div>
   </div>
   <p class="anti-fake-notice">{t('অ্যাডমিন প্যানেল থেকে প্রদত্ত নম্বরে টাকা পাঠিয়ে TrxID ও পরিমাণ দিন। অ্যাডমিন অনুমোদন করলেই সাথে সাথে ওয়ালেটে যুক্ত হবে।','Send money to the Admin payment number above, then submit your TrxID and amount. Funds credit immediately after Admin approves.')}</p>
+  <label id="deposit-sender-box">{t('যে নম্বর থেকে টাকা পাঠিয়েছেন (প্রেরক নম্বর)','The number you sent money from (sender number)')}<input name="sender" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="01XXXXXXXXX"/></label>
   <label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেট/উপায় ট্রানজেকশন আইডি','bKash/Nagad/Rocket/Upay transaction ID')}/></label>
   <button type="button" class="gp-tc-inline-btn" data-open-terms>{t('বেটা মোড ও শর্তাবলি: যাচাইয়ের পর টাকা যুক্ত হবে। সম্পূর্ণ ট্রান্স অ্যান্ড কন্ডিশন দেখুন ↗','Beta Mode & Terms: funds are added after verification. Tap for full Terms & Conditions ↗')}</button>
 </div>

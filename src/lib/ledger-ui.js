@@ -501,7 +501,7 @@ for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>
    card.setAttribute('aria-pressed',String(code===providers[0]));
   }
  }
- $('provider-box').hidden=kind==='internal'||['external','mfssend'].includes(kind);$('deposit-box').hidden=kind!=='deposit'||!providers.length;$('destination-box').hidden=kind==='deposit';$('plan-box').hidden=kind!=='recharge';
+ $('provider-box').hidden=kind==='internal'||['external','mfssend'].includes(kind);$('deposit-box').hidden=kind!=='deposit'||!providers.length;if(kind==='deposit'&&form.elements.sender&&!form.elements.sender.value){const ph=String((identity&&identity.phone)||'').replace(/\D/g,'');if(/^01[3-9][0-9]{8}$/.test(ph))form.elements.sender.value=ph;}$('destination-box').hidden=kind==='deposit';$('plan-box').hidden=kind!=='recharge';
  $('transfer-check').hidden=kind!=='internal';if(form.elements.pin){form.elements.pin.required=false;form.elements.pin.disabled=false;}if(form.elements.sender)form.elements.sender.required=false;if(form.elements.trx)form.elements.trx.required=kind==='deposit';if(form.elements.destination)form.elements.destination.required=kind!=='deposit';clearPinBoxes(form);clearBiometric('order');
  $('destination-label').textContent=kind==='internal'?t('প্রাপকের ওয়ালেট আইডি','Recipient wallet ID'):['mfssend','external'].includes(kind)?t('প্রাপকের নাম্বার','Recipient number'):t('প্রাপকের নম্বর','Recipient number');
  const destInput=form.elements.destination;const isMfsOut=['external','mfssend'].includes(kind);const isNagadOut=isMfsOut&&$('provider').value==='nagad';destInput.inputMode=isMfsOut?'numeric':'text';destInput.maxLength=isNagadOut?16:isMfsOut?12:36;destInput.placeholder=isNagadOut?t('01XXXXXXXXX বা ১৬ ডিজিটের নগদ ভার্চুয়াল নম্বর','01XXXXXXXXX or 16-digit Nagad virtual number'):isMfsOut?'01XXXXXXXXX':'';
@@ -530,7 +530,7 @@ $('order').onsubmit=async e=>{
  const form=e.currentTarget,f=form.elements,value=f.amount.value;
  if(!/^\d+(\.\d{1,2})?$/.test(value))return fail({status:400});
  const [whole,fraction='']=value.split('.');
- const body={kind:kind==='mfssend'?'external':kind,provider:$('provider').value,destination:kind==='deposit'?$('payment-number').value:f.destination.value.trim(),sender:kind==='deposit'?f.sender.value.trim():'',trx:kind==='deposit'?f.trx.value.trim():'',plan:kind==='recharge'?f.plan.value:'',amount:Number(whole)*100+Number(fraction.padEnd(2,'0'))};
+ const body={kind:kind==='mfssend'?'external':kind,provider:$('provider').value,destination:kind==='deposit'?$('payment-number').value:f.destination.value.trim(),sender:kind==='deposit'?String((f.sender && f.sender.value) || '').trim():'',trx:kind==='deposit'?f.trx.value.trim():'',plan:kind==='recharge'?f.plan.value:'',amount:Number(whole)*100+Number(fraction.padEnd(2,'0'))};
  if(kind==='recharge'){
   body.destination=normalizeRechargeNumber(body.destination);
   if(!/^01[3-9][0-9]{8}$/.test(body.destination)){

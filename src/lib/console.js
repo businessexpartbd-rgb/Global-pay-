@@ -1,4 +1,5 @@
 import { installRejectReasonHook, mountRejectNoticeBoard } from './reject-notice-admin.js';
+import { mountPaymentConfirmation } from './payment-confirm-admin.js';
 import { saveAdminTabState, loadAdminTabState, clearAdminTabState, setAdminHash, captureSafeFormDrafts, applySafeFormDrafts } from "./tab-state.js";
 let currentAdminKey="";
 const ADMIN_UNLOCKED_TAB_KEY="gp_admin_unlocked_tab";
@@ -1234,6 +1235,55 @@ function copyCode(value,label){
   wrap.append(b);
  }return wrap;
 }
+
+function openUserDetails(u){
+ document.getElementById("gp-user-detail-dialog")?.remove();
+ const d=document.createElement("dialog");
+ d.id="gp-user-detail-dialog";
+ d.className="gp-user-detail-dialog";
+ const close=document.createElement("button");
+ close.type="button"; close.textContent="✕"; close.className="gp-user-detail-close";
+ close.onclick=()=>d.close();
+ const h=document.createElement("h2");
+ h.textContent=u.name||t("নাম নেই","No name");
+ d.append(close,h);
+ const rows=[
+  [t("ওয়ালেট আইডি","Wallet ID"), u.support_code||u.uid||"—"],
+  [t("ইউজার আইডি","User ID"), u.uid||"—"],
+  [t("সাপোর্ট / রেফারেল কোড","Support / referral code"), u.support_code||u.referral||"—"],
+  [t("ফোন নম্বর","Phone"), u.phone||"—"],
+  [t("আসল ব্যালেন্স","Real balance"), "৳"+taka(u.real_balance||0)],
+  [t("ভার্চুয়াল ক্রেডিট","Virtual credit"), "৳"+taka(u.virtual_credit||0)],
+ ];
+ for(const [k,v] of rows){
+  const p=document.createElement("p"); p.className="gp-user-detail-row";
+  const a=document.createElement("span"); a.textContent=k;
+  const b=document.createElement("b"); b.textContent=v;
+  p.append(a,b); d.append(p);
+ }
+ const hist=document.createElement("h3");
+ hist.textContent=t("বিস্তারিত লেনদেন হিস্ট্রি","Transaction history");
+ d.append(hist);
+ const orders=Array.isArray(u.recent_orders)?u.recent_orders:[];
+ const kLabels={deposit:t("অ্যাড মানি","Add Money"),external:t("ক্যাশ আউট","Cash Out"),recharge:t("মোবাইল রিচার্জ","Recharge"),internal:t("সেন্ড মানি","Send Money")};
+ const sLabels={pending:t("পেন্ডিং","Pending"),processing:t("যাচাই চলছে","Processing"),completed:t("সম্পন্ন","Completed"),rejected:t("বাতিল","Rejected"),refunded:t("ফেরত","Refunded")};
+ if(!orders.length){const e=document.createElement("p"); e.textContent=t("কোনো লেনদেন নেই।","No transactions yet."); d.append(e);}
+ for(const o of orders){
+  const row=document.createElement("article"); row.className="gp-user-tx-row is-"+o.status;
+  const kLbl=o.kind==="external"&&o.flow==="send"?t("সেন্ড মানি","Send Money"):(kLabels[o.kind]||o.kind);
+  const top=document.createElement("strong");
+  top.textContent=kLbl+" · ৳"+taka(o.amount)+" · "+(sLabels[o.status]||o.status);
+  row.append(top);
+  const numVal=o.kind==="deposit"?(o.sms_sender_number||o.sender||""):(o.destination||"");
+  if(numVal){const sub=document.createElement("p"); sub.textContent=(o.kind==="deposit"?t("প্রেরক: ","From: "):t("প্রাপক: ","To: "))+numVal; row.append(sub);}
+  if(o.trx){const trx=document.createElement("p"); trx.textContent="TrxID: "+o.trx; row.append(trx);}
+  if(o.created){const tm=document.createElement("small"); tm.textContent=new Date(Number(o.created)).toLocaleString("bn-BD",{timeZone:"Asia/Dhaka"}); row.append(tm);}
+  d.append(row);
+ }
+ d.addEventListener("close",()=>d.remove());
+ document.body.append(d);
+ d.showModal();
+}
 let uidPage=[""],uidNext=null,uidRevision=0;
 async function refreshUserDirectory(reset=false){
  if(!active)return;
@@ -1269,64 +1319,12 @@ async function refreshUserDirectory(reset=false){
     node("div",t("ভার্চুয়াল ক্রেডিট: ","Virtual: ")+"৳"+taka(u.virtual_credit||0),"gp-user-bal is-virtual")
    );
 
-   const ids=node("div",undefined,"gp-user-ids");
-   ids.append(copyCode(u.support_code,t("ইউজার কোড কপি","Copy user code")),copyCode(u.uid,t("ইউজার আইডি কপি","Copy wallet ID")));
-
-   const txWrap=node("div",undefined,"gp-user-tx-list");
-   const orders=Array.isArray(u.recent_orders)?u.recent_orders:[];
-   if(!orders.length){
-    txWrap.append(node("small",t("কোনো লেনদেন নেই।","No transactions yet."),"gp-user-tx-empty"));
-   }else{
-    for(const o of orders){
-     const row=node("div",undefined,"gp-user-tx-row is-"+o.status);
-     const top=node("div",undefined,"gp-user-tx-top");
-     const kLbl=o.kind==="external"&&o.flow==="send"?t("সেন্ড মানি","Send Money"):(kLabels[o.kind]||o.kind);
-     top.append(node("strong",kLbl+" · ৳"+taka(o.amount)),node("span",sLabels[o.status]||o.status,"arb-badge "+o.status));
-     const sub=node("div",undefined,"gp-user-tx-sub");
-     const numVal=o.kind==="deposit"?(o.sender||o.destination):(o.destination||"");
-     if(numVal){
-      sub.append(node("span",(o.kind==="deposit"?t("প্রেরক: ","From: "):t("প্রাপক: ","To: "))+numVal));
-      if(o.kind!=="internal"&&numVal!=="self")sub.append(makeCopy(numVal,t("নম্বর কপি","Copy number")));
-     }
-     if(o.trx){sub.append(node("code","TrxID: "+o.trx),makeCopy(o.trx,t("TrxID কপি","Copy TrxID")));}
-     row.append(top,sub);
-     if(["pending","processing"].includes(o.status)&&["deposit","external","recharge"].includes(o.kind)){
-      const acts=node("div",undefined,"gp-user-tx-actions");
-      const okBtn=node("button",o.kind==="deposit"?t("অনুমোদন","Approve"):t("অনুমোদন / টাকা পাঠানো হয়েছে","Approve / Sent"),"gp-btn-approve");
-      okBtn.type="button";
-      okBtn.onclick=async()=>{
-       if(!confirm(t("এই লেনদেনটি অনুমোদন করবেন?","Approve this transaction?")))return;
-       okBtn.disabled=true;
-       try{
-        await api("ledger-action",o.kind==="deposit"?{id:o.id,decision:"approve",amount:o.amount,confirmed:true}:{id:o.id,decision:"settle",direct:true,amount:o.amount,confirmed:true});
-        await refreshUserDirectory();
-       }catch{status.textContent=t("অনুমোদন ব্যর্থ।","Approval failed.");okBtn.disabled=false;}
-      };
-      const rejBtn=node("button",o.kind==="deposit"?t("বাতিল","Reject"):t("বাতিল / ফেরত","Reject / Refund"),"gp-btn-reject");
-      rejBtn.type="button";
-      rejBtn.onclick=async()=>{
-       if(!confirm(t("এই লেনদেনটি বাতিল করবেন?","Reject this transaction?")))return;
-       rejBtn.disabled=true;
-       try{
-        await api("ledger-action",{id:o.id,decision:o.kind==="deposit"?"reject":"refund",amount:o.amount,confirmed:true});
-        await refreshUserDirectory();
-       }catch{status.textContent=t("বাতিল ব্যর্থ।","Rejection failed.");rejBtn.disabled=false;}
-      };
-      acts.append(okBtn,rejBtn);
-      row.append(acts);
-     }
-     txWrap.append(row);
-    }
-   }
-
    const foot=node("div",undefined,"gp-user-card-foot");
-   const verify=node("button",t("ক্রেডিট যাচাই","Review credit")),historyBtn=node("button",t("সব হিস্ট্রি","All history"));
-   verify.type=historyBtn.type="button";
-   verify.onclick=()=>{openAdminPopup("manual-credit-admin",t("ওয়ালেট ক্রেডিট","Wallet credits"));manualInput.value=u.support_code||u.uid;manualInput.focus();void lookupManualCustomer();};
-   historyBtn.onclick=()=>{$("user-history-uid").value=u.uid;$("user-history-filter").value="";openAdminPopup("user-history-admin",t("লেনদেন হিস্ট্রি","Transaction history"));};
-   foot.append(historyBtn,verify);
-
-   card.append(head,meta,ids,txWrap,foot);
+   const details=node("button",t("বিস্তারিত","Details"),"gp-user-details-btn");
+   details.type="button";
+   details.onclick=()=>openUserDetails(u);
+   foot.append(details);
+   card.append(head,meta,foot);
    td.append(card);tr.append(td);host.append(tr);
   }
   uidNext=data.next||null;
@@ -1715,6 +1713,7 @@ if ("serviceWorker" in navigator) {
 }
 
 installRejectReasonHook();
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountRejectNoticeBoard);else mountRejectNoticeBoard();
+const mountAdminBoards=()=>{mountRejectNoticeBoard();mountPaymentConfirmation();};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountAdminBoards);else mountAdminBoards();
 
 document.addEventListener('gp-open-reject-board',()=>openAdminPopup('reject-notice-admin','রিজেক্ট নোটিশ বোর্ড'));

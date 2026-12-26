@@ -19,7 +19,7 @@ assert.ok(!popupsAstro.includes('loading="eager"'), 'Hidden popup dialog images 
 assert.ok(sliderJs.includes('img.dataset.src = item.src') && sliderJs.includes('hydrateAround'), 'Off-screen banner slides 2-9 deferred until needed');
 assert.ok(!ledgerUi.includes("if($('offers-banner-host')){$('offers-banner-host').hidden=true;mountOffersSlider();}"), 'Offers slider is NOT eagerly mounted on /app/wallet/ initial load');
 assert.ok(ledgerUi.includes("if(next==='offers')void mountOffersSlider();"), 'Offers slider mounts lazily on Offers tab');
-assert.ok(appSw.includes("const ASSET_CACHE = 'gp-wallet-assets-v25';"), 'Service worker cache bumped to v11');
+assert.ok(appSw.includes("const ASSET_CACHE = 'gp-wallet-assets-v26';"), 'Service worker cache bumped to v11');
 const precacheBlock = appSw.slice(appSw.indexOf('PRECACHE = ['), appSw.indexOf('];') + 2); assert.ok(!precacheBlock.includes('/api/') && !precacheBlock.includes('/app/control'), 'SW never precaches authenticated APIs');
 
 // 2. Ultra-minimal Empty Borderless PIN Unlock Screen checks ([t191u] + [t192u])

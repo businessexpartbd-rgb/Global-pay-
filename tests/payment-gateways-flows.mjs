@@ -15,12 +15,12 @@ assert.equal(countdownStatusLabel({ status: 'pending', countdown_ends_at: t0 - 1
 
 // 2. Add Money forms: sender input removed, logo header & account-type pill & amount presets present
 const homePopup = fs.readFileSync('src/components/WalletHomePopups.astro', 'utf8');
-assert(!homePopup.includes('name="sender"'), 'Home Add Money popup must not ask for sender number');
+assert(homePopup.includes('name="sender"'), 'Home Add Money popup asks for sender number');
 assert(homePopup.includes('id="gp-home-mfs-logo"'), 'Home Add Money payment card must have operator logo at top');
 assert(homePopup.includes('data-amount-presets="home-mfs"'), 'Home Add Money popup must have amount presets');
 
 const walletAstro = fs.readFileSync('src/pages/app/wallet.astro', 'utf8');
-assert(!walletAstro.includes('name="sender"'), 'Wallet Add Money form must not ask for sender number');
+assert(walletAstro.includes('name="sender"'), 'Wallet Add Money form asks for sender number');
 assert(walletAstro.includes('id="deposit-card-logo"'), 'Wallet Add Money payment card must have operator logo at top');
 assert(walletAstro.includes('id="deposit-card-type"'), 'Wallet Add Money payment card must have account type pill');
 assert(walletAstro.includes('data-amount-presets="order"'), 'Wallet Add Money form must have amount presets');
@@ -54,6 +54,6 @@ assert(packAdmin.includes('gp-admin-copy-btn') && packAdmin.includes('data-pack-
 const mig = fs.readFileSync('migrations/0045_order_countdowns.sql', 'utf8');
 assert(mig.includes('countdown_ends_at') && mig.includes('gp_wallet_orders') && mig.includes('gp_mobile_pack_orders'));
 const sw = fs.readFileSync('public/app-sw.js', 'utf8');
-assert(sw.includes('gp-wallet-assets-v25'), 'SW bumped to v18');
+assert(sw.includes('gp-wallet-assets-v26'), 'SW bumped to v18');
 
 console.log('payment-gateways-flows: ALL ASSERTIONS PASSED');

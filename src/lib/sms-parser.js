@@ -122,6 +122,11 @@ function parseRawSms(provider, senderId, text, receiver = '', isTest = 0) {
     smsTime = timeM ? timeM[1].trim() : '';
   }
 
+  if (!sender) {
+    const anyFrom = body.match(/(?:\bfrom\b|\bsender\b|প্রেরক)[:\s]*(\+?880?1[3-9][0-9]{8,9}|01[3-9][0-9]{8,9})/i);
+    if (anyFrom) sender = normalizePhone(anyFrom[1]);
+  }
+
   if (!trx || amount <= 0) {
     return { ok: false, ignored: true, reason: 'unparseable_payment_sms' };
   }

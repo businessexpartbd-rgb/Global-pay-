@@ -876,6 +876,21 @@ Astro.response.headers.set(
 </div>
 
 <script src="../../lib/console.js"></script>
+
+<style is:global>
+#user-directory-admin,.gp-user-card,#admin-section-dialog,.gp-user-detail-dialog,.gp-payment-confirm-dialog{box-sizing:border-box}
+#user-directory-admin,.gp-user-card{max-width:100%;overflow-x:hidden}
+.gp-user-card{width:100%;padding:12px;overflow:hidden}
+.gp-user-card-head,.gp-user-phone-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.gp-user-phone-row span{overflow-wrap:anywhere}
+.gp-user-details-btn{width:100%;min-height:42px;border:0;border-radius:12px;background:#e2136e;color:#fff;font-weight:800}
+.gp-user-detail-dialog,.gp-payment-confirm-dialog{width:min(420px,calc(100vw - 20px));max-width:calc(100vw - 20px);border:0;border-radius:18px;padding:16px;box-sizing:border-box}
+.gp-user-detail-row,.gp-pc-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:6px 0}
+.gp-pc-card{border:1px solid #f0d5e2;border-radius:14px;padding:12px;margin:10px 0;background:#fff}
+.gp-pc-confirm,.gp-btn-approve{background:#15803d;color:#fff;border:0;border-radius:12px;min-height:42px;padding:8px 14px;font-weight:800}
+.gp-pc-confirmed{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#e8f8ee;color:#166534;font-weight:800}
+.gp-pc-head{display:flex;justify-content:space-between;align-items:center}
+</style>
 </body>
 
 <style is:global>

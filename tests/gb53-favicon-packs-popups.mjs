@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 const read = (p) => fs.readFileSync(p, 'utf8');
 const home = read('src/pages/index.astro');
 const sw = read('public/app-sw.js');
-assert.ok(sw.includes("gp-wallet-assets-v25"), 'SW v25');
+assert.ok(sw.includes("gp-wallet-assets-v26"), 'SW v25');
 
 const files = {
   'public/favicon.ico': null,

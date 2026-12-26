@@ -33,6 +33,7 @@ const t = (bn: string, english: string) => (en ? english : bn);
         <div class="gp-home-num-row"><span id="gp-home-mfs-number" class="gp-home-num"></span><button type="button" id="gp-home-mfs-copy" class="gp-home-copy">{t('কপি','Copy')}</button></div>
       </div>
       <p class="gp-home-beta">{t('বেটা মোডে অ্যাড মানি অনুরোধ অ্যাডমিন যাচাই ও অনুমোদনের পর ওয়ালেটে যুক্ত হবে এবং আপনি নোটিফিকেশন পাবেন।','In Beta mode, Add Money requests are credited after Admin verification & approval, and you will receive a notification.')}</p>
+      <label>{t('যে নম্বর থেকে টাকা পাঠিয়েছেন (প্রেরক নম্বর)','The number you sent money from (sender number)')}<input name="sender" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="01XXXXXXXXX"/></label>
       <label>{t('ট্রানজেকশন আইডি','Transaction ID')}<input name="trx" maxlength="40" autocomplete="off" required placeholder={t('বিকাশ/নগদ/রকেট/উপায় ট্রানজেকশন আইডি','bKash/Nagad/Rocket/Upay transaction ID')}/></label>
       <label>{t('পরিমাণ (টাকা)','Amount (BDT)')}<input name="amount" type="text" inputmode="decimal" autocomplete="off" required placeholder={t('যে পরিমাণ টাকা পাঠিয়েছেন','Amount you sent')}/></label>
       <div class="gp-amount-presets" data-amount-presets="home-mfs" role="group" aria-label={t('দ্রুত পরিমাণ বাছাই','Quick amount presets')}>
