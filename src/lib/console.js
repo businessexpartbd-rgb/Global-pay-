@@ -1,3 +1,4 @@
+import { installRejectReasonHook, mountRejectNoticeBoard } from './reject-notice-admin.js';
 import { saveAdminTabState, loadAdminTabState, clearAdminTabState, setAdminHash, captureSafeFormDrafts, applySafeFormDrafts } from "./tab-state.js";
 let currentAdminKey="";
 const ADMIN_UNLOCKED_TAB_KEY="gp_admin_unlocked_tab";
@@ -1628,3 +1629,6 @@ if ("serviceWorker" in navigator) {
     if (e.data?.type === "gp-admin-push" && checkCalculatorLease()) void feed();
   });
 }
+
+installRejectReasonHook();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountRejectNoticeBoard);else mountRejectNoticeBoard();

@@ -250,19 +250,40 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
 
  function closePay(){clearInterval(timer);if(pay?.open)pay.close();}
 
- async function startCheckout(p){
-  if(busy)return;
+ let checkoutPromise=null,checkoutSeq=0;
+ function previewOrder(p,v){
+  const g=gateways.find(x=>x&&x.id&&x.destination)||orders.find(o=>o.destination)||{};
+  return {id:'',pack:p.id,network:v.network,phone:v.phone,amount:Math.round(Number(p.price||0)*100),provider:g.provider||'',destination:g.destination||'',account_type:g.account_type||'',status:'checkout',pendingCheckout:true};
+ }
+ // GB-50: open the payment section synchronously on tap using cached pack + gateway data;
+ // the server checkout row is created in the background and attached when it arrives.
+ function startCheckout(p){
   const v=validateRecipient();
   if(!v)return;
   if(p.network&&p.network!==v.network){status.textContent=t('এই প্যাকটি শুধু '+(operatorNames[p.network]||p.network)+' এর জন্য।','This pack is only for '+(operatorNames[p.network]||p.network)+'.');return;}
-  busy=true;
-  try{
-   const data=await api('wallet-mobile-pack-checkout',{pack:p.id,network:v.network,phone:v.phone});
+  const seq=++checkoutSeq;
+  openPayment(previewOrder(p,v));
+  if(!gateways.length){const box=$('recharge-pack-gateway');if(box&&!box.textContent.trim())box.append(make('p',t('পেমেন্ট মাধ্যম লোড হচ্ছে…','Loading payment methods…'),'recharge-pack-gateway-title'));}
+  checkoutPromise=api('wallet-mobile-pack-checkout',{pack:p.id,network:v.network,phone:v.phone}).then(data=>{
+   if(seq!==checkoutSeq)return data;
    if(Array.isArray(data.channels))gateways=data.channels;
-   if(dialog.open){openPayment(data.order);void refresh().catch(()=>{});}
-  }catch(e){
-   status.textContent=e?.code==='pack_unavailable'?t('এই প্যাকটি এখন কেনা যাচ্ছে না।','This pack is not available right now.'):t('পেমেন্টের তথ্য পাওয়া যায়নি।','Payment details are unavailable.');
-  }finally{busy=false;}
+   if(order&&order.pendingCheckout&&pay?.open){
+    const typed=trxInput?trxInput.value:'',keepChannel=selectedChannel;
+    order={...data.order,pendingCheckout:false};
+    fillSummary(order,true);
+    if(keepChannel)selectedChannel=keepChannel;
+    fillGateway(order);
+    if(trxInput)trxInput.value=typed;
+   }
+   return data;
+  },e=>{
+   if(seq===checkoutSeq){
+    const msg=e?.code==='pack_unavailable'?t('এই প্যাকটি এখন কেনা যাচ্ছে না।','This pack is not available right now.'):t('পেমেন্টের তথ্য পাওয়া যায়নি।','Payment details are unavailable.');
+    if(pay?.open)showTrxError(msg);else status.textContent=msg;
+   }
+   throw e;
+  });
+  checkoutPromise.catch(()=>{});
  }
 
  $('recharge-offers-open').onclick=()=>{
@@ -284,8 +305,13 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   const rawTrx=trxInput?trxInput.value:'';
   if(!checkTrxInput(trxInput,selectedProvider||order.provider||'',{showEmpty:true})){trxInput?.focus();return;}
   const trx=String(rawTrx).trim().toUpperCase();
-  const button=event.currentTarget,id=order.id;
+  const button=event.currentTarget;
   busy=true;button.disabled=true;clearTrxError();
+  if(order.pendingCheckout||!order.id){
+   try{await checkoutPromise;}catch{}
+   if(!order||order.pendingCheckout||!order.id){busy=false;button.disabled=false;if(!payStatus.textContent)showTrxError(t('পেমেন্টের তথ্য পাওয়া যায়নি।','Payment details are unavailable.'));return;}
+  }
+  const id=order.id;
   try{
    const data=await api('wallet-mobile-pack-submit',selectedChannel?{id,trx,channel:selectedChannel}:{id,trx});
    if(order?.id===id){
@@ -503,8 +529,10 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
   if(pack?.network)networkSelect.value=pack.network;
   else if(/^01[3-9][0-9]{8}$/.test(phoneInput.value))networkSelect.value=operatorForPhone(phoneInput.value);
   paintChips();
-  try{await refresh();}catch{status.textContent=t('অফার লোড হয়নি।','Could not load offers.');}
+  // GB-50: render from already-loaded packs immediately; refresh in the background.
   renderPacks();renderOrders();
+  const bgRefresh=refresh().catch(()=>{if(!packs.length)status.textContent=t('অফার লোড হয়নি।','Could not load offers.');});
+  if(!packs.length)await bgRefresh;
   const target=packs.find(p=>p.id===packId);
   const card=list.querySelector('[data-pack-card="'+CSS.escape(packId)+'"]');
   const ready=target&&networkSelect.value&&/^01[3-9][0-9]{8}$/.test(normalizeNumber(phoneInput.value));
@@ -513,7 +541,7 @@ export function wireMobilePackUI({api,t,money,normalizeNumber}){
    const expected=prefixes[networkSelect.value]||[];
    const phone=normalizeNumber(phoneInput.value);
    if(expected.length&&!expected.includes(phone.slice(0,3)))mismatchOk=networkSelect.value+'|'+phone;
-   await startCheckout(target);
+   startCheckout(target);
    if(pay?.open)return;
   }
   if(card){

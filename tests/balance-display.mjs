@@ -32,7 +32,7 @@ const app = fs.readFileSync('src/styles/app.css', 'utf8');
 assert(app.slice(app.indexOf('/* GB-47')).includes('width:fit-content'), 'homepage pill width follows content');
 
 const sw = fs.readFileSync('public/app-sw.js', 'utf8');
-assert(sw.includes("gp-wallet-assets-v21"), 'SW v19');
+assert(sw.includes("gp-wallet-assets-v22"), 'SW v19');
 assert(sw.includes('self.skipWaiting()') && sw.includes('self.clients.claim()'), 'SW activates immediately');
 assert(sw.includes('caches.delete(k)'), 'old caches deleted');
 const headers = fs.readFileSync('public/_headers', 'utf8');

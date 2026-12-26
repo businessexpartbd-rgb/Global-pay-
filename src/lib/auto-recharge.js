@@ -1,3 +1,4 @@
+import { saveRejectNotice } from './reject-notices.js';
 // Auto-Recharge server logic:
 // 1. Separated live balance buckets (main_balance vs manual_credit / virtual credit) read directly from D1 (no-store).
 // 2. Server-side PIN / WebAuthn biometric verification on prepare -> 90s server-persisted intent token (never stores raw PIN).
@@ -414,6 +415,7 @@ export async function handleAdminAutoRecharge({ request, cookies, env, op, id = 
       note, actor, now, id,
     ).run();
     if (Number(upd.meta?.changes || 0) !== 1) return json({ error: "already_decided" }, 409);
+    if (note) await saveRejectNotice(db, sql, now, { kind: "auto_recharge", target_id: id, reason: note }).catch(() => {});
 
     const notifyJob = (async () => {
       await ensureWalletPushSchema(db);

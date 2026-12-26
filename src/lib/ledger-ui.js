@@ -1,3 +1,4 @@
+import {wireWalletRejectNotices} from './reject-notice-wallet.js';
 import {wireTrxInput,checkTrxInput,clearTrxSignal,showTrxInvalid,duplicateTrxMessage} from './trx-signal.js';
 import { countdownRemainingMs, formatCountdownClock } from './order-countdown.js';
 import { formatBalancePill } from './balance-display.js';
@@ -215,7 +216,7 @@ function checkPinLockOnReturn(){
    showPinLock({pinIsSixDigit:state.pinIsSixDigit!==false,profile:{name:custom?.display_name||identity?.name||'',phoneMasked:identity?.phone||'',avatar:custom?.avatar||null}});
  }
 }
-const READ_CACHE_ACTIONS=new Set(['wallet-state','wallet-profile','wallet-mobile-packs','wallet-notice-status']);
+const READ_CACHE_ACTIONS=new Set(['wallet-state','wallet-profile','wallet-mobile-packs','wallet-notice-status','wallet-history']);
 const apiInFlight=new Map();
 const apiCache=new Map();
 const API_CACHE_TTL_MS=3500;
@@ -651,7 +652,7 @@ function switchView(next){
 }
 let sendRecords=[];
 async function renderSendContacts(){
- const uid=state?.id;$('send-recent').textContent=t('লোড হচ্ছে…','Loading…');
+ const uid=state?.id;if(!sendRecords.length)$('send-recent').textContent=t('লোড হচ্ছে…','Loading…');else paintSendContacts();
  try{const data=await api('wallet-history');if(state?.id!==uid)return;sendRecords=(data.rows||[]).filter(r=>r.status==='completed'&&r.kind==='internal'&&r.destination&&r.destination!==uid);$('send-message').textContent='';}
  catch{sendRecords=[];$('send-message').textContent=t('লেনদেনের তালিকা পাওয়া যায়নি।','Could not load transaction history.');}
  paintSendContacts();
@@ -678,7 +679,7 @@ const normalizeRechargeNumber=value=>String(value||'').trim()
 let rechargeRecords=[];
 async function renderRechargeContacts(){
  const identityId=state?.id;
- $('recharge-recent').textContent=t('লোড হচ্ছে…','Loading…');
+ if(!rechargeRecords.length)$('recharge-recent').textContent=t('লোড হচ্ছে…','Loading…');else paintRechargeContacts();
  try{const data=await api('wallet-history');if(state?.id!==identityId)return;rechargeRecords=(data.rows||[]).filter(r=>r.kind==='recharge'&&r.status==='completed'&&/^01[3-9]\d{8}$/.test(r.destination||''));}
  catch{rechargeRecords=[];$('recharge-message').textContent=t('লেনদেনের তালিকা পাওয়া যায়নি।','Could not load transaction history.');}
  paintRechargeContacts();
@@ -879,6 +880,7 @@ function renderHistoryList(){
  if(!filtered.length){list.textContent=t('এই বিভাগে এখনো কোনো লেনদেন নেই।','No transactions in this category yet.');return}
  for(const row of filtered){
   const card=document.createElement('article');card.className='hist-item';
+  card.dataset.histId=String(row.id||'');
   const main=document.createElement('div');main.className='hist-item-main';
   const title=document.createElement('p');title.className='hist-item-title';title.textContent=payoutLabel(row);
   const meta=document.createElement('p');meta.className='hist-item-meta';
@@ -1835,3 +1837,5 @@ if(supForm){
 }
 
 wireLockKeypad();
+
+wireWalletRejectNotices();

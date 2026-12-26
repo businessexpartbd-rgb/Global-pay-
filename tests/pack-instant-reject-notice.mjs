@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read=p=>fs.readFileSync(p,'utf8');
+const mp=read('src/lib/mobile-pack-ui.js');
+const start=mp.slice(mp.indexOf(' function startCheckout(p){'),mp.indexOf("$('recharge-offers-open').onclick"));
+assert.ok(start.indexOf('openPayment(previewOrder(p,v))')>0,'payment opens synchronously');
+assert.ok(start.indexOf('openPayment(previewOrder(p,v))')<start.indexOf("api('wallet-mobile-pack-checkout'"),'payment opens BEFORE checkout request');
+assert.ok(!/await\s+api\('wallet-mobile-pack-checkout'/.test(start),'no blocking await on checkout');
+assert.ok(!mp.includes('await startCheckout(target)'),'slider path does not await checkout');
+assert.ok(mp.includes('const bgRefresh=refresh()'),'slider renders cached packs first');
+assert.ok(mp.includes('if(order.pendingCheckout||!order.id)'),'submit waits for background checkout only when needed');
+assert.ok(mp.includes('if(trxInput)trxInput.value=typed'),'background attach preserves typed TrxID');
+assert.ok(read('src/lib/ledger-ui.js').includes("'wallet-history']"),'history reads cached/deduped');
+assert.ok(fs.existsSync('migrations/0046_reject_notices.sql'));
+const rn=read('src/lib/reject-notices.js');
+for(const k of ['ledger-bank-review','ledger-bill-review','ledger-mobile-pack-review','ledger-manual-review','auto-recharge'])assert.ok(rn.includes(k),k);
+assert.ok(read('src/lib/ledger.js').includes("a==='wallet-reject-notices'"));
+assert.ok(read('src/lib/reject-notice-admin.js').includes('রিজেক্ট কারণ নোটিশ বোর্ড'));
+assert.ok(read('src/lib/reject-notice-wallet.js').includes('রিজেক্ট নোটিশ বোর্ড'));
+assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v22"));
+
+// Functional: save + read rejection notices in sqlite
+const {DatabaseSync}=await import('node:sqlite');
+const {saveRejectNotice,walletRejectNotices,adminRejectNotices}=await import('../src/lib/reject-notices.js');
+const raw=new DatabaseSync(':memory:');
+const db={prepare(q){const st=raw.prepare(q);let a=[];const o={bind(...x){a=x;return o},async first(){return st.get(...a)??null},async all(){return {results:st.all(...a)}},async run(){const r=st.run(...a);return {meta:{changes:r.changes}}}};return o},async batch(s){for(const x of s)await x.run();}};
+const sql=(q,...a)=>db.prepare(q).bind(...a);
+raw.exec("CREATE TABLE gp_wallet_orders(id TEXT PRIMARY KEY,uid TEXT,amount INTEGER,kind TEXT);CREATE TABLE gp_wallet_profiles(uid TEXT,name TEXT,phone TEXT);CREATE TABLE gp_wallet_display(uid TEXT,display_name TEXT);");
+raw.prepare("INSERT INTO gp_wallet_orders VALUES('o1','u1',10000,'recharge')").run();
+assert.equal(await saveRejectNotice(db,sql,Date.now(),{kind:'deposit',target_id:'o1',reason:'ভুল TrxID'}),true);
+const reply=(status,data)=>({status,data});
+const w=await walletRejectNotices({db,sql,uid:'u1',reply});
+assert.equal(w.data.notices.length,1);assert.equal(w.data.notices[0].reason,'ভুল TrxID');assert.equal(w.data.notices[0].kind,'recharge');
+await saveRejectNotice(db,sql,Date.now(),{kind:'deposit',target_id:'o1',reason:'পেমেন্ট পাওয়া যায়নি'});
+const adm=await adminRejectNotices({b:{action:'ledger-reject-notices'},db,sql,now:Date.now(),reply});
+assert.equal(adm.data.notices.length,1);assert.equal(adm.data.notices[0].reason,'পেমেন্ট পাওয়া যায়নি');
+console.log('pack-instant-reject-notice ok');

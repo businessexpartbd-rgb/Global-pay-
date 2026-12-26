@@ -1,3 +1,4 @@
+import { adminRejectNotices, walletRejectNotices, saveRejectNotice, rejectionOf } from './reject-notices.js';
 import { validateTrx } from './trx-validate.js';
 import { smsVerifyAdmin, checkCrossOrderDuplicate, getSmsSettings, receiverMatchesChannels } from './sms-verify.js';
 import { ORDER_COUNTDOWN_MS, RECHARGE_COUNTDOWN_MS } from './order-countdown.js';
@@ -87,6 +88,7 @@ export async function customerLedger(c) {
    setCookie(key);return reply(200,{id,pinIsSixDigit:Boolean(check.row.pin_is_six_digit)});
  }
  if(!user)return reply(401);
+ if(a==='wallet-reject-notices')return walletRejectNotices({db,sql,uid:user.uid,reply});
  const uid=user.uid;
  if(a==='wallet-logout'||a==='wallet-revoke'){
    await (a==='wallet-revoke'?sql('DELETE FROM gp_wallet_sessions WHERE uid=?',uid):sql('DELETE FROM gp_wallet_sessions WHERE hash=?',token)).run();
@@ -314,6 +316,13 @@ export async function ownerLedger({b,env,sql,db,now,reply,hash,limited,adminId,w
  if(!mode(env))return reply(503,{code:'not_enabled'});
  if(await limited('wallet-owner:'+hash,120,60000))return reply(429);
  const a=b.action;
+ if(a==='ledger-reject-notices'||a==='ledger-reject-notice-save')return adminRejectNotices({b,db,sql,now,reply});
+ const rej=rejectionOf(b);
+ if(rej){
+  const res=await ownerLedger({b:{...b,action:a,_gpNoRejectHook:true},env,sql,db,now,reply,hash,limited,adminId,waitUntil});
+  if(res&&res.status===200&&typeof rej.reason==='string'&&rej.reason.trim())await saveRejectNotice(db,sql,now,rej).catch(()=>{});
+  return res;
+ }
  if(['ledger-mobile-packs','ledger-mobile-pack-publish','ledger-mobile-pack-review','ledger-mobile-pack-save','ledger-mobile-pack-delete'].includes(a)){
   await ensureMfsChannelSchema(db);
   return mobilePackAdmin({b,db,sql,now,reply,hash,adminId,env,waitUntil});

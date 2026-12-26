@@ -42,7 +42,7 @@ assert(home.includes('const homeBannersPromise'), 'banner query starts early');
 assert(home.includes('uploadedBanners=await homeBannersPromise'), 'banner query awaited after session lookup');
 
 // SW v20, immediate activation, no launch-time reload flash.
-assert(sw.includes("gp-wallet-assets-v21"), 'SW v20');
+assert(sw.includes("gp-wallet-assets-v22"), 'SW v20');
 assert(sw.includes('self.skipWaiting()') && sw.includes('self.clients.claim()'), 'SW activates immediately');
 assert(sw.includes("'/wallet-lock-boot.js'"), 'lock boot script precached');
 assert(inst.includes('performance.now() < 10000'), 'controllerchange does not reload during launch');
