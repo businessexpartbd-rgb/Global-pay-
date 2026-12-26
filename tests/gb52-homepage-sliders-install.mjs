@@ -7,7 +7,7 @@ const sw = read('public/app-sw.js');
 const slider = read('src/lib/site-offer-slider.js');
 const packs = read('src/lib/home-pack-slider.js');
 
-assert.ok(sw.includes("gp-wallet-assets-v24"), 'SW v24');
+assert.ok(sw.includes("gp-wallet-assets-v25"), 'SW v24');
 assert.ok(home.indexOf('class="hero"') < home.indexOf('id="site-offer-slider"'), 'original slider is below hero');
 assert.ok(home.indexOf('id="site-offer-slider"') < home.indexOf('id="gp-pack-slider"'), 'pack slider is below original slider');
 assert.ok(home.includes('/images/banners/') || home.includes('GP_OFFERS'), 'original banner pictures');

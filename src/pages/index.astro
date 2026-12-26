@@ -35,15 +35,15 @@ const walletBenefits = [
   ['লাইভ সাপোর্ট','Live Support','ওয়ালেট থেকে সাপোর্টে যোগাযোগ করুন।'],
 ];
 const alignedServices = [
-  {id:'deposit', bn:'অ্যাড মানি', enName:'Add Money', detailBn:'বিকাশ, নগদ, রকেট, উপায় বা ব্যাংক ট্রান্সফারে ওয়ালেটে টাকা যোগ করুন।', detailEn:'Add money via bKash, Nagad, Rocket, Upay or bank transfer.'},
+  {id:'deposit', bn:'অ্যাড মানি', enName:'Add Money', detailBn:'বিকাশ, নগদ, রকেট ও উপায়ে টাকা যোগ করুন। প্রথম ডিপোজিটে ৫০% থেকে ১০০% পর্যন্ত ইনস্ট্যান্ট বোনাস (বিটা ভার্সন · শর্ত প্রযোজ্য)।', detailEn:'Add money via bKash, Nagad, Rocket and Upay. 50% to 100% instant bonus on the first deposit (Beta · terms apply).'},
   {id:'send', bn:'সেন্ড মানি', enName:'Send Money', detailBn:'০% চার্জে দ্রুত টাকা পাঠান।', detailEn:'Send money with 0% fee.'},
-  {id:'withdraw', bn:'ক্যাশ আউট', enName:'Cash Out', detailBn:'০.৫% চার্জে ক্যাশ আউট করুন।', detailEn:'Cash out with a 0.5% fee.'},
-  {id:'mobile', bn:'মোবাইল রিচার্জ', enName:'Mobile Recharge', detailBn:'সব অপারেটরে মোবাইল রিচার্জ ও অটো রিচার্জ।', detailEn:'Mobile recharge and auto recharge on every operator.'},
-  {id:'mobile', bn:'ইন্টারনেট প্যাক', enName:'Internet Packs', detailBn:'ইন্টারনেট প্যাক বেছে নিয়ে ওয়ালেট থেকে কিনুন।', detailEn:'Choose an internet pack and buy it from the wallet.'},
+  {id:'withdraw', bn:'ক্যাশ আউট', enName:'Cash Out', detailBn:'০.৫% চার্জে ক্যাশ আউট। অ্যাডমিন যাচাই করে পেআউট সম্পন্ন হয়।', detailEn:'Cash out with a 0.5% fee. Payout is completed after admin verification.'},
+  {id:'mobile', bn:'মোবাইল রিচার্জ', enName:'Mobile Recharge', detailBn:'পাঁচ অপারেটরে মোবাইল রিচার্জ এবং ২০ সেকেন্ডের অটো রিচার্জ।', detailEn:'Mobile recharge on all 5 operators, plus 20-second auto recharge.'},
+  {id:'mobile', bn:'ইন্টারনেট প্যাক', enName:'Internet Packs', detailBn:'গ্রামীণফোন, রবি, এয়ারটেল, বাংলালিংক ও টেলিটকের ইন্টারনেট প্যাক ওয়ালেট থেকে কিনুন।', detailEn:'Buy internet packs for Grameenphone, Robi, Airtel, Banglalink and Teletalk from the wallet.'},
   {id:'bill', bn:'বিল পে', enName:'Bill Pay', detailBn:'বিদ্যুৎ, গ্যাস, পানি ও ইন্টারনেট বিল পরিশোধের অনুরোধ দিন।', detailEn:'Request electricity, gas, water and internet bill payments.'},
   {id:'bank', bn:'ব্যাংক', enName:'Bank', detailBn:'আন্তর্জাতিক ও স্থানীয় ব্যাংক ট্রান্সফারে টাকা যোগ করুন।', detailEn:'Add money by bank transfer.'},
   {id:'users', bn:'রেফারেল', enName:'Referral', detailBn:'রেফারেল লিংক থেকে অ্যাকাউন্ট খুললে বোনাস (শর্ত প্রযোজ্য)।', detailEn:'Referral bonus when an account opens from your link (terms apply).'},
-  {id:'history', bn:'হিসাব', enName:'History', detailBn:'যাচাইকৃত লেনদেনের হিসাব দেখুন।', detailEn:'View verified transaction history.'},
+  {id:'history', bn:'হিসাব', enName:'History', detailBn:'অ্যাকাউন্টের হিসাব, লেনদেনের ইতিহাস এবং রিজেক্ট ও অভিনন্দন নোটিশ দেখুন।', detailEn:'View account history plus reject and congratulations notices.'},
   {id:'shield', bn:'নিরাপত্তা', enName:'Security', detailBn:'৬ সংখ্যার পিন ও বায়োমেট্রিক দিয়ে লেনদেন সুরক্ষিত।', detailEn:'Transactions are protected by a 6-digit PIN and biometrics.'},
 ];
 const t = (o:{bn:string,en:string}) => o[lang];
@@ -63,14 +63,14 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <meta name="description" content={t(site.description)}/><meta name="robots" content="index,follow,max-image-preview:large"/>
 <meta name="theme-color" content="#FFFFFF"/><meta name="color-scheme" content="light"/><link rel="canonical" href={en?"https://globalpay.agency/?lang=en":"https://globalpay.agency/"}/><link rel="alternate" hreflang="bn-BD" href="https://globalpay.agency/"/><link rel="alternate" hreflang="en" href="https://globalpay.agency/?lang=en"/><link rel="alternate" hreflang="x-default" href="https://globalpay.agency/"/><title>{t(site.title)}</title>
-<link rel="icon" type="image/png" sizes="192x192" href="/global-pay-favicon.png?v=20261217"/><link rel="apple-touch-icon" href="/global-pay-favicon.png?v=20261217"/>
+<link rel="icon" href="/favicon.ico" sizes="any" /><link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" /><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" /><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" /><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/site.webmanifest"/><meta name="mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="Global Pay"/>
 <script is:inline>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__gpInstallPrompt=e;});</script>
 <meta property="og:locale" content={en?"en_US":"bn_BD"}/><meta property="og:locale:alternate" content={en?"bn_BD":"en_US"}/><meta property="og:type" content="website"/><meta property="og:site_name" content="Global Pay"/><meta property="og:url" content={en?"https://globalpay.agency/?lang=en":"https://globalpay.agency/"}/><meta property="og:title" content={t(site.title)}/><meta property="og:description" content={t(site.description)}/>
 <meta property="og:image" content="https://globalpay.agency/global-pay-og.png?v=20261217"/><meta property="og:image:secure_url" content="https://globalpay.agency/global-pay-og.png?v=20261217"/><meta property="og:image:type" content="image/png"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta property="og:image:alt" content="Global Pay Digital wallet"/>
 <meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content={t(site.title)}/><meta name="twitter:description" content={t(site.description)}/><meta name="twitter:image" content="https://globalpay.agency/global-pay-og.png?v=20261217"/>
 
-<script type="application/ld+json" set:html={JSON.stringify({"@context":"https://schema.org","@type":"Organization",name:"Global Pay",url:"https://globalpay.agency/",logo:"https://globalpay.agency/global-pay-favicon.png",description:t(site.description)})} />
+<script type="application/ld+json" set:html={JSON.stringify({"@context":"https://schema.org","@type":"Organization",name:"Global Pay",url:"https://globalpay.agency/",logo:"https://globalpay.agency/favicon-512x512.png",description:t(site.description)})} />
 <script type="application/ld+json" set:html={JSON.stringify({"@context":"https://schema.org","@type":"WebSite",name:"Global Pay",url:"https://globalpay.agency/",inLanguage:en?"en":"bn-BD",description:t(site.description)})} />
 
 <style is:global>
@@ -152,25 +152,44 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 </section>
 
 <section class="promo-section container" aria-labelledby="promo-heading"><div class="quick-head"><h2 id="promo-heading">{l('বিশেষ তথ্য','Featured updates')}</h2><a href="#services">{l('সেবাগুলো দেখুন','Explore services')} <Icon name="right"/></a></div><div class="gp-site-offers" id="site-offer-slider" role="region" aria-roledescription={l("স্লাইডশো","carousel")} aria-label={l("গ্লোবাল পে অফার ব্যানার","Global Pay offer banners")}><noscript><img src={GP_OFFERS[0].src} width={GP_OFFERS[0].w} height={GP_OFFERS[0].h} alt={t({bn:GP_OFFERS[0].title[0],en:GP_OFFERS[0].title[1]})} style="display:block;width:min(960px,100%);height:auto;margin-inline:auto;border-radius:18px"/></noscript></div></section>
+<p class="container gp-bonus-badge" id="gp-bonus-badge">{l('প্রথম ডিপোজিটে ৫০% থেকে ১০০% পর্যন্ত ইনস্ট্যান্ট বোনাস (বিটা ভার্সন · শর্ত প্রযোজ্য)','50% to 100% instant bonus on the first deposit (Beta · terms apply)')}</p>
 <section class="container gp-pack-home" id="gp-pack-slider" aria-labelledby="gp-pack-heading">
   <div class="quick-head"><h2 id="gp-pack-heading">{l('ইন্টারনেট প্যাকেজ','Internet packages')}</h2><a href={packBuyHref}>{l('ওয়ালেটে কিনুন','Buy in wallet')}</a></div>
   <div class="gp-pack-slider" data-pack-slider>
     <div class="gp-pack-viewport"><div class="gp-pack-track">
       {homePacks.map((p,i)=>{
         const nets = ['gp','robi','airtel','banglalink','teletalk'];
-        const net = p.network && nets.includes(p.network) ? p.network : nets[i % nets.length];
+        const hay = ((p.network||'') + ' ' + (p.title||'') + ' ' + (p.id||'')).toLowerCase();
+        const detected = nets.find(n => p.network === n)
+          || (/grameen|gp|গ্রামীণ/.test(hay) ? 'gp' : '')
+          || (/robi|রবি/.test(hay) ? 'robi' : '')
+          || (/airtel|এয়ারটেল|এয়ারটেল/.test(hay) ? 'airtel' : '')
+          || (/banglalink|বাংলালিংক/.test(hay) ? 'banglalink' : '')
+          || (/teletalk|টেলিটক/.test(hay) ? 'teletalk' : '');
+        const net = detected || 'all';
         const label = p.title || (Number(p.gb) > 0 ? p.gb + ' GB' : l('আনলিমিটেড','Unlimited'));
-        const op = ({gp:'গ্রামীণফোন',robi:'রবি',airtel:'এয়ারটেল',banglalink:'বাংলালিংক',teletalk:'টেলিটক'})[net];
-        return <article class={'gp-pack-card net-'+net}>
-          <svg class="gp-pack-svg" viewBox="0 0 320 168" role="img" aria-label={op+' '+label}>
-            <rect width="320" height="168" rx="22" fill="var(--pack-a)"/>
-            <circle cx="268" cy="28" r="46" fill="#ffffff33"/>
-            <text x="22" y="42" fill="#fff" font-size="18" font-weight="700">{op}</text>
-            <text x="22" y="86" fill="#fff" font-size="32" font-weight="800">{label}</text>
-            <text x="22" y="118" fill="#fff" font-size="16">{p.days} {l('দিন','days')}</text>
-            <text x="22" y="148" fill="#fff" font-size="22" font-weight="800">৳ {p.price}</text>
+        const names = {gp:'গ্রামীণফোন',robi:'রবি',airtel:'এয়ারটেল',banglalink:'বাংলালিংক',teletalk:'টেলিটক',all:l('সব অপারেটরে','All operators')};
+        const op = names[net];
+        const logos = detected ? [detected] : nets;
+        return <article class={'gp-pack-card net-'+net} data-pack-op={op} data-pack-name={label} data-pack-days={String(p.days)} data-pack-price={String(p.price)}>
+          <svg class="gp-pack-svg" viewBox="0 0 320 176" role="img" aria-label={op+' '+label}>
+            <defs>
+              <linearGradient id={'packg-'+i} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="var(--pack-a)"/>
+                <stop offset="1" stop-color="var(--pack-b)"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="176" rx="22" fill={'url(#packg-'+i+')'}/>
+            <path d="M0 118c70-26 150 22 330-18v76H0z" fill="#fff" opacity=".10"/>
+            <circle cx="286" cy="18" r="48" fill="#fff" opacity=".10"/>
+            <rect x="18" y="16" width={logos.length>1 ? 28+logos.length*22 : 36} height="36" rx="10" fill="#ffffffee"/>
+            {logos.map((n,li)=><image href={'/images/operators/'+n+'.png'} x={22+li*22} y="20" width="28" height="28" />)}
+            <text x="22" y="72" fill="#fff" font-size="15" font-weight="700">{op}</text>
+            <text x="22" y="104" fill="#fff" font-size="30" font-weight="800">{label}</text>
+            <text x="22" y="122" fill="#fff" font-size="15">{p.days} {l('দিন','days')}</text>
+            <text x="22" y="154" fill="#fff" font-size="22" font-weight="800">৳ {p.price}</text>
           </svg>
-          <a class="gp-pack-buy" href={packBuyHref}>{l('কিনুন','Buy')}</a>
+          <button type="button" class="gp-pack-buy" data-pack-buy>{l('কিনুন','Buy')}</button>
         </article>;
       })}
     </div></div>
@@ -191,13 +210,32 @@ const appLabel = l('অ্যাপের তথ্য','App details');
     <button type="button" class="button gp-install-cta" data-gp-install>{l('ইনস্টল করুন','Install')}</button>
   </div>
 </section>
+<dialog id="gp-pack-buy-dialog" class="gp-feature-dialog" aria-labelledby="gp-pack-buy-title">
+  <div class="dialog-top"><form method="dialog"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}>✕</button></form></div>
+  <h2 id="gp-pack-buy-title">{l('ইন্টারনেট প্যাক','Internet pack')}</h2>
+  <dl class="gp-pack-buy-details">
+    <div><dt>{l('অপারেটর','Operator')}</dt><dd data-buy-op></dd></div>
+    <div><dt>{l('প্যাক','Pack')}</dt><dd data-buy-name></dd></div>
+    <div><dt>{l('মেয়াদ','Validity')}</dt><dd data-buy-days></dd></div>
+    <div><dt>{l('মূল্য','Price')}</dt><dd data-buy-price></dd></div>
+  </dl>
+  <p class="gp-beta-note">{l('আমাদের অ্যাপটি বর্তমানে বিটা (Beta) মোডে আছে। তাই এখন ব্রাউজার থেকে সরাসরি ইনস্টল করে ব্যবহার করতে হচ্ছে। খুব শীঘ্রই Google Play Store-এ লঞ্চ হলে আর এভাবে আলাদা করে ইনস্টল করতে হবে না—সরাসরি প্লে স্টোর থেকেই ডাউনলোড করা যাবে।','Our app is currently in Beta, so install it from the browser. Once it launches on Google Play Store, download it there.')}</p>
+  <div class="gp-popup-actions">
+    <button type="button" class="button gp-install-cta" data-gp-install>{l('ইনস্টল করুন','Install')}</button>
+    <a class="button gp-wallet-link" href={packBuyHref}>{l('ওয়ালেটে কিনুন','Buy in wallet')}</a>
+  </div>
+</dialog>
 <dialog id="gp-wallet-benefits" class="gp-feature-dialog" aria-labelledby="gp-wallet-benefits-title">
   <div class="dialog-top"><form method="dialog"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}>✕</button></form></div>
   <h2 id="gp-wallet-benefits-title">{l('Global Pay ওয়ালেটের সুবিধা','Global Pay Wallet benefits')}</h2>
+  <p class="gp-bonus-badge">{l('প্রথম ডিপোজিটে ৫০% থেকে ১০০% পর্যন্ত ইনস্ট্যান্ট বোনাস (বিটা ভার্সন · শর্ত প্রযোজ্য)','50% to 100% instant bonus on the first deposit (Beta · terms apply)')}</p>
   <ul class="gp-benefit-list">
     {walletBenefits.map(b => <li><strong>{en ? b[1] : b[0]}</strong><span>{b[2]}</span></li>)}
   </ul>
-  <a class="button" href={en ? 'https://wallet.globalpay.agency/?lang=en' : 'https://wallet.globalpay.agency/'}>{l('ওয়ালেট খুলুন','Open Wallet')}</a>
+  <div class="gp-popup-actions">
+    <button type="button" class="button gp-install-cta" data-gp-install>{l('ইনস্টল করুন','Install')}</button>
+    <a class="button" href={en ? 'https://wallet.globalpay.agency/?lang=en' : 'https://wallet.globalpay.agency/'}>{l('ওয়ালেট খুলুন','Open Wallet')}</a>
+  </div>
 </dialog>
 <dialog id="payment-methods-dialog" class="gp-feature-dialog" aria-labelledby="payment-methods-title"><div class="dialog-top"><span class="service-icon"><Icon name="wallet"/></span><form method="dialog"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}><Icon name="close"/></button></form></div><h2 id="payment-methods-title">{l('পেমেন্টের মাধ্যম','Payment channels')}</h2><p>{l('ওয়ালেটের প্রস্তাবিত স্থানীয় ও আন্তর্জাতিক পেমেন্ট মাধ্যম সম্পর্কে জানুন।','Explore proposed local and international wallet payment options.')}</p><div class="gp-dialog-methods">{site.methods.map(m=><div class="gp-method"><img src={m.image} alt="" width="100" height="55" loading="lazy"/><strong>{en?m.name:m.bn}</strong></div>)}<div class="gp-method gp-method-bank"><Icon name="internationalTransfer"/><strong>{l('আন্তর্জাতিক ব্যাংক ট্রান্সফার','International bank transfer')}</strong></div></div><p class="dialog-status"><Icon name="info"/>{l('বিশ্বব্যাপী সব ব্যাংকের সংযোগ নিশ্চিত নয়; দেশ, ব্যাংক ও পেমেন্ট পার্টনারভেদে সুবিধা নির্ধারিত হবে।','Worldwide bank connectivity is not verified; availability depends on country, bank and authorized providers.')}</p><div class="gp-dialog-stores"><a href="https://wallet.globalpay.agency/?install=1" target="_blank" rel="noopener noreferrer" aria-label={l('Android ওয়ালেট খুলুন; ব্রাউজার থেকে ইনস্টল করুন','Open Android wallet; install through your browser')}><img src="/images/google-play.png" width="150" height="48" alt="Google Play"/><small>{l('Android · ওয়েব অ্যাপ ইনস্টল','Android · Install web app')}</small></a><a href="https://wallet.globalpay.agency/?install=1" target="_blank" rel="noopener noreferrer" aria-label={l('iPhone ওয়ালেট খুলুন; Safari থেকে হোম স্ক্রিনে যুক্ত করুন','Open iPhone wallet; add to Home Screen in Safari')}><img src="/images/app-store.svg" width="150" height="48" alt="App Store"/><small>{l('iPhone · হোম স্ক্রিনে যুক্ত করুন','iPhone · Add to Home Screen')}</small></a></div><p class="gp-dialog-footnote">{l('এগুলো ওয়ালেট ওয়েব অ্যাপের লিংক; Google Play বা App Store-এ প্রকাশিত অ্যাপের লিংক নয়। ইনস্টল করতে ব্রাউজারের Install / Add to Home Screen ব্যবহার করুন।','These links open the wallet web app, not a published Google Play or App Store listing. Use your browser’s Install / Add to Home Screen option.')}</p></dialog>
 <dialog id="wallet-guide-dialog" class="gp-feature-dialog" aria-labelledby="wallet-guide-title"><div class="dialog-top"><span class="service-icon"><Icon name="send"/></span><form method="dialog"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}><Icon name="close"/></button></form></div><h2 id="wallet-guide-title">{l('ওয়ালেট থেকে টাকা পাঠানোর নিয়ম','How to send money from the wallet')}</h2><ol class="gp-dialog-steps"><li>{l('ওয়ালেট খুলে টাকা পাঠান নির্বাচন করুন।','Open the wallet and choose Send Money.')}</li><li>{l('প্রাপকের নম্বর ও পরিমাণ লিখে তথ্য যাচাই করুন।','Enter the recipient number and amount, then review the details.')}</li><li>{l('সেবাটি সক্রিয় হলে অনুমোদিত পদ্ধতিতে লেনদেন নিশ্চিত করা যাবে।','Once activated, confirm through the authorized payment process.')}</li></ol><p class="dialog-status"><Icon name="info"/>{l('বর্তমানে ডেমো প্রক্রিয়া; বাস্তব টাকা পাঠানো সক্রিয় নয়।','Demo flow only; real transfers are not active.')}</p><div class="gp-dialog-stores"><a href="https://wallet.globalpay.agency/?install=1" target="_blank" rel="noopener noreferrer" aria-label={l('Android ওয়ালেট খুলুন; ব্রাউজার থেকে ইনস্টল করুন','Open Android wallet; install through your browser')}><img src="/images/google-play.png" width="150" height="48" alt="Google Play"/><small>{l('Android · ওয়েব অ্যাপ ইনস্টল','Android · Install web app')}</small></a><a href="https://wallet.globalpay.agency/?install=1" target="_blank" rel="noopener noreferrer" aria-label={l('iPhone ওয়ালেট খুলুন; Safari থেকে হোম স্ক্রিনে যুক্ত করুন','Open iPhone wallet; add to Home Screen in Safari')}><img src="/images/app-store.svg" width="150" height="48" alt="App Store"/><small>{l('iPhone · হোম স্ক্রিনে যুক্ত করুন','iPhone · Add to Home Screen')}</small></a></div><p class="gp-dialog-footnote">{l('এগুলো ওয়ালেট ওয়েব অ্যাপের লিংক; Google Play বা App Store-এ প্রকাশিত অ্যাপের লিংক নয়। ইনস্টল করতে ব্রাউজারের Install / Add to Home Screen ব্যবহার করুন।','These links open the wallet web app, not a published Google Play or App Store listing. Use your browser’s Install / Add to Home Screen option.')}</p></dialog>
@@ -205,7 +243,7 @@ const appLabel = l('অ্যাপের তথ্য','App details');
 <section class="container section" id="services">
   <div class="section-heading"><div><h2>{l('আপনার প্রয়োজন, এক অ্যাপে','Your needs, one app')}</h2><p>{l('প্রতিটি সেবার বিস্তারিত ও বর্তমান অবস্থা জানুন।','Explore each service and its availability.')}</p></div><a class="text-link" href="#how">{l('কীভাবে কাজ করবে','How it works')}<Icon name="arrow"/></a></div>
   <div class="service-grid">{alignedServices.map((s,i)=><button class="service-card" data-dialog={'aligned-'+i} aria-haspopup="dialog"><span class="service-icon"><Icon name={s.id}/></span><h3>{en?s.enName:s.bn}</h3><p>{en?s.detailEn:s.detailBn}</p><span class="card-link">{l('বিস্তারিত','Details')}<Icon name="arrow"/></span></button>)}</div>
-  {alignedServices.map((s,i)=><dialog id={'aligned-'+i} aria-labelledby={'aligned-title-'+i}><div class="dialog-top"><span class="service-icon"><Icon name={s.id}/></span><form method="dialog"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}><Icon name="close"/></button></form></div><h2 id={'aligned-title-'+i}>{en?s.enName:s.bn}</h2><p>{en?s.detailEn:s.detailBn}</p><a class="button" href={packBuyHref}>{l('ওয়ালেট খুলুন','Open Wallet')}</a></dialog>)}
+  {alignedServices.map((s,i)=><dialog id={'aligned-'+i} aria-labelledby={'aligned-title-'+i}><div class="dialog-top"><span class="service-icon"><Icon name={s.id}/></span><form method="dialog"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}><Icon name="close"/></button></form></div><h2 id={'aligned-title-'+i}>{en?s.enName:s.bn}</h2><p>{en?s.detailEn:s.detailBn}</p><div class="gp-popup-actions"><button type="button" class="button gp-install-cta" data-gp-install>{l('ইনস্টল করুন','Install')}</button><a class="button" href={packBuyHref}>{l('ওয়ালেট খুলুন','Open Wallet')}</a></div></dialog>)}
   {site.services.map((s,i)=><dialog id={'service-'+i} aria-labelledby={'dialog-title-'+i}><div class="dialog-top"><span class="service-icon"><Icon name={s.id}/></span><form method="dialog"><button class="icon-button" aria-label={l('বন্ধ করুন','Close')}><Icon name="close"/></button></form></div><h2 id={'dialog-title-'+i}>{t(s.name)}</h2><p>{t(s.detail)}</p>{s.id==='history'?<p class="dialog-status"><Icon name="info"/>{l('লেনদেনের ইতিহাস সক্রিয় এবং প্রতিটি উপলব্ধ লেনদেনের পৃথক হিসাব দেখায়। Pending বা ডেমো রেকর্ডকে সফল বাস্তব পেমেন্ট হিসেবে গণ্য করবেন না।','Transaction History is active and provides individual records. Pending or demo entries are not proof of successful real payments.')}</p>:<p class="dialog-status"><Icon name="info"/>{l('ওয়ালেটে সেবার অনুরোধ ও হিসাব দেখার ব্যবস্থা আছে; প্রকৃত পেমেন্ট সম্পন্ন হয়েছে কি না তা যাচাইকৃত স্ট্যাটাসের ওপর নির্ভর করে।','The wallet supports service requests and records; actual payment completion depends on verified transaction status.')}</p>}<p>{t(s.terms)}</p>{s.id==='bank'&&<div class="gp-dialog-detail"><h3>{l('ওয়ালেটের ঋণ বিভাগ','Wallet loan section')}</h3><p>{l('অ্যাপে লেনদেনভিত্তিক যোগ্যতা ও বিশেষ ঋণের শর্তাবলি দেখার ব্যবস্থা আছে। আবেদন, প্রয়োজনীয় কাগজপত্র এবং অনুমোদনের অবস্থা অ্যাপের নির্দেশনা অনুযায়ী যাচাই করতে হবে।','The wallet provides transaction-based eligibility information and special-loan requirements. Review application documents and approval status within the wallet.')}</p></div>}{s.id==='bill'&&<div class="gp-dialog-detail"><h3>{l('বিল পরিশোধ','Bill payment')}</h3><p>{l('ওয়ালেটে বিদ্যুৎ, গ্যাস, পানি, ইন্টারনেট, টেলিফোন, টিভি, ক্রেডিট কার্ড ও ভূমিসংক্রান্ত বিলের ক্যাটাগরি রয়েছে। ক্যাটাগরি → বিলার → বিল/মিটার/গ্রাহক নম্বর ও পরিমাণ → যাচাই করে অনুরোধ জমা দিন। অনুরোধ প্রথমে Pending থাকবে; বাহ্যিক পেমেন্ট যাচাই হলে তবেই Completed দেখানো যাবে। অনুরোধের ইতিহাস ও অবস্থা অ্যাপে দেখুন।','The wallet offers bill categories for electricity, gas, water, internet, telephone, TV, credit cards and land-related payments. Select category → biller → bill/meter/customer number and amount → review and submit. Requests start Pending and may only be marked Completed after external payment verification. Track request status and history in the wallet.')}</p></div>}{s.id==='mobile'&&<div class="gp-dialog-detail"><h3>{l('বাংলাদেশের মোবাইল রিচার্জ','Bangladesh mobile recharge')}</h3><p>{l('মোবাইল নম্বর, অপারেটর ও পরিমাণ দিয়ে রিচার্জের নমুনা দেখুন। অপারেটরের লাইভ সংযোগ যাচাই না হওয়া পর্যন্ত প্রকৃত রিচার্জ নয়।','Preview recharge with a mobile number, operator and amount. Live recharge is unavailable until operator integrations are verified.')}</p></div>}{s.id==='history'&&<div class="gp-dialog-detail"><h3>{l('লেনদেন ও কার্যক্রমের হিসাব','Transaction and activity records')}</h3><p>{l('ওয়ালেটের হিসাব/স্টেটমেন্ট সেকশনটি সক্রিয়। প্রতিটি লেনদেনের ধরন, পরিমাণ, জমা (+) বা খরচ (−), মাধ্যম, রেফারেন্স, তারিখ-সময় এবং বর্তমান স্ট্যাটাস দেখা যায়। জমা, উত্তোলন ও ট্রান্সফার ফিল্টার, মোট জমা-উত্তোলন, বর্তমান ব্যালেন্স, মোট ও সম্পন্ন লেনদেনের সারাংশ, প্রযোজ্য রসিদ এবং আরও পুরোনো রেকর্ড দেখার সুবিধা রয়েছে।','The wallet History/Statement feature is active. It shows each transaction type, amount, credit (+) or debit (−), provider, reference, date/time and current status. Users can filter deposits, withdrawals and transfers, review totals and balance, view receipts for supported transactions and load older entries.')}</p></div>}{s.id==='send'&&<div class="gp-dialog-detail"><h3>{l('টাকা পাঠানোর ধাপ','Send Money steps')}</h3><p>{l('প্রাপক নির্বাচন, নম্বর ও পরিমাণ যাচাই এবং লেনদেন নিশ্চিতকরণের নমুনা অ্যাপে দেখুন।','Explore recipient selection, number and amount verification, and the confirmation flow in the app.')}</p></div>}{s.id==='shield'&&<p class="gp-coming-soon">{l('শীঘ্রই আসছে','Coming soon')}</p>}{s.id==='savings'&&<p class="gp-coming-soon">{l('শীঘ্রই আসছে','Coming soon')}</p>}<div class="gp-dialog-stores"><a href="https://wallet.globalpay.agency/?install=1" target="_blank" rel="noopener noreferrer" aria-label={l('Android ওয়ালেট খুলুন; ব্রাউজার থেকে ইনস্টল করুন','Open Android wallet; install through your browser')}><img src="/images/google-play.png" width="150" height="48" alt="Google Play"/><small>{l('Android · ওয়েব অ্যাপ ইনস্টল','Android · Install web app')}</small></a><a href="https://wallet.globalpay.agency/?install=1" target="_blank" rel="noopener noreferrer" aria-label={l('iPhone ওয়ালেট খুলুন; Safari থেকে হোম স্ক্রিনে যুক্ত করুন','Open iPhone wallet; add to Home Screen in Safari')}><img src="/images/app-store.svg" width="150" height="48" alt="App Store"/><small>{l('iPhone · হোম স্ক্রিনে যুক্ত করুন','iPhone · Add to Home Screen')}</small></a></div><p class="gp-dialog-footnote">{l('এগুলো ওয়ালেট ওয়েব অ্যাপের লিংক; Google Play বা App Store-এ প্রকাশিত অ্যাপের লিংক নয়। ইনস্টল করতে ব্রাউজারের Install / Add to Home Screen ব্যবহার করুন।','These links open the wallet web app, not a published Google Play or App Store listing. Use your browser’s Install / Add to Home Screen option.')}</p></dialog>)}
 </section>
 <section class="section surface" id="payments"><div class="container"><div class="section-heading"><div><h2>{l('পেমেন্ট চ্যানেল','Payment channels')}</h2><p>{l('প্রস্তাবিত মাধ্যম; কোনো সংযোগ বা অংশীদারত্ব এখনো নিশ্চিত নয়।','Proposed channels; no integration or partnership is confirmed.')}</p></div></div><div class="payment-grid">{site.methods.map(m=><article><span class="payment-symbol brand-payment"><img loading="lazy" decoding="async" src={m.image} alt={m.name+' official brand logo'} width="130" height="75"/></span><strong>{en?m.name:m.bn}</strong><span>{en?m.bn:m.name}</span></article>)}</div><p class="inline-notice"><Icon name="lock"/>{l('এখানে কোনো টাকা পাঠাবেন না। PIN বা OTP কখনো শেয়ার করবেন না।','Do not send money here or share your PIN or OTP.')}</p></div></section>
@@ -431,6 +469,20 @@ mountSiteOfferSlider(document.getElementById("site-offer-slider"));
 import { mountHomePackSlider } from "../lib/home-pack-slider.js";
 mountHomePackSlider(document.querySelector("[data-pack-slider]"));
 document.addEventListener("click", (e) => {
+  const buy = e.target.closest("[data-pack-buy]");
+  if (!buy) return;
+  e.preventDefault();
+  const card = buy.closest(".gp-pack-card");
+  const dlg = document.getElementById("gp-pack-buy-dialog");
+  if (!card || !dlg) return;
+  dlg.querySelector("[data-buy-op]").textContent = card.dataset.packOp || "";
+  dlg.querySelector("[data-buy-name]").textContent = card.dataset.packName || "";
+  dlg.querySelector("[data-buy-days]").textContent = (card.dataset.packDays || "") + " দিন";
+  dlg.querySelector("[data-buy-price]").textContent = "৳ " + (card.dataset.packPrice || "");
+  if (!dlg.open) dlg.showModal();
+});
+
+document.addEventListener("click", (e) => {
   const slide = e.target.closest(".gp-site-offer-slide");
   if (!slide) return;
   e.preventDefault();
@@ -497,10 +549,26 @@ document.addEventListener("click", (e) => {
 .gp-pack-card.net-airtel{--pack-a:#ed1c24}
 .gp-pack-card.net-banglalink{--pack-a:#f47920}
 .gp-pack-card.net-teletalk{--pack-a:#009639}
-.gp-pack-buy{position:absolute;right:14px;bottom:14px;background:#fff;color:#9b104c;font-weight:800;border-radius:999px;padding:8px 16px;text-decoration:none}
+.gp-pack-buy{position:absolute;right:12px;bottom:12px;background:#fff;color:#9b104c;font-weight:800;border-radius:999px;padding:8px 16px;text-decoration:none}
 .gp-benefit-list{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
 .gp-benefit-list li{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:#fff5fa;border:1px solid #f6d3e2}
 .gp-benefit-list strong{color:#9b104c}
 @media(min-width:780px){.gp-pack-card{flex-basis:300px}}
+
+.gp-bonus-badge{margin:12px auto;padding:10px 14px;border-radius:14px;background:#fff0f6;border:1px solid #f5c2d8;color:#9b104c;font-weight:800;text-align:center}
+.gp-pack-card.net-all{--pack-a:#e2136e;--pack-b:#8f0a49}
+.gp-pack-card.net-gp{--pack-a:#00a3e0;--pack-b:#0077a8}
+.gp-pack-card.net-robi{--pack-a:#e4002b;--pack-b:#9b001d}
+.gp-pack-card.net-airtel{--pack-a:#ed1c24;--pack-b:#a10f16}
+.gp-pack-card.net-banglalink{--pack-a:#f47920;--pack-b:#c4550c}
+.gp-pack-card.net-teletalk{--pack-a:#009639;--pack-b:#006b28}
+.gp-pack-buy{border:0;cursor:pointer}
+.gp-popup-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.gp-popup-actions .button{flex:1 1 140px;text-align:center}
+.gp-pack-buy-details{display:grid;gap:8px;margin:12px 0}
+.gp-pack-buy-details div{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:10px;background:#fff5fa}
+.gp-pack-buy-details dt{color:#6b4456}
+.gp-pack-buy-details dd{margin:0;font-weight:800;color:#9b104c}
+.gp-beta-note{font-size:14px;line-height:1.5;color:#3f2433}
 </style>
 </body></html>

@@ -1,6 +1,6 @@
 // Never keep authenticated wallet data or replay transactions offline.
 // Cache ONLY public static brand logos/icons/fonts for 0ms instant top-logo render.
-const ASSET_CACHE = 'gp-wallet-assets-v24';
+const ASSET_CACHE = 'gp-wallet-assets-v25';
 const PRECACHE = [
   '/images/global-pay-nav.svg',
   '/images/customer-avatar.svg',

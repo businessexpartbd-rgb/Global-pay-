@@ -12,7 +12,7 @@ import { saveRejectNotice, adminRejectNotices } from '../src/lib/reject-notices.
 const read = (p) => fs.readFileSync(p, 'utf8');
 
 // ---- 1. Static UI, Backend & SW v23 checks ----
-assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v24"), 'SW bumped to v23');
+assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v25"), 'SW bumped to v23');
 assert.ok(read('src/components/WalletHomePopups.astro').includes('.gp-amount-presets'), 'Home Add Money popup has pill CSS');
 assert.ok(read('src/lib/wallet-home-popups.js').includes('const isTrxErr'), 'Home Add Money popup avoids duplicate TrxID error text');
 assert.ok(read('src/lib/ledger-admin.js').includes('arbCopyRow') && read('src/lib/ledger-admin.js').includes('নম্বর কপি'), 'Admin ledger cards have 1-tap নম্বর কপি');

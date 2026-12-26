@@ -39,7 +39,7 @@ const laJs = read('src/lib/ledger-admin.js');
 assert.ok(laJs.includes("decision:'settle',direct:true") && laJs.includes('gp-btn-approve') && laJs.includes('gp-btn-reject'), 'Admin Review Board has direct Approve + Reject on external & recharge orders');
 
 const swJs = read('public/app-sw.js');
-assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v24';"), 'SW bumped to v21');
+assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v25';"), 'SW bumped to v21');
 
 // 2. Functional D1 test: 3 consecutive distinct signups from the EXACT SAME IP/device with ZERO IP/device throttling
 const raw = new DatabaseSync(':memory:');

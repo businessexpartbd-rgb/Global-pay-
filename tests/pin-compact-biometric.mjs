@@ -25,7 +25,7 @@ for (const [name, src] of [['/app/index.astro', appIndex], ['/app/wallet.astro',
 assert.ok(appIndex.includes('wallet-home-lock.js'), '/app/index.astro wires wallet-home-lock.js');
 assert.ok(pinCss.includes('visibility: hidden !important') && pinCss.includes('pointer-events: none !important'), 'CSS hides wallet behind overlay even when JS fails');
 assert.ok(bootJs.includes('gp-force-locked') && bootJs.includes('visibilitychange') && bootJs.includes('pageshow'), 'boot script enforces lock on cold open, background return, and bfcache');
-assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v24';") && swJs.includes("'/wallet-lock-boot.js'"), 'SW bumped to v11 and precaches wallet-lock-boot.js');
+assert.ok(swJs.includes("const ASSET_CACHE = 'gp-wallet-assets-v25';") && swJs.includes("'/wallet-lock-boot.js'"), 'SW bumped to v11 and precaches wallet-lock-boot.js');
 
 // 2. Lock lifecycle behavioural tests (cold open, reload, expired stay, internal nav, visibilitychange, bfcache)
 {
@@ -157,6 +157,6 @@ assert.ok(!/gpRequestTxAuth|confirmHomeTx|tx-pin-modal|wallet-passkey/.test(balH
   assert.ok(kp.includes('"pointerdown"') && kp.includes('keydown') && kp.includes('Backspace'), 'instant pointerdown + physical keyboard');
   assert.ok(read('src/styles/pin-lock.css').includes('#pin-lock-overlay .gp-pin-dot { transition: none; }'), 'dot fills without transition delay');
   assert.ok(read('src/lib/ledger-ui.js').includes('wireLockKeypad();') && read('src/lib/wallet-home-lock.js').includes('wireLockKeypad(overlay)'), 'keypad wired on both wallet pages');
-  assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v24"), 'SW v11');
+  assert.ok(read('public/app-sw.js').includes("gp-wallet-assets-v25"), 'SW v11');
 }
 console.log('pin-compact-biometric: all checks passed');
