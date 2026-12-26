@@ -50,6 +50,14 @@
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloading) return;
+    // GB-48: a new worker taking over during launch must not reload the page the
+    // user just opened (that doubled the launch and flashed the logo again).
+    // The current navigation already fetched fresh HTML (no-store).
+    try { if (performance.now() < 10000) return; } catch {}
+    try {
+      const pin = document.getElementById('pin-unlock-input');
+      if (pin && pin.value) return;
+    } catch {}
     reloading = true;
     try {
       if (sessionStorage.getItem('gp_sw_reload_v19') === '1') return;

@@ -170,3 +170,61 @@
     }
   });
 })();
+
+// GB-48: the lock keypad answers taps from the very first paint, before the
+// dashboard modules finish loading. Taps are written straight into the PIN input;
+// once the module wires the keypad (overlay.__gpKeypadWired) this handler steps aside.
+// If all 6 digits were typed early, __gpEarlyPinComplete lets the module submit them.
+(function () {
+  var BN = "০১২৩৪৫৬৭৮৯";
+  function norm(v) {
+    return String(v || "").replace(/[০-৯]/g, function (d) { return String(BN.indexOf(d)); }).replace(/\D/g, "").slice(0, 6);
+  }
+  function overlayOf(node) {
+    var ov = document.getElementById("pin-lock-overlay");
+    if (!ov || ov.__gpKeypadWired || ov.hidden) return null;
+    if (getComputedStyle(ov).display === "none") return null;
+    return node && ov.contains(node) ? ov : null;
+  }
+  function paint(ov, input) {
+    var digits = norm(input.value);
+    if (input.value !== digits) input.value = digits;
+    var slots = ov.querySelectorAll("[data-pin-slot]");
+    for (var i = 0; i < slots.length; i++) {
+      slots[i].classList.toggle("is-filled", i < digits.length);
+      slots[i].classList.toggle("is-active", digits.length < 6 && i === digits.length);
+    }
+    var back = ov.querySelector('[data-lock-key="back"]');
+    if (back) back.classList.toggle("is-idle", digits.length === 0);
+    if (digits.length === 6) window.__gpEarlyPinComplete = true;
+    return digits;
+  }
+  function press(ov, key) {
+    var input = ov.querySelector("#pin-unlock-input");
+    if (!input) return;
+    var cur = norm(input.value);
+    if (key === "back") input.value = cur.slice(0, -1);
+    else if (/^[0-9]$/.test(key) && cur.length < 6) input.value = cur + key;
+    else return;
+    window.__gpEarlyPinTyped = true;
+    paint(ov, input);
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-lock-key]") : null;
+    if (!btn) return;
+    var ov = overlayOf(btn);
+    if (!ov) return;
+    ev.preventDefault();
+    press(ov, btn.dataset.lockKey);
+  }, true);
+  document.addEventListener("keydown", function (ev) {
+    var ov = document.getElementById("pin-lock-overlay");
+    if (!ov || ov.__gpKeypadWired || ov.hidden || getComputedStyle(ov).display === "none") return;
+    var upgrade = ov.querySelector("#pin-upgrade-fields");
+    if (upgrade && !upgrade.hidden) return;
+    var k = ev.key;
+    if (/^[0-9]$/.test(k)) { ev.preventDefault(); press(ov, k); }
+    else if (/^[০-৯]$/.test(k)) { ev.preventDefault(); press(ov, String(BN.indexOf(k))); }
+    else if (k === "Backspace") { ev.preventDefault(); press(ov, "back"); }
+  }, true);
+})();

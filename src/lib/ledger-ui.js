@@ -167,7 +167,7 @@ function showPinLock(info={}){
  const upgrade=$('pin-upgrade-fields');
  if(upgrade)upgrade.hidden=info.pinIsSixDigit!==false;
  const inp=$('pin-unlock-input');
- if(inp){inp.value='';inp.dispatchEvent(new Event('input',{bubbles:true}));}
+ if(inp){if(!window.__gpEarlyPinTyped)inp.value='';window.__gpEarlyPinTyped=false;inp.dispatchEvent(new Event('input',{bubbles:true}));}
  const cnt=Number(info.passkeyCount??state?.passkeyCount??document.body.dataset.walletPasskeyCount??0);
  const canUseBiometric=Boolean(platformBioSupported&&cnt>0&&isDeviceBioEnabled());
  const biometric=$('pin-lock-biometric-btn');

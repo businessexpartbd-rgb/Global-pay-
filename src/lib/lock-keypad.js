@@ -14,6 +14,19 @@ export function wireLockKeypad(overlay = typeof document !== "undefined" ? docum
   const form = overlay.querySelector("#pin-unlock-form");
   if (!pad || !input || !form) return;
   overlay.__gpKeypadWired = true;
+  // GB-48: digits typed before this module loaded (early boot handler) are kept;
+  // if all 6 were entered, submit once the form's own submit handler is attached.
+  if (window.__gpEarlyPinComplete) {
+    window.__gpEarlyPinComplete = false;
+    setTimeout(() => {
+      const digits = norm(input.value);
+      paint();
+      if (digits.length === 6 && !overlay.hidden) {
+        // The lock modules' own input listeners auto-submit at 6 digits (single submit path).
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }, 0);
+  }
 
   const slots = Array.from(overlay.querySelectorAll("[data-pin-slot]"));
   const backBtn = pad.querySelector('[data-lock-key="back"]');

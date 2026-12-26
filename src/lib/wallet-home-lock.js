@@ -134,7 +134,9 @@ export function initWalletHomeLock() {
     html.classList.add("gp-force-locked");
     body.classList.add("gp-lock-required");
     overlay.hidden = false;
-    input.value = "";
+    // GB-48: keep digits the user already typed on the early boot keypad.
+    if (!window.__gpEarlyPinTyped) input.value = "";
+    window.__gpEarlyPinTyped = false;
     if (errEl) errEl.textContent = "";
     syncPinViewport();
     renderSlots();
