@@ -1313,9 +1313,9 @@ async function refreshBillAdmin(){
   for(const r of data.billers){const p=document.createElement('p');p.textContent=r.name+' · '+r.category+' · '+(r.payment_number||t('নম্বর নেই','No number'))+' · '+(r.enabled?t('চালু','Enabled'):t('বন্ধ','Disabled'));const edit=document.createElement('button');edit.type='button';edit.textContent=t('সম্পাদনা','Edit');edit.onclick=()=>{const f=$('bill-admin-biller-form').elements;f.id.value=r.id;f.category.value=r.category;f.name.value=r.name;f.logoUrl.value=r.logo_url;f.paymentNumber.value=r.payment_number||'';f.enabled.checked=!!r.enabled};p.append(edit);billers.append(p)}
   const orders=$('bill-admin-orders');orders.replaceChildren();
   for(const r of data.orders){const card=document.createElement('article');const p=document.createElement('p');p.textContent=r.biller+' · '+r.account+' · ৳'+(r.amount/100).toFixed(2)+' · '+r.status+' · '+r.uid;card.append(p);
-   const actions=r.status==='pending'?['processing','refunded']:r.status==='processing'?['completed','refunded']:[];
-   for(const status of actions){const btn=document.createElement('button');btn.type='button';btn.textContent=status==='processing'?t('যাচাই শুরু','Start review'):status==='completed'?t('প্রকৃত বিল পরিশোধ নিশ্চিত','Confirm external bill paid'):t('ওয়ালেটে ফেরত','Refund wallet');
-    btn.onclick=async()=>{const reference=status==='completed'?prompt(t('প্রকৃত বিল পরিশোধের রেফারেন্স দিন','Enter actual provider payment reference')):'';if(status==='completed'&&!reference)return;const note=prompt(t('গ্রাহকের জন্য বার্তা (ঐচ্ছিক)','Customer note (optional)'))??'';if(!confirm(t('সিদ্ধান্ত নিশ্চিত করুন','Confirm decision')))return;btn.disabled=true;try{await api('ledger-bill-review',{id:r.id,status,reference:reference||'',note});await refreshBillAdmin()}catch{billAdminStatus.textContent=t('আপডেট ব্যর্থ। আবার অর্থ পাঠাবেন না; তালিকা যাচাই করুন।','Update failed. Check the queue before retrying.')}finally{btn.disabled=false}};card.append(btn)}
+   const actions=['pending','processing'].includes(r.status)?['completed','refunded']:[];
+   for(const status of actions){const btn=document.createElement('button');btn.type='button';btn.className=status==='refunded'?'gp-btn-reject':'gp-btn-approve';btn.textContent=status==='completed'?t('অনুমোদন (বিল পরিশোধ সম্পন্ন)','Approve (bill paid)'):t('বাতিল / ফেরত','Reject / Refund');
+    btn.onclick=async()=>{const reference='';const note='';if(!confirm(t('সিদ্ধান্ত নিশ্চিত করুন','Confirm decision')))return;btn.disabled=true;try{await api('ledger-bill-review',{id:r.id,status,direct:status==='completed',reference:reference||'',note});await refreshBillAdmin()}catch{billAdminStatus.textContent=t('আপডেট ব্যর্থ। আবার অর্থ পাঠাবেন না; তালিকা যাচাই করুন।','Update failed. Check the queue before retrying.')}finally{btn.disabled=false}};card.append(btn)}
    orders.append(card);
   }
   billAdminStatus.textContent='';
@@ -1632,3 +1632,5 @@ if ("serviceWorker" in navigator) {
 
 installRejectReasonHook();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountRejectNoticeBoard);else mountRejectNoticeBoard();
+
+document.addEventListener('gp-open-reject-board',()=>openAdminPopup('reject-notice-admin','রিজেক্ট নোটিশ বোর্ড'));

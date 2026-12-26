@@ -307,11 +307,12 @@ bankForm?.addEventListener("submit", async (e) => {
 
 async function openBank() {
   if (!bankDlg) return;
-  selectedBank = null; banks = []; rates = []; bankCountry = "BD";
+  selectedBank = null; bankCountry = "BD";
   $("gp-home-bank-status").textContent = ""; $("gp-home-bank-login").hidden = true;
-  $("gp-home-bank-grid").replaceChildren(); $("gp-home-bank-tabs").hidden = true;
+  $("gp-home-bank-tabs").hidden = true;
   $("gp-home-bank-list-step").hidden = false; $("gp-home-bank-detail-step").hidden = true;
-  $("gp-home-bank-loading").hidden = false; $("gp-home-bank-loading").textContent = t("ব্যাংকের তথ্য লোড হচ্ছে…", "Loading bank details…");
+  if (banks.length) { renderBankTabs(); renderBankList(); }
+  else { $("gp-home-bank-grid").replaceChildren(); $("gp-home-bank-loading").hidden = false; $("gp-home-bank-loading").textContent = t("ব্যাংকের তথ্য লোড হচ্ছে…", "Loading bank details…"); }
   if (!bankDlg.open) bankDlg.showModal();
   const s = await loadState();
   if (s !== "ok") {

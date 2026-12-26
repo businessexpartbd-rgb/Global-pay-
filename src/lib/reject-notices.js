@@ -30,7 +30,7 @@ export async function saveRejectNotice(db,sql,now,{kind,target_id,reason,uid,amo
  let k=KINDS.has(kind)?kind:'other';
  const row=await lookup(sql,k,target_id);
  if(k==='deposit'&&row?.kind&&row.kind!=='deposit')k=row.kind;
- const owner=row?.uid||uid;
+ const owner=row?.uid||uid||(k==='request'?(await sql('SELECT guest AS uid,amount*100 AS amount FROM gp_requests WHERE id=?',target_id).first().catch(()=>null))?.uid:null);
  if(!owner)return null;
  const amt=Number.isFinite(Number(row?.amount))?Number(row.amount):Number(amount)||0;
  await sql('INSERT INTO gp_reject_notices(id,uid,kind,target_id,amount,reason,created,updated) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(kind,target_id) DO UPDATE SET reason=excluded.reason,updated=excluded.updated',crypto.randomUUID(),owner,k,target_id,amt,reason,now,now).run();

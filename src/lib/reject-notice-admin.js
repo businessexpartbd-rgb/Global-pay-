@@ -29,6 +29,7 @@ function isRejectBody(b,url){
  if(b.action==='ledger-bill-review'&&b.status==='refunded')return 'bill';
  if(b.action==='ledger-mobile-pack-review'&&b.decision==='reject')return 'body';
  if(b.action==='ledger-manual-review'&&b.decision==='rejected')return 'body';
+ if(b.action==='decide'&&b.status==='rejected')return 'body';
  if(/\/api\/admin\/auto-recharge\/[a-f0-9-]{36}\/reject/i.test(url))return 'auto';
  return false;
 }
@@ -73,7 +74,7 @@ export function mountRejectNoticeBoard(){
  const anchor=document.getElementById('admin-review-board');
  if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(sec,anchor.nextSibling);else panel.querySelector('main')?.append(sec);
  const nav=panel.querySelector('.admin-nav-grid');
- if(nav&&!nav.querySelector('[data-admin-nav="reject-notice-admin"]')){const a=document.createElement('a');a.href='#reject-notice-admin';a.dataset.adminNav='reject-notice-admin';a.innerHTML='<span aria-hidden="true">🛑</span><strong></strong>';a.querySelector('strong').textContent=t('রিজেক্ট নোটিশ বোর্ড','Rejection notices');nav.append(a);}
+ if(nav&&!nav.querySelector('[data-admin-nav="reject-notice-admin"]')){const a=document.createElement('a');a.href='#reject-notice-admin';a.dataset.adminNav='reject-notice-admin';a.innerHTML='<span aria-hidden="true">🛑</span><strong></strong>';a.querySelector('strong').textContent=t('রিজেক্ট নোটিশ বোর্ড','Rejection notices');a.addEventListener('click',e=>{e.preventDefault();a.dispatchEvent(new CustomEvent('gp-open-reject-board',{bubbles:true}));});nav.append(a);}
  const list=sec.querySelector('.gp-rn-list'),status=sec.querySelector('.gp-rn-status');
  async function load(){
   try{

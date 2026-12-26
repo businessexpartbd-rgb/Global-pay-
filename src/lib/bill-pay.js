@@ -50,10 +50,12 @@ export async function billAdmin({b,sql,now,reply,hash,limited}){
  }
  if(b.action==='ledger-bill-review'){
   if(!validUuid(b.id)||!['processing','completed','refunded'].includes(b.status))return reply(400);
-  const reference=message(b.reference),note=message(b.note);
+  let reference=message(b.reference);const note=message(b.note);
   if(note.length>500||reference.length>100)return reply(400);
-  if(b.status==='completed'&&(reference.length<4||/^(AUTO-|ORD-)/i.test(reference)))return reply(400,{code:'verified_provider_reference_required'});
-  const old=b.status==='completed'?'processing':b.status==='processing'?'pending':null;
+  const direct=b.direct===true&&b.status==='completed';
+  if(direct&&!reference)reference='ADMIN-APPROVED';
+  if(b.status==='completed'&&!direct&&(reference.length<4||/^(AUTO-|ORD-)/i.test(reference)))return reply(400,{code:'verified_provider_reference_required'});
+  const old=direct?null:b.status==='completed'?'processing':b.status==='processing'?'pending':null;
   const result=await sql(`UPDATE gp_bill_orders SET status=?,reference=?,admin_note=?,updated=? WHERE id=? AND status IN (${old?"?":"'pending','processing'"}) RETURNING uid`,...(old?[b.status,reference,note,now,b.id,old]:[b.status,reference,note,now,b.id])).first();
   return result?reply(200,{ok:true}):reply(409,{code:'invalid_transition'});
  }

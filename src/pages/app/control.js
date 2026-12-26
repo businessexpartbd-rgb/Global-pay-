@@ -1,3 +1,4 @@
+import { saveRejectNotice } from "../../lib/reject-notices.js";
 import {
   ensureRequests,
   guestRequest,
@@ -754,7 +755,10 @@ export async function POST({ request, cookies, locals }) {
     if (a === "requests" || a === "decide") {
       if (a === "decide" && (await limited("review" + hash, 60, 60000)))
         return reply(429);
-      return await ownerRequests({ b, sql, hash, now, reply });
+      const res = await ownerRequests({ b, sql, hash, now, reply });
+      if (a === "decide" && b.status === "rejected" && res && res.status === 200 && typeof b.reject_reason === "string" && b.reject_reason.trim())
+        await saveRejectNotice(db, sql, now, { kind: "request", target_id: b.id, reason: b.reject_reason }).catch(() => {});
+      return res;
     }
 
     const top = async () =>
